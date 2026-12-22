@@ -2,7 +2,7 @@
 
 Preparado el 2026-12-22. **No flasheado todavía.**
 
-- YAML: `YamBMS_Etxea_v1.8.2.yaml` (rama `yambms-1.8.2-etxea`, tag `etxea-1.8.2-rc1`)
+- YAML: `YamBMS_Etxea_v1.8.2.yaml` (rama `yambms-1.8.2-etxea-jk-propio`, tag `etxea-1.8.2-rc3`)
 - Rollback: `YamBMS_Etxea_CANDIDATE_v1.7.1.yaml` (tags `update-candidate-2026-08-17-soc-na-fix-v7` / `v8`)
 - Foto de ajustes antes del upgrade: `../yambms_ajustes_pre_1.8.2_20261222.json` (142 entidades number/select/switch)
 - ESPHome requerido: ≥ 2026.10 (compilado y validado con 2026.12.2)
@@ -47,7 +47,9 @@ OTA: tarda ~1 min; el ESP reinicia. Los BMS no se tocan (sus ajustes viven en lo
 5. Entidades renombradas o eliminadas en 1.8.x: `select.yambms_1_canbus_1_yambms_name`
    (eliminada) y `..._yambms_protocol` (sustituida por Inverter brand + Protocol).
    Revisar automatizaciones/dashboards de HA que las usen.
-6. Comprobar que SoC, celdas y temperaturas tienen valores reales (no 0, no 100/-100).
+6. `short circuit protection delay` pasa a mostrarse en µs reales: 1000 veces el valor de
+   antes (1.5 -> 1500). Es correcto, no hay que tocarlo.
+7. Comprobar que SoC, celdas y temperaturas tienen valores reales (no 0, no 100/-100).
 
 ## Rollback
 
