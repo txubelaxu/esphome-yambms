@@ -2,7 +2,7 @@
 
 Preparado el 2026-12-22. **No flasheado todavía.**
 
-- YAML: `YamBMS_Etxea_v1.8.2.yaml` (rama `yambms-1.8.2-etxea-jk-propio`, tag `etxea-1.8.2-rc3`)
+- YAML: `YamBMS_Etxea_v1.8.2.yaml` (rama `yambms-1.8.2-etxea-jk-propio`, tag `etxea-1.8.2-rc4`)
 - Rollback: `YamBMS_Etxea_CANDIDATE_v1.7.1.yaml` (tags `update-candidate-2026-08-17-soc-na-fix-v7` / `v8`)
 - Foto de ajustes antes del upgrade: `../yambms_ajustes_pre_1.8.2_20261222.json` (142 entidades number/select/switch)
 - ESPHome requerido: ≥ 2026.10 (compilado y validado con 2026.12.2)
@@ -52,6 +52,10 @@ OTA: tarda ~1 min; el ESP reinicia. Los BMS no se tocan (sus ajustes viven en lo
 7. Comprobar que SoC, celdas y temperaturas tienen valores reales (no 0, no 100/-100).
 
 ## Rollback
+
+El YAML está en esta misma rama. Es del 18-ago y necesita ESPHome **2026.7.4** (no el
+2026.12): instalarlo en un venv aparte (`python3 -m venv v && v/bin/pip install esphome==2026.7.4`)
+y dejar el firmware compilado ANTES de flashear la 1.8.2.
 
 ```
 esphome run YamBMS_Etxea_CANDIDATE_v1.7.1.yaml --device 172.26.1.77
