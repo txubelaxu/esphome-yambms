@@ -1,0 +1,161 @@
+# CANDIDATO DE ACTUALIZACIÓN 1.7.0 -> 1.8.2 (preparado el 2026-12-22, SIN FLASHEAR)
+# Sustituye a YamBMS_Etxea_CANDIDATE_v1.7.1.yaml (en producción desde 2026-08-18
+# en el ESP32-S3 Freenove, 172.26.1.77). Rollback: flashear ese YAML de nuevo.
+#
+# Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
+# EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
+# Rama del fork: txubelaxu/esphome-yambms `yambms-1.8.2-etxea`, tag `etxea-1.8.2-rc1`.
+#
+# Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
+#   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
+#     YA ESTÁ EN UPSTREAM (core 1.8.x inicializa todo a NAN). No se porta.
+#   - Ciclos de carga NaN en vez de 0: YA ESTÁ EN UPSTREAM.
+#   - Componente JK propio (txubelaxu/esphome-jk-bms): sustituido por
+#     Sleeper85/esphome-jk-rs485-bms 1.2, que reescribe el parser e incluye los
+#     mismos arreglos (rx_buffer acotado, bounds-check de direcciones, NaN que sí
+#     llega a HA, centinela de celdas). Nuestro fork además ya no compila con
+#     ESPHome >= 2026.11 (format_hex_pretty eliminado). Fijado al commit 7a87554.
+#   - Centinela de temperatura 100/-100 tras el arranque: PORTADO (yambms_core).
+#   - Installed Battery Capacity = 0 antes de combinar: PORTADO (yambms_core).
+#   - NUEVO: `canbus_inverter_brand` -> el select "Inverter brand" arranca ya en
+#     Victron tras el flasheo (upstream lo deja en "Not defined" y el CAN al
+#     Victron quedaría inactivo hasta elegirlo a mano).
+#
+# Cambios de formato obligatorios 1.7 -> 1.8 (ver Changelog_upgrade_to_YamBMS_1.8.1):
+#   - Fuera board_options_itf_uart_esp_1.yaml y board_options_itf_canbus_mcp2515.yaml:
+#     ahora cada paquete declara su UART/CAN.
+#   - yambms_canbus.yaml recibe canbus_platform: mcp2515 y canbus_bitrate.
+#   - mcp2515_clock: '16MHz' SE MANTIENE (el cristal real es de 16 MHz; con el
+#     default de 8 MHz fallan el 100% de las tramas CAN, causa raíz del 18-ago).
+#
+# Valores fijos decididos por el usuario (22-dic-2026), se conservan en NVS al
+# flashear pero hay que comprobarlos tras el arranque: bulk 55.2 V, inverter
+# offset 0.3 V, inicio de balanceo 3.44 V, EOC timer desactivado.
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  manual_ip:
+    static_ip: 172.26.1.77
+    gateway: 172.26.1.1
+    subnet: 255.255.255.0
+    dns1: 8.8.8.8
+    dns2: 8.8.4.4
+
+logger:
+  baud_rate: 115200
+  level: INFO
+
+ota:
+  - platform: esphome
+
+api:
+  reboot_timeout: 0s
+
+substitutions:
+  friendly_name : 'YamBMS'
+  hostname: 'yambms'
+  name: ''
+  yambms_id: '1'
+  yambms_name: 'YamBMS 1'
+  yambms_update_interval: '1s'
+  yambms_input_number_mode: 'slider'
+  yambms_battery_chemistry: '1' # 1-LFP | 2-Li-ion | 3-LTO
+  yambms_cell_count: '16'
+  yambms_bulk_v: '55.2'
+  yambms_float_v: '53.6'
+  yambms_rebulk_v: '52.8'
+  yambms_eoc_timer: '30'
+  yambms_cutoff_timer: '60'
+  yambms_max_requested_charge_current: '300'
+  yambms_max_requested_discharge_current: '300'
+  yambms_charging_rate_table: |
+    {
+      { -0.1, 0.00 },
+      {  0.0, 0.05 },
+      {  5.0, 0.12 },
+      { 10.0, 0.30 },
+      { 20.0, 0.50 },
+      { 25.0, 0.50 },
+      { 45.0, 0.50 },
+      { 50.0, 0.50 },
+      { 55.0, 0.50 },
+      { 60.0, 0.00 }
+    }
+  yambms_discharging_rate_table: |
+    {
+      {-30.0, 0.00 },
+      {-20.0, 0.50 },
+      {-10.0, 0.50 },
+      { -5.0, 0.50 },
+      {  0.0, 0.50 },
+      {  5.0, 0.50 },
+      { 45.0, 0.50 },
+      { 50.0, 0.50 },
+      { 55.0, 0.50 },
+      { 60.0, 0.00 }
+    }
+  # Servicios nuevos de 1.8.x: comprobar versiones en GitHub sí; telemetría a
+  # stats.yambms.org NO (envía datos de la instalación a un tercero).
+  yambms_update_service: 'true'
+  yambms_telemetry_service: 'false'
+  shunt_update_interval: '3s'
+  bms_update_interval: '3s'
+  enable_led_logging: 'false'
+  enable_health_logging: 'false'
+  loop_task_stack_size: "8192"
+  # CAN: MCP2515 con cristal de 16 MHz (también se pasa como var al paquete)
+  mcp2515_clock: '16MHz'
+
+packages:
+  remote_packages:
+    url: https://github.com/txubelaxu/esphome-yambms
+    ref: etxea-1.8.2-rc1
+    refresh: 0min
+    files:
+
+      # Board
+      - path: 'packages/board/board_ESP32-S3_Freenove.yaml'
+
+      # RS485 Sniffer (declara él mismo uart_esp_1, 115200 por defecto)
+      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_sniffer.yaml'
+        vars:
+          sniffer_uart_id: 'uart_esp_1'
+      # BMS 1
+      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
+        vars:
+          bms_id: '1'
+          bms_name: 'JK-BMS 1'
+          bms_address: '0x01'
+          bms_status_led_id: 'esp_light'
+      # BMS 2
+      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
+        vars:
+          bms_id: '2'
+          bms_name: 'JK-BMS 2'
+          bms_address: '0x02'
+          bms_status_led_id: 'esp_light'
+
+      # YamBMS
+      - path: 'packages/yambms/yambms.yaml'
+
+      # CAN bus al Victron
+      - path: 'packages/yambms/yambms_canbus.yaml'
+        vars:
+          canbus_id: '1'
+          canbus_name: 'CANBUS 1'
+          canbus_status_led_id: 'esp_light'
+          canbus_link_timer_enabled: 'true'
+          canbus_link_timer: '5s'
+          canbus_platform: 'mcp2515'
+          canbus_node_id: 'canbus_inverter_1'
+          canbus_bitrate: '500kbps'
+          mcp2515_clock: '16MHz'
+          canbus_inverter_brand: 'Victron'
+
+      # Debug
+      - path: packages/base/device_debug_ESP32.yaml
+        vars:
+          debug_name: 'Debug'
+          debug_update_interval: '5s'
+          debug_psram_size: '8388608'

@@ -36,7 +36,7 @@ logger:
 # +--------------------------------------+
 
 external_components:
-  - source: github://Sleeper85/esphome-jk-rs485-bms@main
+  - source: github://Sleeper85/esphome-jk-rs485-bms@7a8755410dc1ee163811f9425b703307984fe07c  # [Etxea] pinned (JK RS485 1.2, 2026-12-20)
     refresh: 60min
     components: [ jk_rs485_sniffer , jk_rs485_bms ]
   # - source:

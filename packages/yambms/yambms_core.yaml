@@ -732,15 +732,24 @@ interval:
               // | MIN temperature                               |
               // | MIN temperature_sensor                        |
               // +-----------------------------------------------+
-              min_temp = id(yambms${yambms_id}_var_min_temperature);
-              min_temp_sensor = id(yambms${yambms_id}_var_min_temperature_sensor);
+              // [Etxea] JK-BMS sends temperatures in a different frame than cell
+              // voltages, so right after boot a BMS can be combined while the
+              // accumulator still holds its 100.0 / -100.0 reset sentinel.
+              // Publish N/A instead of leaking the sentinel (Auto Temp CCL/DCL
+              // already treats NAN as "critical data missing").
+              if (id(yambms${yambms_id}_var_min_temperature) < 100.0f) {
+                min_temp = id(yambms${yambms_id}_var_min_temperature);
+                min_temp_sensor = id(yambms${yambms_id}_var_min_temperature_sensor);
+              }
 
               // +-----------------------------------------------+
               // | MAX temperature                               |
               // | MAX temperature_sensor                        |
               // +-----------------------------------------------+
-              max_temp = id(yambms${yambms_id}_var_max_temperature);
-              max_temp_sensor = id(yambms${yambms_id}_var_max_temperature_sensor);
+              if (id(yambms${yambms_id}_var_max_temperature) > -100.0f) {
+                max_temp = id(yambms${yambms_id}_var_max_temperature);
+                max_temp_sensor = id(yambms${yambms_id}_var_max_temperature_sensor);
+              }
             }
 
             // Publishing sensors
@@ -1962,7 +1971,11 @@ sensor:
       - lambda: |-
           const float delta = 1.0f;
           ${rate_limit_filter}
-    lambda: return id(yambms${yambms_id}_var_total_installed_battery_capacity);
+    lambda: |-
+      // [Etxea] Before any BMS has combined the accumulator is still 0.0,
+      // which is never a real capacity: report N/A instead of 0 Ah.
+      if (id(yambms${yambms_id}_var_total_installed_battery_capacity) <= 0) return NAN;
+      return id(yambms${yambms_id}_var_total_installed_battery_capacity);
 
   # battery_capacity SUM
   - platform: template

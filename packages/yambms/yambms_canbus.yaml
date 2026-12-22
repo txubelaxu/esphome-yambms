@@ -141,7 +141,9 @@ select:
       - "Victron"
       - "Voltronic"
     restore_value: true
-    initial_option: "Not defined"
+    # [Etxea] Overridable so a fresh flash starts with the brand already set
+    # and the CAN link to the inverter never goes down after the upgrade.
+    initial_option: "${canbus_inverter_brand | default('Not defined')}"
     optimistic: true
     entity_category: config
     on_value:
