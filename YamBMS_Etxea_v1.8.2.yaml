@@ -4,14 +4,14 @@
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `yambms-1.8.2-etxea-jk-propio`, tag `etxea-1.8.2-rc4`.
+# Rama del fork: txubelaxu/esphome-yambms `yambms-1.8.2-etxea-jk-propio`, tag `etxea-1.8.2-rc5`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
 #     YA ESTÁ EN UPSTREAM (core 1.8.x inicializa todo a NAN). No se porta.
 #   - Ciclos de carga NaN en vez de 0: YA ESTÁ EN UPSTREAM.
 #   - Componente JK propio (txubelaxu/esphome-jk-bms): SE MANTIENE, puesto al día en
-#     la rama `yambms-1.8-port` (commit 667b573): compatible con ESPHome 2026.12 y
+#     la rama `yambms-1.8-alarmas-soh` (commit 38e237f): compatible con ESPHome 2026.12 y
 #     con los arreglos de escritura y de bus de Sleeper85/esphome-jk-rs485-bms 1.2.
 #   - Centinela de temperatura 100/-100 tras el arranque: PORTADO (yambms_core).
 #   - Installed Battery Capacity = 0 antes de combinar: PORTADO (yambms_core).
@@ -108,7 +108,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc4
+    ref: etxea-1.8.2-rc5
     refresh: 0min
     files:
 
