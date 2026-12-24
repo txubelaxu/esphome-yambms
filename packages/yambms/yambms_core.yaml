@@ -2566,6 +2566,7 @@ text_sensor:
     lambda: |-
       // Shows what is sent to the inverter : alarm bits if all combined BMS are in alarm,
       // otherwise Warning if at least one is.
+      if (std::isnan(id(yambms${yambms_id}_errors_bitmask_alarm).state)) return {};   // [Etxea] not known yet
       uint16_t errors_bitmask = id(yambms${yambms_id}_errors_bitmask_alarm).state;
 
       // At least one BMS in alarm
@@ -2599,6 +2600,7 @@ text_sensor:
     icon: mdi:battery-alert
     lambda: |-
       // Error Bitmask ?
+      if (std::isnan(id(yambms${yambms_id}_errors_bitmask_warning).state)) return {};   // [Etxea] not known yet
       uint16_t errors_bitmask = id(yambms${yambms_id}_errors_bitmask_warning).state;
 
       if (errors_bitmask > 0)

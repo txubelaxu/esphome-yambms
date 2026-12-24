@@ -58,6 +58,10 @@ static void battery(float cell, float amps, float soc) { max_cell_voltage.state 
 static int failures = 0;
 static void check(const char *what, bool ok) { printf("%s  %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; }
 
+float jk_alarms(float jk_errors) {
+/*ALARMS*/
+}
+
 int main() {
   switch_float.state = switch_charging.state = charging_allowed.state = discharging_allowed.state = true;
   bulk_voltage.state = 55.2f; rebulk_voltage.state = 52.8f; cell_count.state = 16; battery_capacity.state = 554;
@@ -122,5 +126,11 @@ int main() {
   }
   limits(53.96f, 127.96f, 151.96f, 44.84f);
   check("never beyond the limit: 53.96 V is sent as 53.9, DVL 44.84 V as 44.9", prudent && sent[0] == 539 && sent[1] == 1279 && sent[2] == 1519 && sent[3] == 449);
+
+  check("BMS without data: alarms unknown, not all of them", std::isnan(jk_alarms(NAN)));
+  check("no alarm is 0", jk_alarms(0) == 0);
+  check("cell OVP and UVP", jk_alarms(0x10) == 0x02 && jk_alarms(0x800) == 0x04);
+  check("charging too cold: low temperature charge alarm", jk_alarms(0x200) == 0x40);
+  check("discharge that does not turn on: internal alarm", jk_alarms(0x100000) == 0x800);
   return failures;
 }

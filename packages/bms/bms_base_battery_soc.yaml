@@ -30,9 +30,9 @@ sensor:
     device_class: battery
     accuracy_decimals: 0
     filters:
-      - or:
-        - throttle: 10s
-        - delta: 1
+      - lambda: |-
+          const float delta = 1.0f;
+          ${rate_limit_filter}
     lambda: |-
       float soc = id(bms${bms_id}_state_of_charge).state;
       float min_cell_v = id(bms${bms_id}_min_cell_voltage).state;
@@ -54,9 +54,9 @@ sensor:
     icon: mdi:car-battery
     accuracy_decimals: 0
     filters:
-      - or:
-        - throttle: 10s
-        - delta: 1
+      - lambda: |-
+          const float delta = 1.0f;
+          ${rate_limit_filter}
     lambda: |-
       float bcr = id(bms${bms_id}_capacity_remaining_ah).state;
       float min_cell_v = id(bms${bms_id}_min_cell_voltage).state;
