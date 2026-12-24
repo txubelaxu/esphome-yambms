@@ -58,9 +58,9 @@ sensor:
     device_class: voltage
     state_class: 'measurement'
     filters:
-      - or:
-        - throttle: 10s
-        - delta: 0.001
+      - lambda: |-
+          const float delta = 0.001f;
+          ${rate_limit_filter}
     lambda: |-
       if (id(bms${bms_id}_var_ext_balancer_online))
         return id(bms${bms_id}_var_ext_balancer_trigger_voltage);

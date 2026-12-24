@@ -76,11 +76,15 @@ sensor:
     accuracy_decimals: 0
     icon: mdi:alert-circle-outline
     filters:
-      - or:
-        - throttle: 10s
-        - delta: 1
+      - lambda: |-
+          const float delta = 1.0f;
+          ${rate_limit_filter}
     lambda: |-
-      uint32_t bms_errors_bitmask = id(bms${bms_id}_errors_bitmask).state;
+      // [Etxea] No data from the BMS is not an alarm : NaN converted to an integer
+      // gives all the bits (0x0DBE), a false alarm sent up to the inverter.
+      const float raw_errors_bitmask = id(bms${bms_id}_errors_bitmask).state;
+      if (std::isnan(raw_errors_bitmask)) return NAN;
+      uint32_t bms_errors_bitmask = raw_errors_bitmask;
       uint16_t yambms_errors_bitmask = 0;
 
       if (bms_errors_bitmask > 0)
@@ -94,7 +98,7 @@ sensor:
         if (bms_errors_bitmask & 0x0040) yambms_errors_bitmask |= 0x0100;
         if (bms_errors_bitmask & 0x0080) yambms_errors_bitmask |= 0x0400;
         if (bms_errors_bitmask & 0x0100) yambms_errors_bitmask |= 0x0020;
-        if (bms_errors_bitmask & 0x0200) yambms_errors_bitmask |= 0x0010;
+        if (bms_errors_bitmask & 0x0200) yambms_errors_bitmask |= 0x0040;   // Charge UTP : low temperature CHARGE alarm
         if (bms_errors_bitmask & 0x0400) yambms_errors_bitmask |= 0x0800;
         if (bms_errors_bitmask & 0x0800) yambms_errors_bitmask |= 0x0004;
         if (bms_errors_bitmask & 0x1000) yambms_errors_bitmask |= 0x0004;
@@ -103,6 +107,7 @@ sensor:
         if (bms_errors_bitmask & 0x8000) yambms_errors_bitmask |= 0x0008;
         if (bms_errors_bitmask & 0x10000) yambms_errors_bitmask |= 0x0800;
         if (bms_errors_bitmask & 0x20000) yambms_errors_bitmask |= 0x0800;
+        if (bms_errors_bitmask & 0x100000) yambms_errors_bitmask |= 0x0800;   // Discharge On Failed
         if (bms_errors_bitmask & 0x200000) yambms_errors_bitmask |= 0x0008;
         if (bms_errors_bitmask & 0x400000) yambms_errors_bitmask |= 0x0800;
       }
