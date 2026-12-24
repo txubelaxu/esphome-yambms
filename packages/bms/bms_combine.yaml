@@ -151,6 +151,14 @@ interval:
                 id(yambms${yambms_id}_var_charging_allowed_counter) += 1;
                 // TOTAL max_charge_current
                 id(yambms${yambms_id}_var_total_max_charge_current) += id(bms${bms_id}_max_charge_current).state;
+                // [Etxea] Current sharing : sum, and highest current / OCP of a BMS
+                const float charge_current = id(bms${bms_id}_current).state;
+                if (charge_current > 0 && id(bms${bms_id}_max_charge_current).state > 0)
+                {
+                  id(yambms${yambms_id}_var_charge_current_sum) += charge_current;
+                  id(yambms${yambms_id}_var_charge_usage_max) = std::max(id(yambms${yambms_id}_var_charge_usage_max),
+                                                      charge_current / id(bms${bms_id}_max_charge_current).state);
+                }
               }
               // TOTAL bms_blocking_charge_counter
               else id(yambms${yambms_id}_var_bms_blocking_charge_counter) += 1;
@@ -161,6 +169,14 @@ interval:
                 id(yambms${yambms_id}_var_discharging_allowed_counter) += 1;
                 // TOTAL max_discharge_current
                 id(yambms${yambms_id}_var_total_max_discharge_current) += id(bms${bms_id}_max_discharge_current).state;
+                // [Etxea] Current sharing : sum, and highest current / OCP of a BMS
+                const float discharge_current = -id(bms${bms_id}_current).state;
+                if (discharge_current > 0 && id(bms${bms_id}_max_discharge_current).state > 0)
+                {
+                  id(yambms${yambms_id}_var_discharge_current_sum) += discharge_current;
+                  id(yambms${yambms_id}_var_discharge_usage_max) = std::max(id(yambms${yambms_id}_var_discharge_usage_max),
+                                                      discharge_current / id(bms${bms_id}_max_discharge_current).state);
+                }
               }
               // TOTAL bms_blocking_discharge_counter
               else id(yambms${yambms_id}_var_bms_blocking_discharge_counter) += 1;
