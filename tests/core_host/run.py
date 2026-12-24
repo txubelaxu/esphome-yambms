@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Host tests of the YamBMS charging logic (no ESP32 needed).
+
+Compiles the real C++ text of yambms_core.yaml against small stubs.
+Usage: tests/core_host/run.py [path to packages/yambms]
+"""
+import pathlib, re, subprocess, sys, tempfile
+
+here = pathlib.Path(__file__).resolve().parent
+pkg = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else here.parents[1] / "packages/yambms"
+src = (pkg / "yambms_core.yaml").read_text()
+subst = dict(re.findall(r"^  (yambms_\w+): '([^']*)'", src, re.M))
+
+
+def part(start, end):
+    text = src[src.index(start):]
+    return text[: text.index(end)]
+
+
+def cpp(text):
+    text = text.replace("${yambms_id}", "1")
+    text = re.sub(r"\$\{(\w+)\}", lambda m: subst[m[1]], text)
+    return re.sub(r"id\((?:yambms1_)?(\w+)\)", r"Y::\1", text)
+
+
+logic = cpp(part("// EOC => Float", "            // Publishing sensor\n            id(yambms${yambms_id}_charging_status)"))
+instruction = cpp(part("            std::string charging_instruction;", "            // Publishing sensor\n            id(yambms${yambms_id}_charging_instruction)"))
+discharge = cpp(part("            bool discharging_instruction = false;", "            // Publishing sensor\n            id(yambms${yambms_id}_discharging_instruction)"))
+restored = re.search(r"_var_eoc\n    type: bool\n    restore_value: (\w+)", src)[1] == "true"
+code = (here / "harness.cpp").read_text()
+for name, text in (("LOGIC", logic), ("INSTRUCTION", instruction), ("DISCHARGE", discharge)):
+    code = code.replace(f"/*{name}*/", text)
+with tempfile.TemporaryDirectory() as tmp:
+    out = pathlib.Path(tmp)
+    (out / "t.cpp").write_text(code)
+    subprocess.run(["g++", "-std=gnu++20", "-O1", "-w", "-fsanitize=address,undefined", f"-DRESTORED={int(restored)}",
+                    str(out / "t.cpp"), "-o", str(out / "t")], check=True)
+    status = subprocess.run([str(out / "t")]).returncode
+# Values sent on the CAN bus: rounded, never cut
+can = (pkg / "yambms_canbus.yaml").read_text()
+cut = [line for line in can.splitlines() if re.search(r"\* 10+(\.0)?\b", line) and "lroundf" not in line and "//" not in line.split("=")[0]]
+print("FAIL" if cut else "PASS", " CAN values are rounded", f"({len(cut)} lines cut decimals)" if cut else "")
+sys.exit(1 if status or cut else 0)
