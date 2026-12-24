@@ -113,6 +113,23 @@ globals:
     type: float
     restore_value: no
     initial_value: '0.0'
+  # [Etxea] Current sharing between the BMSs (see "Current sharing" in STEP 2)
+  - id: yambms${yambms_id}_var_charge_current_sum
+    type: float
+    restore_value: no
+    initial_value: '0.0'
+  - id: yambms${yambms_id}_var_charge_usage_max
+    type: float
+    restore_value: no
+    initial_value: '0.0'
+  - id: yambms${yambms_id}_var_discharge_current_sum
+    type: float
+    restore_value: no
+    initial_value: '0.0'
+  - id: yambms${yambms_id}_var_discharge_usage_max
+    type: float
+    restore_value: no
+    initial_value: '0.0'
   - id: yambms${yambms_id}_var_total_installed_battery_capacity
     type: float
     restore_value: no
@@ -639,6 +656,30 @@ interval:
                 capacity_remaining = battery_capacity / 100 * soc;
 
               // +-----------------------------------------------+
+              // | [Etxea] Current sharing                       |
+              // +-----------------------------------------------+
+              // The packs never share the current equally, so the busiest BMS reaches its OCP
+              // before the total reaches the sum of all OCP. total / highest usage (current
+              // / OCP of a BMS) is the total current at which the first BMS gets there.
+              // Learned only with enough current, kept meanwhile, and restarted at 1.0 (the
+              // plain sum) when the number of BMSs taking part changes.
+              // sharing-begin
+              struct Sharing { float learned; float applied; int bms; };
+              auto update_sharing = [](Sharing &s, float sum, float usage, float total_ocp, int bms) -> float {
+                if (bms != s.bms) s = {1.0f, 1.0f, bms};
+                if (bms > 1 && usage > 0.0f && total_ocp > 0.0f && sum >= total_ocp * 0.2f) {
+                  const float now = std::max(0.5f, std::min(1.0f, sum / usage / total_ocp));
+                  s.learned += (now - s.learned) * 0.05f;
+                  // Steps of 1 % at least, so that the limit does not flicker
+                  if (fabsf(s.learned - s.applied) >= 0.01f) s.applied = s.learned;
+                }
+                return s.applied;
+              };
+              // sharing-end
+              static Sharing charge_sharing{1.0f, 1.0f, 0};
+              static Sharing discharge_sharing{1.0f, 1.0f, 0};
+
+              // +-----------------------------------------------+
               // | Max charge current                            |
               // +-----------------------------------------------+
               int cc_step = id(yambms${yambms_id}_var_charge_current_step);
@@ -648,7 +689,11 @@ interval:
               // User-defined hard ceiling (slider)
               float max_charge_current_yambms = id(yambms${yambms_id}_max_requested_charge_current).state;
               // BMS protection guard : aggregated OCP values with 10% safety margin
-              float max_charge_current_bms = id(yambms${yambms_id}_var_total_max_charge_current) * 0.9;
+              // [Etxea] and with the real current sharing between the BMSs
+              const float charge_factor = update_sharing(
+                  charge_sharing, id(yambms${yambms_id}_var_charge_current_sum), id(yambms${yambms_id}_var_charge_usage_max),
+                  id(yambms${yambms_id}_var_total_max_charge_current), id(yambms${yambms_id}_var_charging_allowed_counter));
+              float max_charge_current_bms = id(yambms${yambms_id}_var_total_max_charge_current) * 0.9 * charge_factor;
               // Nominal charge current : total battery capacity x global C-Rate (default 0.5C)
               float max_charge_current_crate = battery_capacity * id(yambms${yambms_id}_max_charge_crate).state;
 
@@ -676,7 +721,11 @@ interval:
               // User-defined hard ceiling (slider)
               float max_discharge_current_yambms = id(yambms${yambms_id}_max_requested_discharge_current).state;
               // BMS protection guard : aggregated OCP values with 10% safety margin
-              float max_discharge_current_bms = id(yambms${yambms_id}_var_total_max_discharge_current) * 0.9;
+              // [Etxea] and with the real current sharing between the BMSs
+              const float discharge_factor = update_sharing(
+                  discharge_sharing, id(yambms${yambms_id}_var_discharge_current_sum), id(yambms${yambms_id}_var_discharge_usage_max),
+                  id(yambms${yambms_id}_var_total_max_discharge_current), id(yambms${yambms_id}_var_discharging_allowed_counter));
+              float max_discharge_current_bms = id(yambms${yambms_id}_var_total_max_discharge_current) * 0.9 * discharge_factor;
               // Nominal discharge current : total battery capacity x global C-Rate (default 0.5C)
               float max_discharge_current_crate = battery_capacity * id(yambms${yambms_id}_max_discharge_crate).state;
 
@@ -839,7 +888,11 @@ interval:
             id(yambms${yambms_id}_var_total_battery_capacity) = 0.0;
             id(yambms${yambms_id}_var_total_battery_capacity_remaining) = 0.0;
             id(yambms${yambms_id}_var_total_max_charge_current) = 0.0;
+            id(yambms${yambms_id}_var_charge_current_sum) = 0.0;
+            id(yambms${yambms_id}_var_charge_usage_max) = 0.0;
             id(yambms${yambms_id}_var_total_max_discharge_current) = 0.0;
+            id(yambms${yambms_id}_var_discharge_current_sum) = 0.0;
+            id(yambms${yambms_id}_var_discharge_usage_max) = 0.0;
             id(yambms${yambms_id}_var_total_charging_cycles) = 0.0;
             id(yambms${yambms_id}_var_max_balance_trigger_voltage) = 0.0;
             id(yambms${yambms_id}_var_min_cell_voltage) = 5.0;

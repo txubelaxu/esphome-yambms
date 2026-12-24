@@ -1,10 +1,10 @@
-# CANDIDATO DE ACTUALIZACIÓN 1.7.0 -> 1.8.2 (preparado el 2026-12-22, SIN FLASHEAR)
+# YamBMS 1.8.2 de casa (en producción desde el 2026-12-23)
 # Sustituye a YamBMS_Etxea_CANDIDATE_v1.7.1.yaml (en producción desde 2026-08-18
 # en el ESP32-S3 Freenove, 172.26.1.77). Rollback: flashear ese YAML de nuevo.
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `yambms-1.8.2-etxea-rc11`, tag `etxea-1.8.2-rc11`.
+# Rama del fork: txubelaxu/esphome-yambms `yambms-1.8.2-etxea-rc12`, tag `etxea-1.8.2-rc12`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
@@ -46,6 +46,7 @@ logger:
 
 ota:
   - platform: esphome
+    password: !secret ota_password
 
 api:
   reboot_timeout: 0s
@@ -99,6 +100,7 @@ substitutions:
   yambms_telemetry_service: 'false'
   shunt_update_interval: '3s'
   bms_update_interval: '3s'
+  bms_offline_timeout: '12s'  # sin lecturas de celdas válidas -> BMS fuera (por defecto 30s)
   enable_led_logging: 'false'
   enable_health_logging: 'false'
   loop_task_stack_size: "8192"
@@ -108,7 +110,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc11
+    ref: etxea-1.8.2-rc12
     refresh: 0min
     files:
 
