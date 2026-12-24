@@ -36,7 +36,7 @@ logger:
 # +--------------------------------------+
 
 external_components:
-  - source: github://txubelaxu/esphome-jk-bms@20763327fb3e9c9887ea61048b7ae122bb76e4d0  # [Etxea] own fork, branch yambms-1.8-revision
+  - source: github://txubelaxu/esphome-jk-bms@f13bcb6a6208c4c601ca29d4e0b54c8cacd00e3c  # [Etxea] own fork, branch yambms-1.8-difusion
     refresh: 60min
     components: [ jk_rs485_sniffer , jk_rs485_bms ]
   # - source:
@@ -64,3 +64,42 @@ switch:
       - lambda: id(${sniffer_id}).set_broadcast_changes_to_all_bms(true);
     turn_off_action:
       - lambda: id(${sniffer_id}).set_broadcast_changes_to_all_bms(false);
+
+# [Etxea] Result of the setting changes sent to the BMSs (since the last restart)
+sensor:
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Writes verified"
+    icon: "mdi:check-circle-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(${sniffer_id}).get_writes_verified();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Writes sent again"
+    icon: "mdi:refresh"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(${sniffer_id}).get_writes_retried();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Writes failed"
+    icon: "mdi:alert-circle-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(${sniffer_id}).get_writes_failed();
+
+text_sensor:
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Last failed write"
+    icon: "mdi:message-alert-outline"
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: return id(${sniffer_id}).get_last_failed_write();

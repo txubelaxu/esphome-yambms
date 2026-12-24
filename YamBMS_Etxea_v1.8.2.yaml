@@ -4,7 +4,7 @@
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `yambms-1.8.2-etxea-rc7`, tag `etxea-1.8.2-rc7`.
+# Rama del fork: txubelaxu/esphome-yambms `yambms-1.8.2-etxea-rc8`, tag `etxea-1.8.2-rc8`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
@@ -108,7 +108,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc7
+    ref: etxea-1.8.2-rc8
     refresh: 0min
     files:
 
