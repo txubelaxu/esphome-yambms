@@ -516,17 +516,19 @@ interval:
                         // Byte [02:03] = CCL : Charge Limit Current        (0.1 A)
                         // Byte [04:05] = DCL : Discharge Limit Current     (0.1 A)
                         // Byte [06:07] = DVL : Discharge Limit Voltage     (0.1 V)     (SMA)
+                        // [Etxea] Never beyond the requested limit : maximums down, minimum (DVL) up.
+                        // The 0.01 only absorbs the float error (53.9 is stored as 53.899998).
 
                         uint8_t can_mesg[8];
 
-                        can_mesg[0] = uint16_t(lroundf(id(yambms${yambms_id}_requested_charge_voltage).state * 10)) & 0xff;
-                        can_mesg[1] = uint16_t(lroundf(id(yambms${yambms_id}_requested_charge_voltage).state * 10)) >> 8 & 0xff;
-                        can_mesg[2] = uint16_t(lroundf(id(yambms${yambms_id}_requested_charge_current).state * 10)) & 0xff;
-                        can_mesg[3] = uint16_t(lroundf(id(yambms${yambms_id}_requested_charge_current).state * 10)) >> 8 & 0xff;
-                        can_mesg[4] = uint16_t(lroundf(id(yambms${yambms_id}_requested_discharge_current).state * 10)) & 0xff;
-                        can_mesg[5] = uint16_t(lroundf(id(yambms${yambms_id}_requested_discharge_current).state * 10)) >> 8 & 0xff;
-                        can_mesg[6] = uint16_t(lroundf(id(yambms${yambms_id}_requested_discharge_voltage).state * 10)) & 0xff;
-                        can_mesg[7] = uint16_t(lroundf(id(yambms${yambms_id}_requested_discharge_voltage).state * 10)) >> 8 & 0xff;
+                        can_mesg[0] = uint16_t(floorf(id(yambms${yambms_id}_requested_charge_voltage).state * 10 + 0.01f)) & 0xff;
+                        can_mesg[1] = uint16_t(floorf(id(yambms${yambms_id}_requested_charge_voltage).state * 10 + 0.01f)) >> 8 & 0xff;
+                        can_mesg[2] = uint16_t(floorf(id(yambms${yambms_id}_requested_charge_current).state * 10 + 0.01f)) & 0xff;
+                        can_mesg[3] = uint16_t(floorf(id(yambms${yambms_id}_requested_charge_current).state * 10 + 0.01f)) >> 8 & 0xff;
+                        can_mesg[4] = uint16_t(floorf(id(yambms${yambms_id}_requested_discharge_current).state * 10 + 0.01f)) & 0xff;
+                        can_mesg[5] = uint16_t(floorf(id(yambms${yambms_id}_requested_discharge_current).state * 10 + 0.01f)) >> 8 & 0xff;
+                        can_mesg[6] = uint16_t(ceilf(id(yambms${yambms_id}_requested_discharge_voltage).state * 10 - 0.01f)) & 0xff;
+                        can_mesg[7] = uint16_t(ceilf(id(yambms${yambms_id}_requested_discharge_voltage).state * 10 - 0.01f)) >> 8 & 0xff;
 
                         ESP_LOGD("canbus_debug", "send can_id: 0x351 hex: %x %x %x %x %x %x %x %x", can_mesg[0], can_mesg[1], can_mesg[2], can_mesg[3], can_mesg[4], can_mesg[5], can_mesg[6], can_mesg[7]);
                         return {can_mesg[0], can_mesg[1], can_mesg[2], can_mesg[3], can_mesg[4], can_mesg[5], can_mesg[6], can_mesg[7]};
@@ -1123,10 +1125,10 @@ interval:
                         // Byte [02:03] = DCL : Discharge Limit Current     (0.1 A)
 
                         uint8_t can_mesg[] = {0, 0, 0, 0, 0, 0, 0, 0};
-                        can_mesg[0] = uint16_t(lroundf(id(yambms${yambms_id}_requested_charge_current).state * 10)) & 0xff;
-                        can_mesg[1] = uint16_t(lroundf(id(yambms${yambms_id}_requested_charge_current).state * 10)) >> 8 & 0xff;
-                        can_mesg[2] = uint16_t(lroundf(id(yambms${yambms_id}_requested_discharge_current).state * 10)) & 0xff;
-                        can_mesg[3] = uint16_t(lroundf(id(yambms${yambms_id}_requested_discharge_current).state * 10)) >> 8 & 0xff;
+                        can_mesg[0] = uint16_t(floorf(id(yambms${yambms_id}_requested_charge_current).state * 10 + 0.01f)) & 0xff;
+                        can_mesg[1] = uint16_t(floorf(id(yambms${yambms_id}_requested_charge_current).state * 10 + 0.01f)) >> 8 & 0xff;
+                        can_mesg[2] = uint16_t(floorf(id(yambms${yambms_id}_requested_discharge_current).state * 10 + 0.01f)) & 0xff;
+                        can_mesg[3] = uint16_t(floorf(id(yambms${yambms_id}_requested_discharge_current).state * 10 + 0.01f)) >> 8 & 0xff;
 
                         ESP_LOGD("canbus_debug", "send can_id: 0x371 hex: %x %x %x %x %x %x %x %x", can_mesg[0], can_mesg[1], can_mesg[2], can_mesg[3], can_mesg[4], can_mesg[5], can_mesg[6], can_mesg[7]);
                         return {can_mesg[0], can_mesg[1], can_mesg[2], can_mesg[3], can_mesg[4], can_mesg[5], can_mesg[6], can_mesg[7]};

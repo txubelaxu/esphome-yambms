@@ -15,7 +15,7 @@ struct Stop { void execute() { script_eoc_timer.stop(); script_cutoff_timer.stop
 struct Sel { std::string current_option() { return "Max Cell Voltage"; } } select_cutoff_cell_voltage;
 struct Clock { time_t timestamp; Clock utcnow() { return *this; } } my_time{1766570000};
 static Bin switch_float, switch_force_bulk, switch_eoc_timer, switch_charging, charging_allowed, discharging_allowed, equalizing, requested_force_charge;
-static Num bulk_voltage, rebulk_voltage, cell_count, max_cell_voltage, total_voltage, current, battery_capacity, battery_soc, rebulk_soc, rebulk_days, requested_discharge_voltage;
+static Num bulk_voltage, rebulk_voltage, cell_count, max_cell_voltage, total_voltage, current, battery_capacity, battery_soc, rebulk_soc, rebulk_days, requested_discharge_voltage, requested_charge_voltage, requested_charge_current, requested_discharge_current;
 static float var_cell_min_charge_v = 3.37f, var_cell_max_charge_v = 3.65f;
 static bool var_eoc = false, var_force_float = false, var_rebulk_days_active = false, var_bms_charging_logic = false;
 static time_t var_eoc_timestamp = 0;
@@ -39,6 +39,13 @@ static void step() {
 static bool discharge() {
   /*DISCHARGE*/
   return discharging_instruction;
+}
+static int sent[4];  // CVL, CCL, DCL, DVL of the CAN frame 0x351
+static void limits(float cvl, float ccl, float dcl, float dvl) {
+  Y::requested_charge_voltage.state = cvl; Y::requested_charge_current.state = ccl;
+  Y::requested_discharge_current.state = dcl; Y::requested_discharge_voltage.state = dvl;
+  /*LIMITS*/
+  for (int i = 0; i < 4; i++) sent[i] = can_mesg[2 * i] | can_mesg[2 * i + 1] << 8;
 }
 static void run(int s) { while (s--) step(); }
 static void restart() {
@@ -102,5 +109,18 @@ int main() {
   check("allowed again above 48 V", !at(47.9f) && at(48.1f));
   discharging_allowed.state = false;
   check("never allowed if the BMS does not allow it", !at(53));
+
+  bool exact = true, prudent = true;
+  for (int v = 400; v <= 600; v++) {  // as the core adds them: voltage + charger offset
+    limits((v - 3) / 10.0f + 0.3f, v / 2, v / 2, v / 10.0f);
+    exact &= sent[0] == v && sent[1] == v / 2 * 10 && sent[2] == v / 2 * 10 && sent[3] == v;
+  }
+  check("limits of 40.0 to 60.0 V are sent exactly", exact);
+  for (int v = 40000; v <= 60000; v += 7) {
+    limits(v / 1000.0f, v / 400.0f, v / 400.0f, v / 1000.0f);
+    prudent &= sent[0] <= v / 100.0 + .02 && sent[1] <= v / 40.0 + .02 && sent[2] <= v / 40.0 + .02 && sent[3] >= v / 100.0 - .02;
+  }
+  limits(53.96f, 127.96f, 151.96f, 44.84f);
+  check("never beyond the limit: 53.96 V is sent as 53.9, DVL 44.84 V as 44.9", prudent && sent[0] == 539 && sent[1] == 1279 && sent[2] == 1519 && sent[3] == 449);
   return failures;
 }
