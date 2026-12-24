@@ -1494,7 +1494,10 @@ script:
           if (id(yambms${yambms_id}_switch_float).state) id(yambms${yambms_id}_var_charge_status) = "Float";
           else id(yambms${yambms_id}_var_charge_status) = "EOC";
           id(yambms${yambms_id}_var_eoc) = true;                                         // SOC 100% can be sent
-          id(yambms${yambms_id}_var_eoc_timestamp) = id(my_time).utcnow().timestamp;     // Store charge completion timestamp
+          // Store charge completion timestamp
+          // [Etxea] Only with a valid clock : a 1970 date would trigger the rebulk after N days
+          const auto eoc_now = id(my_time).utcnow();
+          if (eoc_now.is_valid()) id(yambms${yambms_id}_var_eoc_timestamp) = eoc_now.timestamp;
           id(yambms${yambms_id}_var_rebulk_days_active) = false;                         // Rebulk after N days logic reset
 
 
