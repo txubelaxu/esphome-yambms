@@ -46,7 +46,6 @@ logger:
 
 ota:
   - platform: esphome
-    password: !secret ota_password
 
 api:
   reboot_timeout: 0s
