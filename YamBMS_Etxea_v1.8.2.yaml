@@ -4,7 +4,7 @@
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `yambms-1.8.2-etxea-rc19`, tag `etxea-1.8.2-rc19`.
+# Rama del fork: txubelaxu/esphome-yambms `yambms-1.8.2-etxea-rc20`, tag `etxea-1.8.2-rc20`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
@@ -109,7 +109,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc19
+    ref: etxea-1.8.2-rc20
     refresh: 0min
     files:
 
@@ -121,10 +121,10 @@ packages:
         vars:
           sniffer_uart_id: 'uart_esp_1'
           # Tiempos de sondeo (por defecto 5s, 10s, 750ms y 2500ms)
-          sniffer_cell_info_interval: '2s'   # celdas, corriente y tensión de cada BMS
+          sniffer_cell_info_interval: '1s'   # celdas, corriente y tensión de cada BMS
           sniffer_settings_interval: '30s'   # ajustes; tras una orden se releen enseguida
           sniffer_poll_interval: '100ms'     # mínimo entre dos preguntas
-          sniffer_bms_poll_gap: '900ms'      # mínimo entre dos preguntas al mismo BMS
+          sniffer_bms_poll_gap: '500ms'      # mínimo entre dos preguntas al mismo BMS
       # BMS 1
       - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
         vars:
