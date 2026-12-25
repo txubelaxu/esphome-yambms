@@ -32,7 +32,7 @@ frame = can[can.index("can_id: 0x351"):]
 limits = cpp(frame[frame.index("uint8_t can_mesg[8];"): frame.index("ESP_LOGD")])
 bms = (pkg.parent / "bms/bms_errors_bitmask_JK_RS485_Modbus.yaml").read_text()
 alarms = bms[bms.index("    lambda: |-", bms.index("sensor:\n")) + len("    lambda: |-"):].split("\n  #")[0]
-alarms = alarms.replace("id(bms${bms_id}_errors_bitmask).state", "jk_errors")
+alarms = alarms.replace("id(bms${bms_id}_errors_bitmask).state", "jk_errors").replace("id(jk_rs485_bms${bms_id}).errors_bitmask()", "jk_bits")
 code = (here / "harness.cpp").read_text()
 for name, text in (("LOGIC", logic), ("INSTRUCTION", instruction), ("DISCHARGE", discharge), ("LIMITS", limits), ("ALARMS", alarms)):
     code = code.replace(f"/*{name}*/", text)
