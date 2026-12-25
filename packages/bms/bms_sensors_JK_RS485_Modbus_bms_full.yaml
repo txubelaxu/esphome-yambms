@@ -252,51 +252,83 @@ sensor:
     cell_voltage_01:
       device_id: bms_${bms_id}
       name: "cell voltage 01"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_02:
       device_id: bms_${bms_id}
       name: "cell voltage 02"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_03:
       device_id: bms_${bms_id}
       name: "cell voltage 03"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_04:
       device_id: bms_${bms_id}
       name: "cell voltage 04"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_05:
       device_id: bms_${bms_id}
       name: "cell voltage 05"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_06:
       device_id: bms_${bms_id}
       name: "cell voltage 06"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_07:
       device_id: bms_${bms_id}
       name: "cell voltage 07"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_08:
       device_id: bms_${bms_id}
       name: "cell voltage 08"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_09:
       device_id: bms_${bms_id}
       name: "cell voltage 09"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_10:
       device_id: bms_${bms_id}
       name: "cell voltage 10"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_11:
       device_id: bms_${bms_id}
       name: "cell voltage 11"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_12:
       device_id: bms_${bms_id}
       name: "cell voltage 12"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_13:
       device_id: bms_${bms_id}
       name: "cell voltage 13"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_14:
       device_id: bms_${bms_id}
       name: "cell voltage 14"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_15:
       device_id: bms_${bms_id}
       name: "cell voltage 15"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     cell_voltage_16:
       device_id: bms_${bms_id}
       name: "cell voltage 16"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     # cell_voltage_17:
     #   device_id: bms_${bms_id}
     #   name: "cell voltage 17"
@@ -409,10 +441,14 @@ sensor:
       id: bms${bms_id}_charging_power
       device_id: bms_${bms_id}
       name: "battery power charging"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     battery_power_discharging:
       id: bms${bms_id}_discharging_power
       device_id: bms_${bms_id}
       name: "battery power discharging"
+      filters:  # [Etxea] only shown, no calculation uses it
+        - throttle_average: ${bms_shown_average | default('10s')}
     temperature_sensor_1:
       id: bms${bms_id}_temperature_sensor_1
       device_id: bms_${bms_id}
