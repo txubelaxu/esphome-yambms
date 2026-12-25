@@ -36,7 +36,7 @@ logger:
 # +--------------------------------------+
 
 external_components:
-  - source: github://txubelaxu/esphome-jk-bms@75b11b5359559030e64f65e9ec4716b3862a4893  # [Etxea] own fork, branch yambms-1.8-alarmas-32
+  - source: github://txubelaxu/esphome-jk-bms@16df9a2044f8f357e9b59977ed1825973df89600  # [Etxea] own fork, branch yambms-1.8-alarmas-32
     refresh: 60min
     components: [ jk_rs485_sniffer , jk_rs485_bms ]
   # - source:
