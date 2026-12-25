@@ -84,7 +84,8 @@ sensor:
       // gives all the bits (0x0DBE), a false alarm sent up to the inverter.
       const float raw_errors_bitmask = id(bms${bms_id}_errors_bitmask).state;
       if (std::isnan(raw_errors_bitmask)) return NAN;
-      uint32_t bms_errors_bitmask = raw_errors_bitmask;
+      // Exact 32 bits from the component : a float only holds 24 of them
+      uint32_t bms_errors_bitmask = id(jk_rs485_bms${bms_id}).errors_bitmask();
       uint16_t yambms_errors_bitmask = 0;
 
       if (bms_errors_bitmask > 0)
@@ -110,6 +111,11 @@ sensor:
         if (bms_errors_bitmask & 0x100000) yambms_errors_bitmask |= 0x0800;   // Discharge On Failed
         if (bms_errors_bitmask & 0x200000) yambms_errors_bitmask |= 0x0008;
         if (bms_errors_bitmask & 0x400000) yambms_errors_bitmask |= 0x0800;
+        // [Etxea] Same meaning as in JK_BLE. Bit 28 (GPS remote lock) is not an alarm.
+        if (bms_errors_bitmask & 0x1000000) yambms_errors_bitmask |= 0x0400;   // SCP release failed
+        if (bms_errors_bitmask & 0x2000000) yambms_errors_bitmask |= 0x0080;   // Discharge OCP II
+        if (bms_errors_bitmask & 0x4000000) yambms_errors_bitmask |= 0x0080;   // Discharge OCP III
+        if (bms_errors_bitmask & 0x8000000) yambms_errors_bitmask |= 0x0010;   // Discharge UTP
       }
 
       return yambms_errors_bitmask;

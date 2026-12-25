@@ -58,9 +58,11 @@ static void battery(float cell, float amps, float soc) { max_cell_voltage.state 
 static int failures = 0;
 static void check(const char *what, bool ok) { printf("%s  %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; }
 
-float jk_alarms(float jk_errors) {
+float jk_alarms(float jk_errors, uint32_t jk_bits) {
 /*ALARMS*/
 }
+float jk_alarms(float jk_errors) { return jk_alarms(jk_errors, std::isnan(jk_errors) ? 0 : jk_errors); }
+float jk_bits(uint32_t bits) { return jk_alarms((float) bits, bits); }
 
 int main() {
   switch_float.state = switch_charging.state = charging_allowed.state = discharging_allowed.state = true;
@@ -132,5 +134,8 @@ int main() {
   check("cell OVP and UVP", jk_alarms(0x10) == 0x02 && jk_alarms(0x800) == 0x04);
   check("charging too cold: low temperature charge alarm", jk_alarms(0x200) == 0x40);
   check("discharge that does not turn on: internal alarm", jk_alarms(0x100000) == 0x800);
+  check("second level alarms: SCP release, OCP II and III, discharge too cold", jk_bits(1u << 24) == 0x400 &&
+        jk_bits(1u << 25) == 0x80 && jk_bits(1u << 26) == 0x80 && jk_bits(1u << 27) == 0x10 && jk_bits(1u << 28) == 0);
+  check("cell OVP is kept together with OCP III", jk_bits(1u << 26 | 0x11) == 0x882);
   return failures;
 }
