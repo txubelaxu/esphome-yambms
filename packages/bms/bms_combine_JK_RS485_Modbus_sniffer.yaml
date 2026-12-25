@@ -36,7 +36,7 @@ logger:
 # +--------------------------------------+
 
 external_components:
-  - source: github://txubelaxu/esphome-jk-bms@7ce366d2349863936858c3c72ac8925ae2843e62  # [Etxea] own fork, branch yambms-1.8-alarmas-32
+  - source: github://txubelaxu/esphome-jk-bms@0ec84365ffdfb5785879f0d8f5c2e3d3da217d0b  # [Etxea] own fork, branch yambms-1.8-espera-corta
     refresh: 60min
     components: [ jk_rs485_sniffer , jk_rs485_bms ]
   # - source:
@@ -52,6 +52,7 @@ jk_rs485_sniffer:
     settings_interval: ${sniffer_settings_interval | default('10s')}
     poll_interval: ${sniffer_poll_interval | default('750ms')}
     bms_poll_gap: ${sniffer_bms_poll_gap | default('2500ms')}
+    silence_after_answer: ${sniffer_silence_after_answer | default('100ms')}
 
 # +--------------------------------------+
 # | Component entities                   |
@@ -99,6 +100,34 @@ sensor:
     accuracy_decimals: 0
     update_interval: 10s
     lambda: return id(${sniffer_id}).get_writes_failed();
+  # [Etxea] Quality of the RS485 bus (since the last restart)
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Frames received"
+    icon: "mdi:message-check-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_frames_received();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Frames damaged"
+    icon: "mdi:message-off-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_frames_damaged();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Requests unanswered"
+    icon: "mdi:message-question-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_polls_unanswered();
 
 text_sensor:
   - platform: template
