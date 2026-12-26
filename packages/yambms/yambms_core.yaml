@@ -62,10 +62,6 @@ globals:
     type: uint32_t
     restore_value: no
     initial_value: '0'
-  - id: yambms${yambms_id}_var_round_full
-    type: int
-    restore_value: no
-    initial_value: '0'
   - id: yambms${yambms_id}_var_all_full_timestamp
     type: time_t
     restore_value: true
@@ -971,14 +967,6 @@ interval:
             id(yambms${yambms_id}_var_tb_highest_current) = id(yambms${yambms_id}_var_tb_round_current);
             id(yambms${yambms_id}_var_tb_round_max_cell) = 5.0;
             id(yambms${yambms_id}_var_tb_round_current) = 0.0;
-            // [Etxea] Every BMS at 100% SoC : saved at most once per hour, not to wear the flash
-            if (id(yambms${yambms_id}_var_bms_counter) > 0 && id(yambms${yambms_id}_var_round_full) >= id(yambms${yambms_id}_var_bms_counter))
-            {
-              const auto full_now = id(my_time).utcnow();
-              if (full_now.is_valid() && full_now.timestamp - id(yambms${yambms_id}_var_all_full_timestamp) >= 3600)
-                id(yambms${yambms_id}_var_all_full_timestamp) = full_now.timestamp;
-            }
-            id(yambms${yambms_id}_var_round_full) = 0;
             id(yambms${yambms_id}_var_errors_bitmask) = 0;
             id(yambms${yambms_id}_var_errors_bitmask_counter) = 0;
             id(yambms${yambms_id}_var_bms_total_voltage) = 0.0;
@@ -1237,6 +1225,9 @@ interval:
                 else if (held && low_current && full && (time_done || stable))
                 {
                   id(yambms${yambms_id}_var_tb_status) = "Completed";
+                  const auto full_now = id(my_time).utcnow();
+                  if (full_now.is_valid() && full_now.timestamp - id(yambms${yambms_id}_var_all_full_timestamp) >= 3600)
+                    id(yambms${yambms_id}_var_all_full_timestamp) = full_now.timestamp;
                   id(yambms${yambms_id}_switch_force_bulk).turn_off();
                   id(yambms${yambms_id}_switch_top_balance).turn_off();
                   id(yambms${yambms_id}_script_eoc).execute();
@@ -1257,6 +1248,7 @@ interval:
               // Not recorded as a full charge
               else if (cell_stop)
               {
+                id(yambms${yambms_id}_var_abs_ms_held) = id(yambms${yambms_id}_var_abs_ms_wait) = id(yambms${yambms_id}_var_abs_full_bitmask) = 0;
                 id(yambms${yambms_id}_script_stop_timers).execute();
                 id(yambms${yambms_id}_switch_force_bulk).turn_off();
                 id(yambms${yambms_id}_var_charge_status) = "Float";
@@ -1371,6 +1363,14 @@ interval:
                   if (id(yambms${yambms_id}_var_charge_status) == "Cut-Off") id(yambms${yambms_id}_var_abs_ms_wait) += abs_elapsed;
                 }
                 const bool every_bms_full = __builtin_popcount(id(yambms${yambms_id}_var_abs_full_bitmask)) >= id(yambms${yambms_id}_var_bms_counter);
+                // Saved at most once per hour, not to wear the flash. The BMS do not have to be at 100% at the
+                // same moment : the first one can be at 99% again when the last one gets there.
+                if (every_bms_full)
+                {
+                  const auto full_now = id(my_time).utcnow();
+                  if (full_now.is_valid() && full_now.timestamp - id(yambms${yambms_id}_var_all_full_timestamp) >= 3600)
+                    id(yambms${yambms_id}_var_all_full_timestamp) = full_now.timestamp;
+                }
                 const bool absorbing = (absorption_ms > 0) &&
                                        ((id(yambms${yambms_id}_var_abs_ms_held) < absorption_ms) || !every_bms_full) &&
                                        (id(yambms${yambms_id}_var_abs_ms_wait) < ${yambms_absorption_max} * 60000UL);
@@ -1423,6 +1423,8 @@ interval:
                 }
 
               }
+              // [Etxea] Float / EOC : nothing is kept for the next charge
+              else id(yambms${yambms_id}_var_abs_ms_held) = id(yambms${yambms_id}_var_abs_ms_wait) = id(yambms${yambms_id}_var_abs_full_bitmask) = 0;
             }
             // Charging not allowed (BMS or YamBMS)
             // The status before Wait is kept, to go back to Float or EOC when charging
@@ -2172,7 +2174,7 @@ number:
 # | sensor                               |
 # +--------------------------------------+
 sensor:
-  # [Etxea] Days since every BMS was at 100% SoC at the same time
+  # [Etxea] Days since every BMS reached 100% SoC in the same charge
   - platform: template
     id: yambms${yambms_id}_days_since_all_full
     device_id: yambms_yambms${yambms_id}
