@@ -1129,7 +1129,8 @@ interval:
               // Replaces the Cut-Off logic while its switch is on : the end of the charge is
               // decided with the data of every BMS, not with those of the whole battery.
               // Completed when all of this is true :
-              // - every BMS spent the requested time with its highest cell above the hold voltage
+              // - every BMS spent the requested time with its highest cell above the hold voltage and
+              //   its current below the residual current (with more, cell voltages are not reliable)
               // - every BMS has reached 100% SoC
               // - for the last "stable" minutes, still above the hold voltage, the current of every
               //   BMS was below the residual current and no BMS moved charge between cells
@@ -1142,7 +1143,7 @@ interval:
                   id(yambms${yambms_id}_var_tb_ms_start) = ms_now;
                   id(yambms${yambms_id}_var_tb_ms_last) = ms_now;
                   id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
-                  id(yambms${yambms_id}_var_tb_ms_low_current) = ms_now;
+                  id(yambms${yambms_id}_var_tb_ms_low_current) = ms_now - 10000;
                   id(yambms${yambms_id}_var_tb_ms_held) = 0;
                   id(yambms${yambms_id}_var_tb_full_bitmask) = 0;
                   id(yambms${yambms_id}_script_stop_timers).execute();
@@ -1155,12 +1156,12 @@ interval:
                 const int bms_total = id(yambms${yambms_id}_var_bms_counter);
                 const bool all_bms = id(yambms${yambms_id}_var_to_combine_bms_counter) >= bms_total;
                 const bool held = all_bms && !gap && (id(yambms${yambms_id}_var_tb_lowest_max_cell) >= (float) ${yambms_top_balance_hold_v});
-                if (held) id(yambms${yambms_id}_var_tb_ms_held) += elapsed;
 
-                // A current peak shorter than 10s does not restart the stable time
+                // A current peak shorter than 10s does not stop the time, nor restart the stable time
                 if (id(yambms${yambms_id}_var_tb_highest_current) <= id(yambms${yambms_id}_top_balance_residual_current).state)
                   id(yambms${yambms_id}_var_tb_ms_low_current) = ms_now;
                 const bool low_current = ms_now - id(yambms${yambms_id}_var_tb_ms_low_current) < 10000;
+                if (held && low_current) id(yambms${yambms_id}_var_tb_ms_held) += elapsed;
                 const bool transfer = id(yambms${yambms_id}_equalizing).state;
                 if (!held || !low_current || transfer) id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
 
@@ -1192,9 +1193,9 @@ interval:
                 }
                 else if (!all_bms)     id(yambms${yambms_id}_var_tb_status) = "Paused: BMS missing";
                 else if (!held)        id(yambms${yambms_id}_var_tb_status) = "Waiting: voltage of every BMS";
+                else if (!low_current) id(yambms${yambms_id}_var_tb_status) = "Waiting: residual current";
                 else if (!time_done)   id(yambms${yambms_id}_var_tb_status) = "Balancing time running";
                 else if (!full)        id(yambms${yambms_id}_var_tb_status) = "Waiting: 100% SoC of every BMS";
-                else if (!low_current) id(yambms${yambms_id}_var_tb_status) = "Waiting: residual current";
                 else if (transfer)     id(yambms${yambms_id}_var_tb_status) = "Waiting: end of cell transfer";
                 else                   id(yambms${yambms_id}_var_tb_status) = "Waiting: stable time";
               }
