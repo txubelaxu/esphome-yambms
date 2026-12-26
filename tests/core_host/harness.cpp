@@ -135,8 +135,10 @@ int main() {
   banks(3.452f, 1.1f, 3.43f, 5.1f); run(3600);
   check("only one bank is up: the hour does not run and the charge does not end", on() && var_tb_ms_held == 0 && instruction == "Bulk");
   banks(3.452f, 1, 3.45f, 5); run(3700);
-  check("both up for an hour, but 5 A still go into one bank: it goes on", on() && var_tb_ms_held >= 3600000);
-  var_tb_full_bitmask = 1; banks(3.455f, .5f, 3.455f, 1); run(1200);
+  check("both up, but 5 A still go into one bank: the hour does not run yet", on() && var_tb_ms_held == 0 && var_tb_status == "Waiting: residual current");
+  var_tb_full_bitmask = 1; banks(3.455f, .5f, 3.455f, 1); run(60);
+  check("the hour starts when the last bank is below the residual current", var_tb_ms_held > 55000 && var_tb_ms_held < 65000 && var_tb_status == "Balancing time running");
+  run(4000);
   check("one bank has not reached 100%: it goes on", on() && var_tb_status == "Waiting: 100% SoC of every BMS");
   var_tb_full_bitmask = 3; equalizing.state = true; run(300);
   check("cells still being equalized: it goes on", on() && var_charge_status == "Balancing" && var_tb_status == "Waiting: end of cell transfer");
@@ -156,7 +158,7 @@ int main() {
   check("a current peak of 5 s does not restart the stable time", !on() && var_tb_status == "Completed");
   start(); run(1); var_tb_full_bitmask = 3; run(3300);
   banks(3.455f, 6, 3.455f, 6); run(30); banks(3.455f, 1, 3.455f, 1); run(400);
-  check("30 s above the residual current do", on());
+  check("30 s above the residual current do, and stop the hour", on() && var_tb_ms_held < 3730000);
   run(300);
   check("and it ends 10 minutes later", !on());
 
