@@ -17,7 +17,7 @@ struct Stop { void execute() { script_eoc_timer.stop(); script_cutoff_timer.stop
 struct Sel { std::string current_option() { return "Max Cell Voltage"; } } select_cutoff_cell_voltage;
 struct Eoc { void execute(); } script_eoc;
 struct TopBalance { bool state{false}; void turn_off(); } switch_top_balance;
-static Num top_balance_time{60}, top_balance_residual_current{2}, top_balance_stable_time{10}, top_balance_extra_v{0.2f}, float_voltage{53.6f}, charger_offset_v{0.3f};
+static Num top_balance_time{60}, top_balance_residual_current{2}, top_balance_stable_time{10}, top_balance_cell_v{3.48f}, float_voltage{53.6f}, charger_offset_v{0.3f};
 static float var_tb_lowest_max_cell = 0, var_tb_highest_current = 1000, var_auto_float = 0, var_auto_cvl = 0, var_auto_custom_cvl = 0, var_cell_nominal_v = 3.2f;
 static uint32_t var_tb_full_bitmask = 0, var_tb_ms_start = 0, var_tb_ms_last = 0, var_tb_ms_held = 0, var_tb_ms_unstable = 0, var_tb_ms_low_current = 0;
 static bool var_tb_start = false;
@@ -131,7 +131,7 @@ int main() {
   const auto on = [] { return switch_top_balance.state; };
   auto near = [](float a, float b) { return std::fabs(a - b) < .01f; };
   start(); banks(3.40f, 20, 3.40f, 20); run(5);
-  check("top balance: starts from Float and asks for 55.7 V", on() && instruction == "Bulk" && near(cvl, 55.7f));
+  check("top balance: starts from Float and asks for 16 x 3.48 + 0.3 V", on() && instruction == "Bulk" && near(cvl, 55.98f));
   banks(3.452f, 1.1f, 3.43f, 5.1f); run(3600);
   check("only one bank is up: the hour does not run and the charge does not end", on() && var_tb_ms_held == 0 && instruction == "Bulk");
   banks(3.452f, 1, 3.45f, 5); run(3700);
@@ -183,15 +183,17 @@ int main() {
   check("with Force Bulk on, it also ends in Float", !on() && instruction == "Float" && !switch_force_bulk.state);
 
   // Cell voltage limits of any charge
-  top_balance_extra_v.state = 0.2f; switch_float.state = true;
+  switch_float.state = true;
   auto bulk = [&](float volts) { banks(3.40f, 20, 3.40f, 20); battery_soc.state = 90; bulk_voltage.state = volts; var_eoc = false; var_charge_status = "Bulk"; run(5); };
   bulk(55.2f);
   check("usual Bulk of 55.2 V: 55.5 V are requested", near(cvl, 55.5f) && instruction == "Bulk");
   bulk(57.6f);
   check(LIMITS ? "Bulk of 57.6 V: no more than 56.0 + 0.3 V are requested" : "no limit set: 57.6 + 0.3 V are requested", near(cvl, LIMITS ? 56.3f : 57.9f));
-  bulk(55.2f); start(); top_balance_extra_v.state = 0.8f; run(5);
-  check("top balance with 0.8 V more: 56.0 + 0.3 V", near(cvl, 56.3f));
-  switch_top_balance.state = false; top_balance_extra_v.state = 0.2f;
+  bool same = true;
+  for (float volts : {54.4f, 55.2f, 55.6f, 56.0f}) { bulk(volts); start(); top_balance_cell_v.state = 3.50f; run(5); same &= near(cvl, 56.3f); switch_top_balance.state = false; }
+  check("top balance at 3.50 V per cell: 56.0 + 0.3 V with any Bulk V.", same);
+  bulk(55.2f);
+  check("and the usual 55.5 V when it is off", near(cvl, 55.5f));
   bulk(55.2f); switch_force_bulk.state = true; max_cell_voltage.state = 3.549f; run(3);
   check("a cell at 3.549 V: it goes on", instruction == "Bulk");
   max_cell_voltage.state = 3.55f; run(1);
