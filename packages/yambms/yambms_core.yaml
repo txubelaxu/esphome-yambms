@@ -28,6 +28,9 @@ substitutions:
   yambms_current_deadband_crate: '0.005'  # (C-Rate) `current` below this = grey zone (sensor noise / PV starvation)
   yambms_dvl_hysteresis_v: '0.2'          # (V/cell) [Etxea] above the DVL to allow the discharge again
   yambms_cell_hysteresis_v: '0.020'       # (V/cell) discharge hysteresis margin
+  # [Etxea] Cell voltage limits of any charge ('0' : disabled)
+  yambms_max_charge_cell_v: '0'           # (V/cell) highest charge voltage that can be set or requested, before `Charger Offset V.`
+  yambms_stop_charge_cell_v: '0'          # (V/cell) a cell at this voltage ends the charge (Float). Keep it below the OVP of the BMS.
   # [Etxea] Top Balance (LFP values)
   yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. Not below the balancing start voltage of the BMS.
   yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage stops the Top Balance. Keep it below the OVP of the BMS.
@@ -480,6 +483,9 @@ esphome:
             // Bulk V.
             id(yambms${yambms_id}_bulk_voltage).traits.set_min_value(round(cell_count * id(yambms${yambms_id}_var_cell_min_charge_v) * 10) / 10);
             id(yambms${yambms_id}_bulk_voltage).traits.set_max_value(round(cell_count * id(yambms${yambms_id}_var_cell_max_charge_v) * 10) / 10);
+            // [Etxea] Lower maximum of the Bulk V., if there is one
+            if (${yambms_max_charge_cell_v} > 0)
+              id(yambms${yambms_id}_bulk_voltage).traits.set_max_value(round(cell_count * std::min((float) ${yambms_max_charge_cell_v}, id(yambms${yambms_id}_var_cell_max_charge_v)) * 10) / 10);
             // Float V.
             id(yambms${yambms_id}_float_voltage).traits.set_min_value(round(cell_count * id(yambms${yambms_id}_var_cell_nominal_v) * 10) / 10);
             id(yambms${yambms_id}_float_voltage).traits.set_max_value(round(cell_count * id(yambms${yambms_id}_var_cell_max_charge_v) * 10) / 10);
@@ -1104,6 +1110,20 @@ interval:
                 id(yambms${yambms_id}_var_charge_status) = "Bulk";
 
               // +-----------------------------------------------+
+              // | [Etxea] Cell voltage stop                     |
+              // +-----------------------------------------------+
+              // Charging starts again only when the highest cell is 0.1V below the stop
+              // voltage, not to switch between Bulk and Float all the time.
+              static bool cell_stop = false;
+              const float stop_v = ${yambms_stop_charge_cell_v};
+              if (stop_v > 0 && max_cell_v >= stop_v)
+              {
+                if (!cell_stop) ESP_LOGW("yambms", "Charge stopped : a cell is at %.3f V", max_cell_v);
+                cell_stop = true;
+              }
+              else if (max_cell_v < stop_v - 0.1f) cell_stop = false;
+
+              // +-----------------------------------------------+
               // | [Etxea] Top Balance                           |
               // +-----------------------------------------------+
               // Replaces the Cut-Off logic while its switch is on : the end of the charge is
@@ -1177,6 +1197,14 @@ interval:
                 else if (!low_current) id(yambms${yambms_id}_var_tb_status) = "Waiting: residual current";
                 else if (transfer)     id(yambms${yambms_id}_var_tb_status) = "Waiting: end of cell transfer";
                 else                   id(yambms${yambms_id}_var_tb_status) = "Waiting: stable time";
+              }
+
+              // Not recorded as a full charge
+              else if (cell_stop)
+              {
+                id(yambms${yambms_id}_script_stop_timers).execute();
+                id(yambms${yambms_id}_switch_force_bulk).turn_off();
+                id(yambms${yambms_id}_var_charge_status) = "Float";
               }
 
               // +-----------------------------------------------+
@@ -1439,9 +1467,12 @@ interval:
             else
               requested_charge_voltage = id(yambms${yambms_id}_var_cell_nominal_v) * ${yambms_cell_count};
 
-            requested_charge_voltage += id(yambms${yambms_id}_charger_offset_v).state +
-                                        id(yambms${yambms_id}_var_auto_cvl) +
+            requested_charge_voltage += id(yambms${yambms_id}_var_auto_cvl) +
                                         id(yambms${yambms_id}_var_auto_custom_cvl);
+            // [Etxea] Limit of the battery voltage, whatever the settings are
+            if (${yambms_max_charge_cell_v} > 0)
+              requested_charge_voltage = std::min(requested_charge_voltage, (float) ${yambms_max_charge_cell_v} * ${yambms_cell_count});
+            requested_charge_voltage += id(yambms${yambms_id}_charger_offset_v).state;
 
             // Publish the sensor
             id(yambms${yambms_id}_requested_charge_voltage).publish_state(requested_charge_voltage);
@@ -1922,7 +1953,7 @@ number:
     device_id: yambms_yambms${yambms_id}
     step: 0.1
     min_value: 0
-    max_value: 0.4
+    max_value: 0.8
     restore_value: true
     mode: "${yambms_input_number_mode}"
     initial_value: 0.2
