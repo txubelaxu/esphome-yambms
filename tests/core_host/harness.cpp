@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -13,6 +14,14 @@ namespace Y {  // the entities and globals of YamBMS
 static Script script_eoc_timer, script_cutoff_timer;
 struct Stop { void execute() { script_eoc_timer.stop(); script_cutoff_timer.stop(); } } script_stop_timers;
 struct Sel { std::string current_option() { return "Max Cell Voltage"; } } select_cutoff_cell_voltage;
+struct Eoc { void execute(); } script_eoc;
+struct TopBalance { bool state{false}; void turn_off(); } switch_top_balance;
+static Num top_balance_time{60}, top_balance_residual_current{2}, top_balance_stable_time{10}, top_balance_extra_v{0.2f}, float_voltage{53.6f}, charger_offset_v{0.3f};
+static float var_tb_lowest_max_cell = 0, var_tb_highest_current = 1000, var_auto_float = 0, var_auto_cvl = 0, var_auto_custom_cvl = 0, var_cell_nominal_v = 3.2f;
+static uint32_t var_tb_full_bitmask = 0, var_tb_ms_start = 0, var_tb_ms_last = 0, var_tb_ms_held = 0, var_tb_ms_unstable = 0, var_tb_ms_low_current = 0;
+static bool var_tb_start = false;
+static int var_bms_counter = 2, var_to_combine_bms_counter = 2;
+static std::string var_tb_status = "Off";
 struct Clock { time_t timestamp; Clock utcnow() { return *this; } } my_time{1766570000};
 static Bin switch_float, switch_force_bulk, switch_eoc_timer, switch_charging, charging_allowed, discharging_allowed, equalizing, requested_force_charge;
 static Num bulk_voltage, rebulk_voltage, cell_count, max_cell_voltage, total_voltage, current, battery_capacity, battery_soc, rebulk_soc, rebulk_days, requested_discharge_voltage, requested_charge_voltage, requested_charge_current, requested_discharge_current;
@@ -23,17 +32,25 @@ static std::string var_charge_status = "Init", var_charge_status_before_wait = "
 }  // namespace Y
 using namespace Y;
 static std::string instruction;
+static float cvl = 0;
+void TopBalance::turn_off() { state = false; }
+void Eoc::execute() {
+  script_stop_timers.execute();
+  var_charge_status = switch_float.state ? "Float" : "EOC";
+  var_eoc = true;
+  var_eoc_timestamp = my_time.timestamp;
+}
 
 static void step() {
   /*LOGIC*/
   /*INSTRUCTION*/
   instruction = charging_instruction;
-  if (script_cutoff_timer.running && g_ms - script_cutoff_timer.since >= 60000) {  // script_eoc
-    script_stop_timers.execute();
-    var_charge_status = switch_float.state ? "Float" : "EOC";
-    var_eoc = true;
-    var_eoc_timestamp = my_time.timestamp;
+  {
+    float requested_charge_voltage;
+    /*CVL*/
+    cvl = requested_charge_voltage;
   }
+  if (script_cutoff_timer.running && g_ms - script_cutoff_timer.since >= 60000) script_eoc.execute();
   g_ms += 1000;
 }
 static bool discharge() {
@@ -102,6 +119,67 @@ int main() {
   battery(3.36f, -3, 97); switch_force_bulk.state = true; restart(); run(1);
   check("restart with Force Bulk: Bulk", var_charge_status == "Bulk");
   switch_force_bulk.state = false;
+
+  // Top Balance, with two banks: highest cell and current of each one
+  auto banks = [](float c1, float a1, float c2, float a2) {
+    battery(std::max(c1, c2), a1 + a2, 98);
+    var_tb_lowest_max_cell = std::min(c1, c2);
+    var_tb_highest_current = std::max(std::fabs(a1), std::fabs(a2));
+  };
+  auto start = [] { switch_top_balance.state = true; var_tb_start = true; var_eoc = false; var_charge_status = "Float"; equalizing.state = false; };
+  const auto on = [] { return switch_top_balance.state; };
+  auto near = [](float a, float b) { return std::fabs(a - b) < .01f; };
+  start(); banks(3.40f, 20, 3.40f, 20); run(5);
+  check("top balance: starts from Float and asks for 55.7 V", on() && instruction == "Bulk" && near(cvl, 55.7f));
+  banks(3.452f, 1.1f, 3.43f, 5.1f); run(3600);
+  check("only one bank is up: the hour does not run and the charge does not end", on() && var_tb_ms_held == 0 && instruction == "Bulk");
+  banks(3.452f, 1, 3.45f, 5); run(3700);
+  check("both up for an hour, but 5 A still go into one bank: it goes on", on() && var_tb_ms_held >= 3600000);
+  var_tb_full_bitmask = 1; banks(3.455f, .5f, 3.455f, 1); run(1200);
+  check("one bank has not reached 100%: it goes on", on() && var_tb_status == "Waiting: 100% SoC of every BMS");
+  var_tb_full_bitmask = 3; equalizing.state = true; run(300);
+  check("cells still being equalized: it goes on", on() && var_charge_status == "Balancing" && var_tb_status == "Waiting: end of cell transfer");
+  equalizing.state = false; run(590);
+  const bool waits = on();
+  equalizing.state = true; run(1); equalizing.state = false; run(590);
+  check("the 10 minutes without transfer start again after a transfer", waits && on());
+  run(15);
+  check("all conditions: completed, Float at 53.9 V, full charge recorded", !on() && var_tb_status == "Completed" && instruction == "Float" && near(cvl, 53.9f) && var_eoc);
+
+  start(); run(1); var_tb_full_bitmask = 3; run(3595);
+  const bool before = on();
+  run(10);
+  check("everything right from the start: an hour, no less", before && !on() && var_tb_status == "Completed");
+  start(); run(1); var_tb_full_bitmask = 3; run(3300);
+  banks(3.455f, 6, 3.455f, 6); run(5); banks(3.455f, 1, 3.455f, 1); run(300);
+  check("a current peak of 5 s does not restart the stable time", !on() && var_tb_status == "Completed");
+  start(); run(1); var_tb_full_bitmask = 3; run(3300);
+  banks(3.455f, 6, 3.455f, 6); run(30); banks(3.455f, 1, 3.455f, 1); run(400);
+  check("30 s above the residual current do", on());
+  run(300);
+  check("and it ends 10 minutes later", !on());
+
+  start(); run(1800); var_to_combine_bms_counter = 1; run(1800);
+  const uint32_t held = var_tb_ms_held;
+  check("a missing BMS stops the hour", on() && held < 1810000 && held > 1790000 && var_tb_status == "Paused: BMS missing");
+  var_to_combine_bms_counter = 2; g_ms += 600000; run(5);
+  check("time without data is not counted", var_tb_ms_held < held + 6000);
+  charging_allowed.state = false; run(5);
+  const bool paused = instruction == "Stop" && on();
+  charging_allowed.state = true; run(2);
+  check("charging not allowed: nothing is asked for, then it goes on", paused && instruction == "Bulk" && on());
+  banks(3.55f, 3, 3.46f, 3); run(1);
+  check("a cell at 3.55 V: Float at once, not a full charge", !on() && instruction == "Float" && near(cvl, 53.9f) && !var_eoc);
+  banks(3.40f, 5, 3.40f, 5); start(); run(4 * 3600 - 10);
+  const bool limit = on();
+  run(20);
+  check("4 hours at most, then the usual logic at the usual voltage", limit && !on() && var_tb_status == "Stopped: time limit" && near(cvl, 55.5f) && instruction == "Bulk");
+  g_ms = 0xFFFFFFFFu - 1000000; start(); banks(3.455f, 1, 3.455f, 1); run(1); var_tb_full_bitmask = 3; run(3590);
+  const bool wrap = on();
+  run(15);
+  check("the 49-day clock overflow does not matter", wrap && !on() && var_tb_status == "Completed");
+  start(); run(1); switch_force_bulk.state = true; var_tb_full_bitmask = 3; run(3610);
+  check("with Force Bulk on, it also ends in Float", !on() && instruction == "Float" && !switch_force_bulk.state);
 
   auto at = [](float v) { total_voltage.state = v; return discharge(); };
   requested_discharge_voltage.state = NAN;

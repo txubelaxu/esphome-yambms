@@ -9,7 +9,7 @@ import pathlib, re, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent
 pkg = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else here.parents[1] / "packages/yambms"
 src = (pkg / "yambms_core.yaml").read_text()
-subst = dict(re.findall(r"^  (yambms_\w+): '([^']*)'", src, re.M))
+subst = dict(re.findall(r"^  (yambms_\w+): '([^']*)'", src, re.M)) | {"yambms_cell_count": "16"}
 
 
 def part(start, end):
@@ -25,6 +25,7 @@ def cpp(text):
 
 logic = cpp(part("// EOC => Float", "            // Publishing sensor\n            id(yambms${yambms_id}_charging_status)"))
 instruction = cpp(part("            std::string charging_instruction;", "            // Publishing sensor\n            id(yambms${yambms_id}_charging_instruction)"))
+cvl = cpp(part("            if (charging_instruction == \"Bulk\")\n            {", "            // Publish the sensor\n            id(yambms${yambms_id}_requested_charge_voltage)"))
 discharge = cpp(part("            bool discharging_instruction = false;", "            // Publishing sensor\n            id(yambms${yambms_id}_discharging_instruction)"))
 restored = re.search(r"_var_eoc\n    type: bool\n    restore_value: (\w+)", src)[1] == "true"
 can = (pkg / "yambms_canbus.yaml").read_text()
@@ -34,7 +35,7 @@ bms = (pkg.parent / "bms/bms_errors_bitmask_JK_RS485_Modbus.yaml").read_text()
 alarms = bms[bms.index("    lambda: |-", bms.index("sensor:\n")) + len("    lambda: |-"):].split("\n  #")[0]
 alarms = alarms.replace("id(bms${bms_id}_errors_bitmask).state", "jk_errors").replace("id(jk_rs485_bms${bms_id}).errors_bitmask()", "jk_bits")
 code = (here / "harness.cpp").read_text()
-for name, text in (("LOGIC", logic), ("INSTRUCTION", instruction), ("DISCHARGE", discharge), ("LIMITS", limits), ("ALARMS", alarms)):
+for name, text in (("LOGIC", logic), ("INSTRUCTION", instruction), ("DISCHARGE", discharge), ("CVL", cvl), ("LIMITS", limits), ("ALARMS", alarms)):
     code = code.replace(f"/*{name}*/", text)
 with tempfile.TemporaryDirectory() as tmp:
     out = pathlib.Path(tmp)

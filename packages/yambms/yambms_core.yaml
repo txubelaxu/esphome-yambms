@@ -28,11 +28,64 @@ substitutions:
   yambms_current_deadband_crate: '0.005'  # (C-Rate) `current` below this = grey zone (sensor noise / PV starvation)
   yambms_dvl_hysteresis_v: '0.2'          # (V/cell) [Etxea] above the DVL to allow the discharge again
   yambms_cell_hysteresis_v: '0.020'       # (V/cell) discharge hysteresis margin
+  # [Etxea] Top Balance (LFP values)
+  yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. Not below the balancing start voltage of the BMS.
+  yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage stops the Top Balance. Keep it below the OVP of the BMS.
+  yambms_top_balance_max_hours: '4'       # (h) the Top Balance ends at the latest after this time
   # Custom CCL/DCL Derating Reason
   yambms_custom_ccl_derating_reason: 'Custom CCL Derating'
   yambms_custom_dcl_derating_reason: 'Custom DCL Derating'
 
 globals:
+  # [Etxea] Top Balance : first two, being combined / next two, last complete round
+  - id: yambms${yambms_id}_var_tb_round_max_cell
+    type: float
+    restore_value: no
+    initial_value: '5.0'
+  - id: yambms${yambms_id}_var_tb_round_current
+    type: float
+    restore_value: no
+    initial_value: '0.0'
+  - id: yambms${yambms_id}_var_tb_lowest_max_cell
+    type: float
+    restore_value: no
+    initial_value: '0.0'
+  - id: yambms${yambms_id}_var_tb_highest_current
+    type: float
+    restore_value: no
+    initial_value: '1000.0'
+  - id: yambms${yambms_id}_var_tb_full_bitmask
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_tb_start
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: yambms${yambms_id}_var_tb_ms_start
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_tb_ms_last
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_tb_ms_held
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_tb_ms_unstable
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_tb_ms_low_current
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_tb_status
+    type: std::string
+    restore_value: no
+    initial_value: '"Off"'
   # BMS
   - id: yambms${yambms_id}_var_bms_models
     type: std::string
@@ -877,6 +930,11 @@ interval:
             // +-----------------------------------------------+
             // | Global vars reset                             |
             // +-----------------------------------------------+
+            // [Etxea] Top Balance : keep the values of this round
+            id(yambms${yambms_id}_var_tb_lowest_max_cell) = id(yambms${yambms_id}_var_tb_round_max_cell);
+            id(yambms${yambms_id}_var_tb_highest_current) = id(yambms${yambms_id}_var_tb_round_current);
+            id(yambms${yambms_id}_var_tb_round_max_cell) = 5.0;
+            id(yambms${yambms_id}_var_tb_round_current) = 0.0;
             id(yambms${yambms_id}_var_errors_bitmask) = 0;
             id(yambms${yambms_id}_var_errors_bitmask_counter) = 0;
             id(yambms${yambms_id}_var_bms_total_voltage) = 0.0;
@@ -1046,9 +1104,85 @@ interval:
                 id(yambms${yambms_id}_var_charge_status) = "Bulk";
 
               // +-----------------------------------------------+
+              // | [Etxea] Top Balance                           |
+              // +-----------------------------------------------+
+              // Replaces the Cut-Off logic while its switch is on : the end of the charge is
+              // decided with the data of every BMS, not with those of the whole battery.
+              // Completed when all of this is true :
+              // - every BMS spent the requested time with its highest cell above the hold voltage
+              // - every BMS has reached 100% SoC
+              // - for the last "stable" minutes, still above the hold voltage, the current of every
+              //   BMS was below the residual current and no BMS moved charge between cells
+              if (id(yambms${yambms_id}_switch_top_balance).state)
+              {
+                const uint32_t ms_now = millis();
+                if (id(yambms${yambms_id}_var_tb_start))
+                {
+                  id(yambms${yambms_id}_var_tb_start) = false;
+                  id(yambms${yambms_id}_var_tb_ms_start) = ms_now;
+                  id(yambms${yambms_id}_var_tb_ms_last) = ms_now;
+                  id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
+                  id(yambms${yambms_id}_var_tb_ms_low_current) = ms_now;
+                  id(yambms${yambms_id}_var_tb_ms_held) = 0;
+                  id(yambms${yambms_id}_var_tb_full_bitmask) = 0;
+                  id(yambms${yambms_id}_script_stop_timers).execute();
+                }
+                // A gap without data (BMS offline, charging not allowed) is not counted
+                const uint32_t elapsed = ms_now - id(yambms${yambms_id}_var_tb_ms_last);
+                id(yambms${yambms_id}_var_tb_ms_last) = ms_now;
+                const bool gap = elapsed > 10000;
+
+                const int bms_total = id(yambms${yambms_id}_var_bms_counter);
+                const bool all_bms = id(yambms${yambms_id}_var_to_combine_bms_counter) >= bms_total;
+                const bool held = all_bms && !gap && (id(yambms${yambms_id}_var_tb_lowest_max_cell) >= (float) ${yambms_top_balance_hold_v});
+                if (held) id(yambms${yambms_id}_var_tb_ms_held) += elapsed;
+
+                // A current peak shorter than 10s does not restart the stable time
+                if (id(yambms${yambms_id}_var_tb_highest_current) <= id(yambms${yambms_id}_top_balance_residual_current).state)
+                  id(yambms${yambms_id}_var_tb_ms_low_current) = ms_now;
+                const bool low_current = ms_now - id(yambms${yambms_id}_var_tb_ms_low_current) < 10000;
+                const bool transfer = id(yambms${yambms_id}_equalizing).state;
+                if (!held || !low_current || transfer) id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
+
+                const bool time_done = id(yambms${yambms_id}_var_tb_ms_held) >= id(yambms${yambms_id}_top_balance_time).state * 60000.0f;
+                const bool stable = held && (ms_now - id(yambms${yambms_id}_var_tb_ms_unstable) >= id(yambms${yambms_id}_top_balance_stable_time).state * 60000.0f);
+                const bool full = __builtin_popcount(id(yambms${yambms_id}_var_tb_full_bitmask)) >= bms_total;
+
+                id(yambms${yambms_id}_var_charge_status) = transfer ? "Balancing" : "Bulk";
+                if (max_cell_v >= (float) ${yambms_top_balance_max_cell_v})
+                {
+                  // The voltage goes down at once. Not recorded as a full charge.
+                  id(yambms${yambms_id}_var_tb_status) = "Stopped: cell voltage too high";
+                  id(yambms${yambms_id}_switch_force_bulk).turn_off();
+                  id(yambms${yambms_id}_switch_top_balance).turn_off();
+                  id(yambms${yambms_id}_var_charge_status) = "Float";
+                }
+                else if (time_done && stable && full)
+                {
+                  id(yambms${yambms_id}_var_tb_status) = "Completed";
+                  id(yambms${yambms_id}_switch_force_bulk).turn_off();
+                  id(yambms${yambms_id}_switch_top_balance).turn_off();
+                  id(yambms${yambms_id}_script_eoc).execute();
+                }
+                else if (ms_now - id(yambms${yambms_id}_var_tb_ms_start) >= ${yambms_top_balance_max_hours} * 3600000UL)
+                {
+                  // The usual Cut-Off logic takes over
+                  id(yambms${yambms_id}_var_tb_status) = "Stopped: time limit";
+                  id(yambms${yambms_id}_switch_top_balance).turn_off();
+                }
+                else if (!all_bms)     id(yambms${yambms_id}_var_tb_status) = "Paused: BMS missing";
+                else if (!held)        id(yambms${yambms_id}_var_tb_status) = "Waiting: voltage of every BMS";
+                else if (!time_done)   id(yambms${yambms_id}_var_tb_status) = "Balancing time running";
+                else if (!full)        id(yambms${yambms_id}_var_tb_status) = "Waiting: 100% SoC of every BMS";
+                else if (!low_current) id(yambms${yambms_id}_var_tb_status) = "Waiting: residual current";
+                else if (transfer)     id(yambms${yambms_id}_var_tb_status) = "Waiting: end of cell transfer";
+                else                   id(yambms${yambms_id}_var_tb_status) = "Waiting: stable time";
+              }
+
+              // +-----------------------------------------------+
               // | Charging Logic (Bulk)                         |
               // +-----------------------------------------------+
-              if ((id(yambms${yambms_id}_var_charge_status) != "EOC") && (id(yambms${yambms_id}_var_charge_status) != "Float"))
+              else if ((id(yambms${yambms_id}_var_charge_status) != "EOC") && (id(yambms${yambms_id}_var_charge_status) != "Float"))
               {
 
                 float cv_min = id(yambms${yambms_id}_var_cell_min_charge_v);
@@ -1288,7 +1422,12 @@ interval:
             // +-----------------------------------------------+
             // Bulk
             if (charging_instruction == "Bulk")
+            {
               requested_charge_voltage = id(yambms${yambms_id}_bulk_voltage).state;
+              // [Etxea] Top Balance : a little more, to bring every BMS to its full charge voltage
+              if (id(yambms${yambms_id}_switch_top_balance).state)
+                requested_charge_voltage += id(yambms${yambms_id}_top_balance_extra_v).state;
+            }
             // Float
             // Auto Float only applies to the Float voltage. Outside Float its 60s interval
             // keeps the delta armed at Bulk - Float, so that the first Float CVL is the Bulk
@@ -1564,6 +1703,25 @@ switch:
     restore_mode: RESTORE_DEFAULT_OFF
     optimistic: true
     entity_category: config
+  # [Etxea] Off after a restart
+  - platform: template
+    name: "Top Balance"
+    id: yambms${yambms_id}_switch_top_balance
+    device_id: yambms_yambms${yambms_id}
+    icon: mdi:scale-balance
+    restore_mode: ALWAYS_OFF
+    optimistic: true
+    entity_category: config
+    on_turn_on:
+      - lambda: |-
+          id(yambms${yambms_id}_var_tb_start) = true;
+          id(yambms${yambms_id}_var_tb_ms_held) = 0;
+          id(yambms${yambms_id}_var_tb_status) = "Starting";
+    on_turn_off:
+      - lambda: |-
+          // Switched off by hand : the logic writes its own reason before switching off
+          auto &status = id(yambms${yambms_id}_var_tb_status);
+          if (status != "Completed" && status.rfind("Stopped", 0) != 0) status = "Off";
   - platform: template
     name: "Request force charge"
     id: yambms${yambms_id}_switch_request_force_charge
@@ -1715,6 +1873,63 @@ number:
     on_value:
       then:
         - lambda: id(yambms${yambms_id}_var_rebulk_days_active) = false;
+  # [Etxea] Top Balance
+  - platform: template
+    name: "Top Balance Time"
+    id: yambms${yambms_id}_top_balance_time
+    device_id: yambms_yambms${yambms_id}
+    step: 5
+    min_value: 10
+    max_value: 180
+    restore_value: true
+    mode: "${yambms_input_number_mode}"
+    initial_value: 60
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+    optimistic: true
+    entity_category: config
+  - platform: template
+    name: "Top Balance Residual Current"
+    id: yambms${yambms_id}_top_balance_residual_current
+    device_id: yambms_yambms${yambms_id}
+    step: 0.5
+    min_value: 0.5
+    max_value: 10
+    restore_value: true
+    mode: "${yambms_input_number_mode}"
+    initial_value: 2.0
+    unit_of_measurement: A
+    icon: mdi:current-dc
+    optimistic: true
+    entity_category: config
+  - platform: template
+    name: "Top Balance Stable Time"
+    id: yambms${yambms_id}_top_balance_stable_time
+    device_id: yambms_yambms${yambms_id}
+    step: 1
+    min_value: 1
+    max_value: 60
+    restore_value: true
+    mode: "${yambms_input_number_mode}"
+    initial_value: 10
+    unit_of_measurement: min
+    icon: mdi:timer-check-outline
+    optimistic: true
+    entity_category: config
+  - platform: template
+    name: "Top Balance Extra V."
+    id: yambms${yambms_id}_top_balance_extra_v
+    device_id: yambms_yambms${yambms_id}
+    step: 0.1
+    min_value: 0
+    max_value: 0.4
+    restore_value: true
+    mode: "${yambms_input_number_mode}"
+    initial_value: 0.2
+    unit_of_measurement: V
+    icon: mdi:sine-wave
+    optimistic: true
+    entity_category: config
   # Charger Offset V.
   - platform: template
     name: "Charger Offset V."
@@ -1834,6 +2049,19 @@ number:
 # | sensor                               |
 # +--------------------------------------+
 sensor:
+  # [Etxea] Top Balance : time with every BMS above the hold voltage
+  - platform: template
+    id: yambms${yambms_id}_top_balance_elapsed
+    device_id: yambms_yambms${yambms_id}
+    name: "Top Balance Elapsed"
+    lambda: return id(yambms${yambms_id}_var_tb_ms_held) / 60000.0f;
+    update_interval: 10s
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - delta: 0.5
   # max_charge_current SUM
   - platform: template
     id: yambms${yambms_id}_max_charge_current
@@ -2498,6 +2726,20 @@ sensor:
 
 
 text_sensor:
+  # [Etxea] Top Balance
+  - platform: template
+    id: yambms${yambms_id}_top_balance_status
+    device_id: yambms_yambms${yambms_id}
+    name: "Top Balance Status"
+    icon: mdi:scale-balance
+    lambda: return id(yambms${yambms_id}_var_tb_status);
+    update_interval: 5s
+    filters:
+      - lambda: |-
+          static std::string last;
+          if (x == last) return {};
+          last = x;
+          return x;
   # +--------------------------------------+
   # | Combiner Stall                       |
   # +--------------------------------------+
