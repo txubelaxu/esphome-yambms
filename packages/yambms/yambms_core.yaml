@@ -1128,12 +1128,12 @@ interval:
               // +-----------------------------------------------+
               // Replaces the Cut-Off logic while its switch is on : the end of the charge is
               // decided with the data of every BMS, not with those of the whole battery.
-              // Completed when all of this is true :
-              // - every BMS spent the requested time with its highest cell above the hold voltage and
-              //   its current below the residual current (with more, cell voltages are not reliable)
-              // - every BMS has reached 100% SoC
-              // - for the last "stable" minutes, still above the hold voltage, the current of every
-              //   BMS was below the residual current and no BMS moved charge between cells
+              // Once every BMS has its highest cell above the hold voltage, its current below the
+              // residual current (with more, cell voltages are not reliable) and has reached 100%
+              // SoC, it is completed when one of these is true :
+              // - no BMS has moved charge between cells during the last "stable" minutes
+              // - all that lasted the "Top Balance Time" : a BMS can go on for hours with short
+              //   transfers that no longer change anything
               if (id(yambms${yambms_id}_switch_top_balance).state)
               {
                 const uint32_t ms_now = millis();
@@ -1178,7 +1178,7 @@ interval:
                   id(yambms${yambms_id}_switch_top_balance).turn_off();
                   id(yambms${yambms_id}_var_charge_status) = "Float";
                 }
-                else if (time_done && stable && full)
+                else if (held && low_current && full && (time_done || stable))
                 {
                   id(yambms${yambms_id}_var_tb_status) = "Completed";
                   id(yambms${yambms_id}_switch_force_bulk).turn_off();
@@ -1194,10 +1194,8 @@ interval:
                 else if (!all_bms)     id(yambms${yambms_id}_var_tb_status) = "Paused: BMS missing";
                 else if (!held)        id(yambms${yambms_id}_var_tb_status) = "Waiting: voltage of every BMS";
                 else if (!low_current) id(yambms${yambms_id}_var_tb_status) = "Waiting: residual current";
-                else if (!time_done)   id(yambms${yambms_id}_var_tb_status) = "Balancing time running";
-                else if (!full)        id(yambms${yambms_id}_var_tb_status) = "Waiting: 100% SoC of every BMS";
-                else if (transfer)     id(yambms${yambms_id}_var_tb_status) = "Waiting: end of cell transfer";
-                else                   id(yambms${yambms_id}_var_tb_status) = "Waiting: stable time";
+                else if (time_done || stable) id(yambms${yambms_id}_var_tb_status) = "Waiting: 100% SoC of every BMS";
+                else                   id(yambms${yambms_id}_var_tb_status) = "Balancing time running";
               }
 
               // Not recorded as a full charge
