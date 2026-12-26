@@ -5,6 +5,7 @@
 #include <ctime>
 #include <string>
 #define ESP_LOGD(...)
+#define ESP_LOGW(...)
 static uint32_t g_ms = 1000;
 static uint32_t millis() { return g_ms; }
 struct Num { float state{NAN}; };
@@ -180,6 +181,31 @@ int main() {
   check("the 49-day clock overflow does not matter", wrap && !on() && var_tb_status == "Completed");
   start(); run(1); switch_force_bulk.state = true; var_tb_full_bitmask = 3; run(3610);
   check("with Force Bulk on, it also ends in Float", !on() && instruction == "Float" && !switch_force_bulk.state);
+
+  // Cell voltage limits of any charge
+  top_balance_extra_v.state = 0.2f; switch_float.state = true;
+  auto bulk = [&](float volts) { banks(3.40f, 20, 3.40f, 20); battery_soc.state = 90; bulk_voltage.state = volts; var_eoc = false; var_charge_status = "Bulk"; run(5); };
+  bulk(55.2f);
+  check("usual Bulk of 55.2 V: 55.5 V are requested", near(cvl, 55.5f) && instruction == "Bulk");
+  bulk(57.6f);
+  check(LIMITS ? "Bulk of 57.6 V: no more than 56.0 + 0.3 V are requested" : "no limit set: 57.6 + 0.3 V are requested", near(cvl, LIMITS ? 56.3f : 57.9f));
+  bulk(55.2f); start(); top_balance_extra_v.state = 0.8f; run(5);
+  check("top balance with 0.8 V more: 56.0 + 0.3 V", near(cvl, 56.3f));
+  switch_top_balance.state = false; top_balance_extra_v.state = 0.2f;
+  bulk(55.2f); switch_force_bulk.state = true; max_cell_voltage.state = 3.549f; run(3);
+  check("a cell at 3.549 V: it goes on", instruction == "Bulk");
+  max_cell_voltage.state = 3.55f; run(1);
+#if LIMITS
+  check("a cell at 3.55 V in a usual charge: Float at once, not a full charge", instruction == "Float" && near(cvl, 53.9f) && !var_eoc && !switch_force_bulk.state);
+  int starts = 0; battery_soc.state = 80;
+  for (int i = 0; i < 100; i++) { max_cell_voltage.state = i % 2 ? 3.47f : 3.54f; run(1); starts += instruction == "Bulk"; }
+  check("low SOC and a runner cell: it does not switch on and off", starts == 0);
+  max_cell_voltage.state = 3.44f; run(2);
+  check("below 3.45 V it charges again", instruction == "Bulk");
+#else
+  check("no stop set: it goes on as always", instruction == "Bulk");
+#endif
+  switch_force_bulk.state = false; bulk_voltage.state = 55.2f;
 
   auto at = [](float v) { total_voltage.state = v; return discharge(); };
   requested_discharge_voltage.state = NAN;
