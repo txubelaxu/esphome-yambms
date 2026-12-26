@@ -30,10 +30,12 @@ substitutions:
   yambms_cell_hysteresis_v: '0.020'       # (V/cell) discharge hysteresis margin
   # [Etxea] Cell voltage limits of any charge ('0' : disabled)
   yambms_max_charge_cell_v: '0'           # (V/cell) highest charge voltage that can be set or requested, before `Charger Offset V.`
-  yambms_stop_charge_cell_v: '0'          # (V/cell) a cell at this voltage ends the charge (Float). Keep it below the OVP of the BMS.
+  yambms_stop_charge_cell_v: '0'          # (V/cell) a cell at this voltage for some seconds ends the charge (Float). Keep it below the OVP of the BMS.
+  yambms_stop_cell_delay: '10'            # (s) time above the stop voltage, also for the Top Balance
+  yambms_stop_now_cell_v: '3.58'          # (V/cell) with one of the stops active, a single reading at this voltage is enough (LFP value)
   # [Etxea] Top Balance (LFP values)
   yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. Not below the balancing start voltage of the BMS.
-  yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage stops the Top Balance. Keep it below the OVP of the BMS.
+  yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage for `yambms_stop_cell_delay` stops the Top Balance. Keep it below the OVP of the BMS.
   yambms_top_balance_max_hours: '4'       # (h) the Top Balance ends at the latest after this time
   # Custom CCL/DCL Derating Reason
   yambms_custom_ccl_derating_reason: 'Custom CCL Derating'
@@ -1114,9 +1116,20 @@ interval:
               // +-----------------------------------------------+
               // Charging starts again only when the highest cell is 0.1V below the stop
               // voltage, not to switch between Bulk and Float all the time.
+              // One wrong reading must not end a charge : the voltage has to stay there for some
+              // seconds, unless it is much higher.
+              const uint32_t ms_cell = millis();
+              auto too_high = [&](float limit, uint32_t &ms_below)
+              {
+                if (max_cell_v < limit) ms_below = ms_cell;
+                return (max_cell_v >= (float) ${yambms_stop_now_cell_v}) || (ms_cell - ms_below >= ${yambms_stop_cell_delay} * 1000UL);
+              };
+              static uint32_t ms_below_stop = ms_cell;
+              static uint32_t ms_below_top_balance = ms_cell;
+              const bool top_balance_too_high = too_high(${yambms_top_balance_max_cell_v}, ms_below_top_balance);
               static bool cell_stop = false;
               const float stop_v = ${yambms_stop_charge_cell_v};
-              if (stop_v > 0 && max_cell_v >= stop_v)
+              if (stop_v > 0 && too_high(stop_v, ms_below_stop))
               {
                 if (!cell_stop) ESP_LOGW("yambms", "Charge stopped : a cell is at %.3f V", max_cell_v);
                 cell_stop = true;
@@ -1170,7 +1183,7 @@ interval:
                 const bool full = __builtin_popcount(id(yambms${yambms_id}_var_tb_full_bitmask)) >= bms_total;
 
                 id(yambms${yambms_id}_var_charge_status) = transfer ? "Balancing" : "Bulk";
-                if (max_cell_v >= (float) ${yambms_top_balance_max_cell_v})
+                if (top_balance_too_high)
                 {
                   // The voltage goes down at once. Not recorded as a full charge.
                   id(yambms${yambms_id}_var_tb_status) = "Stopped: cell voltage too high";
