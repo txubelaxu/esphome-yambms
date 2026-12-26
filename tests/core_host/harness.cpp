@@ -116,7 +116,7 @@ int main() {
   check("restart during Bulk: Bulk", var_charge_status == "Bulk");
 
   battery(3.47f, 5, 98); run(120);
-  battery(3.29f, -3, 97); restart(); run(1);
+  battery(3.29f, -3, 97); restart(); run(REST ? 310 : 1);
   check("restart with a low cell voltage: Bulk", var_charge_status == "Bulk");
   battery(3.47f, 5, 98); run(120);
   battery(3.36f, -3, 97); var_eoc_timestamp -= 15 * 86400; restart(); run(1);
@@ -230,6 +230,21 @@ int main() {
   if (LIMITS) {
     fresh(); banks(3.452f, 1, 3.451f, 1); run(600); banks(3.56f, 1, 3.451f, 1); run(15);
     check("a cell stop during the absorption: its minutes are forgotten", var_charge_status == "Float" && var_abs_ms_held == 0 && var_abs_ms_wait == 0);
+  }
+  // Rebulk voltage under load
+  auto fl = [&](float v, float a) { banks(v, a / 2, v, a / 2); battery_soc.state = 95; var_eoc = true; var_charge_status = "Float"; var_rebulk_days_active = false; };
+  var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp;
+  fl(3.35f, -5); run(20); fl(3.29f, -90); run(1800);
+  check(REST ? "95%, half an hour with 90 A and 3.29 V: still Float" : "without the option: Bulk at once", var_charge_status == (REST ? "Float" : "Bulk"));
+  if (REST) {
+    banks(3.298f, -5, 3.298f, -5); run(120); const bool relaxing = var_charge_status == "Float"; banks(3.32f, -5, 3.32f, -5); run(600);
+    check("the load stops and the cells recover: still Float", relaxing && var_charge_status == "Float");
+    banks(3.29f, -5, 3.29f, -5); run(290); const bool before5 = var_charge_status == "Float"; run(20);
+    check("3.29 V at rest for 5 minutes: Bulk", before5 && var_charge_status == "Bulk");
+    fl(3.24f, -90); run(1);
+    check("3.24 V: Bulk at once, with any current", var_charge_status == "Bulk");
+    fl(3.29f, -90); battery_soc.state = 85; run(1);
+    check("85% SoC: Bulk, with any current", var_charge_status == "Bulk");
   }
   // Days since the last full charge
   auto days = [&](int full, int eoc) { banks(3.36f, -3, 3.36f, -3); battery_soc.state = 97; var_eoc = true; var_charge_status = "Float"; var_rebulk_days_active = false;

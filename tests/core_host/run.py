@@ -11,7 +11,7 @@ pkg = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1][0] != "-" e
 src = (pkg / "yambms_core.yaml").read_text()
 subst = dict(re.findall(r"^  (yambms_\w+): '([^']*)'", src, re.M)) | {"yambms_cell_count": "16"}
 if "--no-limits" not in sys.argv:  # those of the Etxea configuration
-    subst |= dict(re.findall(r"^  (yambms_(?:max|stop)_charge_cell_v): '([^']*)'", (here.parents[1] / "YamBMS_Etxea_v1.8.2.yaml").read_text(), re.M))
+    subst |= dict(re.findall(r"^  (yambms_(?:(?:max|stop)_charge_cell_v|rebulk_v_max_crate)): '([^']*)'", (here.parents[1] / "YamBMS_Etxea_v1.8.2.yaml").read_text(), re.M))
 
 
 def part(start, end):
@@ -42,7 +42,7 @@ for name, text in (("LOGIC", logic), ("INSTRUCTION", instruction), ("DISCHARGE",
 with tempfile.TemporaryDirectory() as tmp:
     out = pathlib.Path(tmp)
     (out / "t.cpp").write_text(code)
-    subprocess.run(["g++", "-std=gnu++20", "-O1", "-w", "-fsanitize=address,undefined", f"-DRESTORED={int(restored)}", f"-DLIMITS={int(float(subst['yambms_stop_charge_cell_v']) > 0)}",
+    subprocess.run(["g++", "-std=gnu++20", "-O1", "-w", "-fsanitize=address,undefined", f"-DREST={int(float(subst['yambms_rebulk_v_max_crate']) > 0)}", f"-DRESTORED={int(restored)}", f"-DLIMITS={int(float(subst['yambms_stop_charge_cell_v']) > 0)}",
                     str(out / "t.cpp"), "-o", str(out / "t")], check=True)
     status = subprocess.run([str(out / "t")]).returncode
 # Values sent on the CAN bus: rounded, never cut
