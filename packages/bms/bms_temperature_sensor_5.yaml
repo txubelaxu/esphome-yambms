@@ -40,7 +40,8 @@
               min_temperature = id(bms${bms_id}_temperature_sensor_2).state;
               min_temperature_sensor = (2 + ${bms_id} * 100);
             }
-            if (id(bms${bms_id}_temperature_sensor_3).state < min_temperature)
+            // [Etxea] On some JK-PB the sensor 3 is the one of the MOSFETs, not of the battery
+            if (!${bms_temperature_sensor_3_is_mos | default('false')} && id(bms${bms_id}_temperature_sensor_3).state < min_temperature)
             {
               min_temperature = id(bms${bms_id}_temperature_sensor_3).state;
               min_temperature_sensor = (3 + ${bms_id} * 100);
@@ -93,7 +94,8 @@
               max_temperature = id(bms${bms_id}_temperature_sensor_2).state;
               max_temperature_sensor = (2 + ${bms_id} * 100);
             }
-            if (id(bms${bms_id}_temperature_sensor_3).state > max_temperature)
+            // [Etxea] On some JK-PB the sensor 3 is the one of the MOSFETs, not of the battery
+            if (!${bms_temperature_sensor_3_is_mos | default('false')} && id(bms${bms_id}_temperature_sensor_3).state > max_temperature)
             {
               max_temperature = id(bms${bms_id}_temperature_sensor_3).state;
               max_temperature_sensor = (3 + ${bms_id} * 100);

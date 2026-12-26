@@ -102,3 +102,18 @@ The logic has host tests (`python3 tests/core_host/run.py`). On real packs:
 
 - **Top Balance:** one run on 2026-12-26 at 56.0 V, with an earlier version. Both packs reached 100% and ended with 1 to 4 mV between cells.
 - **Absorption**, and the present rules to end the Top Balance: installed, but without a real full charge yet.
+
+## Low voltage under a large load
+
+A large load pulls the voltage of the cells down, also with a full battery. By default YamBMS asks for a new charge as soon as the highest cell is at the rebulk voltage. With `yambms_rebulk_v_max_crate` (for example `'0.05'`, 5 A for every 100 Ah) that voltage only counts:
+
+- after `yambms_rebulk_v_minutes` (5) in a row with a discharge current below that limit, or
+- at once, with any current, when the highest cell is 50 mV lower still.
+
+The rebulk SoC and the rebulk days do not change.
+
+## Temperature limits
+
+Set `yambms_charging_rate_table` and `yambms_discharging_rate_table` so that the current is 0 before the BMS reaches its own temperature limits: the BMS should only be the last protection.
+
+On some JK-PB the temperature sensor 3 repeats the value of the MOSFETs. If yours does, set `bms_temperature_sensor_3_is_mos: 'true'`, and it will not count as a battery temperature. Compare both sensors for a day before you do it.

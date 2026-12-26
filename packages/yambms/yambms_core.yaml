@@ -36,6 +36,9 @@ substitutions:
   # [Etxea] Absorption of every BMS before the end of a usual charge
   yambms_absorption_time: '0'             # (min) initial value of the setting, 0 : disabled
   yambms_absorption_max: '60'             # (min) the Cut-Off phase does not wait longer than this for the absorption
+  # [Etxea] Rebulk on low voltage only at rest : a large load also pulls the voltage of a full battery down
+  yambms_rebulk_v_max_crate: '0'          # (C-Rate) discharge current above this does not count for the rebulk voltage, 0 : disabled (at once, with any current)
+  yambms_rebulk_v_minutes: '5'            # (min) time in a row at the rebulk voltage with a low current
   # [Etxea] Top Balance (LFP values)
   yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. A little below the balancing start voltage of the BMS.
   yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage for `yambms_stop_cell_delay` stops the Top Balance. Keep it below the OVP of the BMS.
@@ -1111,6 +1114,19 @@ interval:
                         ((id(yambms${yambms_id}_var_charge_status) == "Wait") && (id(yambms${yambms_id}_var_charge_status_before_wait) == "Init"))))
                 id(yambms${yambms_id}_var_charge_status) = "Float";
 
+              // [Etxea] Rebulk voltage. Under a large load it only counts 50 mV lower : there the
+              // battery really is low, whatever the current.
+              const uint32_t ms_rebulk = millis();
+              static uint32_t ms_not_low = ms_rebulk;      // Last time without a low voltage at rest
+              static uint32_t ms_rebulk_last = ms_rebulk;
+              const float rebulk_max_a = id(yambms${yambms_id}_battery_capacity).state * (float) ${yambms_rebulk_v_max_crate};
+              if ((max_cell_v > cell_rebulk_v) || (id(yambms${yambms_id}_current).state < -rebulk_max_a) || (ms_rebulk - ms_rebulk_last > 10000))
+                ms_not_low = ms_rebulk;
+              ms_rebulk_last = ms_rebulk;
+              const bool rebulk_low_voltage = (rebulk_max_a <= 0)
+                ? (max_cell_v <= cell_rebulk_v)
+                : ((ms_rebulk - ms_not_low >= ${yambms_rebulk_v_minutes} * 60000UL) || (max_cell_v <= cell_rebulk_v - 0.05f));
+
               // +-----------------------------------------------+
               // | Force Bulk Logic                              |
               // +-----------------------------------------------+
@@ -1130,7 +1146,7 @@ interval:
               else if ((id(yambms${yambms_id}_var_charge_status) == "Init") || (id(yambms${yambms_id}_var_charge_status) == "Wait"))
                 id(yambms${yambms_id}_var_charge_status) = "Bulk";
               // Max Cell V. <= 3.3V (default value)
-              else if (max_cell_v <= cell_rebulk_v)
+              else if (rebulk_low_voltage)
                 id(yambms${yambms_id}_var_charge_status) = "Bulk";
               // SoC <= 85% (default value)
               else if (id(yambms${yambms_id}_battery_soc).state <= id(yambms${yambms_id}_rebulk_soc).state)
