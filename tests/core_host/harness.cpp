@@ -22,7 +22,8 @@ static float var_tb_lowest_max_cell = 0, var_tb_highest_current = 1000, var_auto
 static uint32_t var_tb_full_bitmask = 0, var_tb_ms_start = 0, var_tb_ms_last = 0, var_tb_ms_held = 0, var_tb_ms_unstable = 0, var_tb_ms_low_current = 0;
 static bool var_tb_start = false;
 static Num absorption_time{0};
-static uint32_t var_abs_ms_last = 0, var_abs_ms_held = 0, var_abs_ms_wait = 0;
+static time_t var_all_full_timestamp = 0;
+static uint32_t var_abs_full_bitmask = 0, var_abs_ms_last = 0, var_abs_ms_held = 0, var_abs_ms_wait = 0;
 static int var_bms_counter = 2, var_to_combine_bms_counter = 2;
 static std::string var_tb_status = "Off";
 struct Clock { time_t timestamp; Clock utcnow() { return *this; } } my_time{1766570000};
@@ -38,7 +39,8 @@ static std::string instruction;
 static float cvl = 0;
 void TopBalance::turn_off() { state = false; }
 void Eoc::execute() {
-  var_abs_ms_held = var_abs_ms_wait = 0;
+  var_abs_ms_held = var_abs_ms_wait = var_abs_full_bitmask = 0;
+  var_rebulk_days_active = false;
   script_stop_timers.execute();
   var_charge_status = switch_float.state ? "Float" : "EOC";
   var_eoc = true;
@@ -201,7 +203,7 @@ int main() {
   auto fresh = [&] { banks(3.33f, 20, 3.33f, 20); battery_soc.state = 90; var_eoc = false; var_charge_status = "Bulk"; run(20); };
   fresh(); banks(3.452f, 1.1f, 3.45f, 5.1f); run(1800);
   check("usual charge, 5 A still go into the second bank: it is not ended", var_charge_status == "Cut-Off" && !var_eoc && near(cvl, 55.5f));
-  banks(3.452f, .5f, 3.451f, 1.5f); run(800);
+  var_abs_full_bitmask = 3; banks(3.452f, .5f, 3.451f, 1.5f); run(800);
   const bool absorbs = !var_eoc;
   run(200);
   check("both banks absorbed for 15 minutes: full charge", absorbs && var_eoc && var_charge_status == "Float");
@@ -209,8 +211,29 @@ int main() {
   const bool patient = !var_eoc;
   run(200);
   check("a bank that never drops below the residual current: an hour at most", patient && var_eoc);
-  fresh(); banks(3.452f, 1, 3.451f, 1); run(600); banks(3.36f, -20, 3.36f, -20); run(60); banks(3.452f, 1, 3.451f, 1); run(600);
-  check("a deep pause starts the 15 minutes again", !var_eoc);
+  fresh(); banks(3.452f, 1, 3.451f, 1); run(20); var_abs_full_bitmask = 1; run(1800);
+  const bool one = !var_eoc && var_charge_status == "Cut-Off";
+  var_abs_full_bitmask = 3; run(70);
+  check("one bank is not at 100% after the 15 minutes: it waits, and ends when it gets there", one && var_eoc);
+  fresh(); banks(3.452f, 1, 3.451f, 1); run(20); var_abs_full_bitmask = 1; run(3500);
+  const bool still = !var_eoc;
+  run(200);
+  check("a bank that never reaches 100%: an hour at most", still && var_eoc && var_charge_status == "Float");
+  check("and the next charge does not remember who was full", var_abs_full_bitmask == 0);
+  // Days since the last full charge
+  auto days = [&](int full, int eoc) { banks(3.36f, -3, 3.36f, -3); battery_soc.state = 97; var_eoc = true; var_charge_status = "Float"; var_rebulk_days_active = false;
+    var_all_full_timestamp = full < 0 ? 0 : my_time.timestamp - full * 86400; var_eoc_timestamp = my_time.timestamp - eoc * 86400; run(3); return var_charge_status == "Bulk"; };
+  check("15 days without every bank at 100%, last charge 3 days ago: Bulk", days(15, 3));
+  check("the same with a charge today: not again until tomorrow", !days(15, 0));
+  check("every bank at 100% 3 days ago: no Bulk", !days(3, 3));
+  check("never at 100%: the days count from the last charge", days(-1, 15) && !days(-1, 3));
+  absorption_time.state = 0;
+  check("absorption disabled: the days count from the last charge", !days(15, 3));
+  absorption_time.state = 15; var_all_full_timestamp = 0; var_eoc_timestamp = my_time.timestamp; var_rebulk_days_active = false;
+  fresh(); banks(3.452f, 1, 3.451f, 1); run(600); var_abs_full_bitmask = 3; banks(3.36f, -20, 3.36f, -20); run(60);
+  const bool forgot = var_abs_full_bitmask == 0;
+  banks(3.452f, 1, 3.451f, 1); run(20); var_abs_full_bitmask = 3; run(580);
+  check("a deep pause starts the 15 minutes again", forgot && !var_eoc);
   run(400);
   check("and then it ends", var_eoc);
   absorption_time.state = 0; fresh(); banks(3.452f, 1.1f, 3.45f, 5.1f); run(100);

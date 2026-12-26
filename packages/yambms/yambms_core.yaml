@@ -58,6 +58,10 @@ globals:
     type: uint32_t
     restore_value: no
     initial_value: '0'
+  - id: yambms${yambms_id}_var_abs_full_bitmask     # BMS that reached 100% SoC in this charge
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
   - id: yambms${yambms_id}_var_round_full
     type: int
     restore_value: no
@@ -1080,12 +1084,19 @@ interval:
                   time_t last_eoc = id(yambms${yambms_id}_var_eoc_timestamp);
                   if (last_eoc > 0)
                   {
-                    // Round down to 00:00:00 so rebulk gets enabled early in the day
-                    struct tm *eoc_tm = localtime(&last_eoc);
-                    eoc_tm->tm_hour = 0; eoc_tm->tm_min = 0; eoc_tm->tm_sec = 0;
-                    time_t last_eoc_day = mktime(eoc_tm);
                     time_t now = id(my_time).utcnow().timestamp;
-                    float days_since_eoc = (float)(now - last_eoc_day) / 86400.0f;
+                    auto days_since = [now](time_t t) -> float
+                    {
+                      // Round down to 00:00:00 so rebulk gets enabled early in the day
+                      struct tm *day = localtime(&t);
+                      day->tm_hour = 0; day->tm_min = 0; day->tm_sec = 0;
+                      return (float)(now - mktime(day)) / 86400.0f;
+                    };
+                    float days_since_eoc = days_since(last_eoc);
+                    // [Etxea] With the absorption enabled, the days count from the last time that every BMS
+                    // was at 100% SoC. One try per day : a BMS that never gets there must not charge for ever.
+                    if ((id(yambms${yambms_id}_absorption_time).state > 0) && (id(yambms${yambms_id}_var_all_full_timestamp) > 0) && (days_since_eoc >= 1))
+                      days_since_eoc = days_since(id(yambms${yambms_id}_var_all_full_timestamp));
                     if (days_since_eoc >= rebulk_days)
                     {
                       id(yambms${yambms_id}_var_rebulk_days_active) = true;
@@ -1345,11 +1356,12 @@ interval:
 
                 // [Etxea] Absorption : time with every BMS above the hold voltage and below the residual
                 // current. Without it the charge ends when the first BMS is full, and the others do
-                // not hold the voltage long enough to reset their SoC to 100%.
+                // not hold the voltage long enough to reset their SoC to 100%. It also waits until every
+                // BMS has reached 100% SoC in this charge.
                 const float absorption_ms = id(yambms${yambms_id}_absorption_time).state * 60000.0f;
                 const uint32_t abs_elapsed = std::min(ms_now - id(yambms${yambms_id}_var_abs_ms_last), (uint32_t) 10000);
                 id(yambms${yambms_id}_var_abs_ms_last) = ms_now;
-                if (max_cell_v < cv_min) id(yambms${yambms_id}_var_abs_ms_held) = id(yambms${yambms_id}_var_abs_ms_wait) = 0;   // Another charge
+                if (max_cell_v < cv_min) id(yambms${yambms_id}_var_abs_ms_held) = id(yambms${yambms_id}_var_abs_ms_wait) = id(yambms${yambms_id}_var_abs_full_bitmask) = 0;   // Another charge
                 else
                 {
                   if ((id(yambms${yambms_id}_var_to_combine_bms_counter) >= id(yambms${yambms_id}_var_bms_counter)) &&
@@ -1358,7 +1370,9 @@ interval:
                     id(yambms${yambms_id}_var_abs_ms_held) += abs_elapsed;
                   if (id(yambms${yambms_id}_var_charge_status) == "Cut-Off") id(yambms${yambms_id}_var_abs_ms_wait) += abs_elapsed;
                 }
-                const bool absorbing = (absorption_ms > 0) && (id(yambms${yambms_id}_var_abs_ms_held) < absorption_ms) &&
+                const bool every_bms_full = __builtin_popcount(id(yambms${yambms_id}_var_abs_full_bitmask)) >= id(yambms${yambms_id}_var_bms_counter);
+                const bool absorbing = (absorption_ms > 0) &&
+                                       ((id(yambms${yambms_id}_var_abs_ms_held) < absorption_ms) || !every_bms_full) &&
                                        (id(yambms${yambms_id}_var_abs_ms_wait) < ${yambms_absorption_max} * 60000UL);
 
                 // Regarding the transition between Bulk and Cut-Off phase
@@ -1722,7 +1736,7 @@ script:
       - lambda: |-
           // Stop timer
           id(yambms${yambms_id}_script_stop_timers).execute();
-          id(yambms${yambms_id}_var_abs_ms_held) = id(yambms${yambms_id}_var_abs_ms_wait) = 0;
+          id(yambms${yambms_id}_var_abs_ms_held) = id(yambms${yambms_id}_var_abs_ms_wait) = id(yambms${yambms_id}_var_abs_full_bitmask) = 0;
           // EOC script
           if (id(yambms${yambms_id}_switch_float).state) id(yambms${yambms_id}_var_charge_status) = "Float";
           else id(yambms${yambms_id}_var_charge_status) = "EOC";
