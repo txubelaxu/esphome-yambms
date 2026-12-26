@@ -25,14 +25,14 @@ During the `Cut-Off` phase, the charge does not end until:
 It waits 60 minutes in the `Cut-Off` phase at most. After that the charge ends as usual, even if a BMS is not at 100%.
 With an `Absorption Time` of `0` the function is disabled. If the `EOC timer` is enabled, it can end the charge before.
 
-**Rebulk after N days.** With the absorption enabled, the days count from the last time that every BMS was at 100% SoC
-at the same time, and not from the last end of charge. There is one try per day at most, so a BMS that never reaches
+**Rebulk after N days.** With the absorption enabled, the days count from the last charge in which every BMS
+reached 100% SoC, and not from the last end of charge. There is one try per day at most, so a BMS that never reaches
 100% does not cause an endless charge.
 
 | Entity | Meaning |
 |---|---|
 | `Absorption Time` | minutes, `0` to `60` |
-| `Days Since All BMS Full` | unknown until every BMS has been at 100% for the first time |
+| `Days Since All BMS Full` | unknown until the first charge in which every BMS reaches 100% |
 
 ## Top Balance
 
@@ -64,8 +64,8 @@ It ends after 4 hours at the latest. The switch is always off after a restart.
 | `yambms_stop_charge_cell_v` | a cell at this voltage for 10 s ends the charge (`Float`) |
 | `yambms_stop_now_cell_v` | with the stop active, a single reading at this voltage is enough (3.58 V) |
 
-After a stop, the charge starts again when the highest cell is 0.1 V below the stop voltage. A stop is not recorded as
-a full charge. Keep these values below the OVP of the BMS: they do not replace its protections.
+After a stop, YamBMS stays in `Float` and a new Bulk needs one of the usual rebulk rules (voltage, SoC or days). It cannot
+start while the highest cell is less than 0.1 V below the stop voltage. A stop is not recorded as a full charge. Keep these values below the OVP of the BMS: they do not replace its protections.
 
 ## Settings of the JK-PB
 
@@ -91,7 +91,7 @@ The voltages, the timer rule and the temperatures come from [Off-Grid Garage](ht
 
 > [!WARNING]
 > With `Broadcasting BMS settings to all BMS` on, a change in one BMS is written to all of them. Turn it off before you
-> change a setting that is different in each pack, such as the battery capacity.
+> change a setting that is different in each pack, such as the OVP. Older versions of the JK component also copy the battery capacity.
 
 `Charger Offset V.` compensates the difference between the voltage that the charger measures and the one that the BMS measures.
 If a pack stays a few hundredths of a volt below the RCV, its timer does not start.

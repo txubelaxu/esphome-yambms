@@ -26,7 +26,7 @@ static time_t var_all_full_timestamp = 0;
 static uint32_t var_abs_full_bitmask = 0, var_abs_ms_last = 0, var_abs_ms_held = 0, var_abs_ms_wait = 0;
 static int var_bms_counter = 2, var_to_combine_bms_counter = 2;
 static std::string var_tb_status = "Off";
-struct Clock { time_t timestamp; Clock utcnow() { return *this; } } my_time{1766570000};
+struct Clock { bool is_valid() const { return true; } time_t timestamp; Clock utcnow() { return *this; } } my_time{1766570000};
 static Bin switch_float, switch_force_bulk, switch_eoc_timer, switch_charging, charging_allowed, discharging_allowed, equalizing, requested_force_charge;
 static Num bulk_voltage, rebulk_voltage, cell_count, max_cell_voltage, total_voltage, current, battery_capacity, battery_soc, rebulk_soc, rebulk_days, requested_discharge_voltage, requested_charge_voltage, requested_charge_current, requested_discharge_current;
 static float var_cell_min_charge_v = 3.37f, var_cell_max_charge_v = 3.65f;
@@ -220,6 +220,17 @@ int main() {
   run(200);
   check("a bank that never reaches 100%: an hour at most", still && var_eoc && var_charge_status == "Float");
   check("and the next charge does not remember who was full", var_abs_full_bitmask == 0);
+  // The banks reach 100% one after the other, and the first one is at 99% again by then
+  var_all_full_timestamp = my_time.timestamp - 20 * 86400;
+  fresh(); banks(3.452f, 1, 3.451f, 1); run(20); var_abs_full_bitmask = 1; run(300);
+  const bool notyet = my_time.timestamp - var_all_full_timestamp > 86400;
+  var_abs_full_bitmask = 3; run(900);
+  check("banks at 100% at different moments of the charge: it is a full charge of all", notyet && var_eoc && my_time.timestamp - var_all_full_timestamp < 3600);
+  // A cell stop leaves nothing behind for the next charge
+  if (LIMITS) {
+    fresh(); banks(3.452f, 1, 3.451f, 1); run(600); banks(3.56f, 1, 3.451f, 1); run(15);
+    check("a cell stop during the absorption: its minutes are forgotten", var_charge_status == "Float" && var_abs_ms_held == 0 && var_abs_ms_wait == 0);
+  }
   // Days since the last full charge
   auto days = [&](int full, int eoc) { banks(3.36f, -3, 3.36f, -3); battery_soc.state = 97; var_eoc = true; var_charge_status = "Float"; var_rebulk_days_active = false;
     var_all_full_timestamp = full < 0 ? 0 : my_time.timestamp - full * 86400; var_eoc_timestamp = my_time.timestamp - eoc * 86400; run(3); return var_charge_status == "Bulk"; };

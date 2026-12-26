@@ -4,7 +4,7 @@
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `yambms-absorcion-100`, tag `etxea-1.8.2-rc29`.
+# Rama del fork: txubelaxu/esphome-yambms `yambms-revision-jk`, tag `etxea-1.8.2-rc30`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
@@ -35,7 +35,7 @@
 # carga entre 2 y 50 °C (vuelve a 5 y 45 °C). Absorción, Top Balance y límites por celda:
 # documents/README/Full_charge_of_every_BMS.md
 #
-# Rollback de firmware: rc28 (tag `etxea-1.8.2-rc28`).
+# Rollback de firmware: rc29 (tag `etxea-1.8.2-rc29`).
 
 wifi:
   ssid: !secret wifi_ssid
@@ -120,7 +120,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc29
+    ref: etxea-1.8.2-rc30
     refresh: 0min
     files:
 
