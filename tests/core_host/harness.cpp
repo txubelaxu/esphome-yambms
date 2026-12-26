@@ -140,29 +140,34 @@ int main() {
   check("the hour starts when the last bank is below the residual current", var_tb_ms_held > 55000 && var_tb_ms_held < 65000 && var_tb_status == "Balancing time running");
   run(4000);
   check("one bank has not reached 100%: it goes on", on() && var_tb_status == "Waiting: 100% SoC of every BMS");
-  var_tb_full_bitmask = 3; equalizing.state = true; run(300);
-  check("cells still being equalized: it goes on", on() && var_charge_status == "Balancing" && var_tb_status == "Waiting: end of cell transfer");
+  var_tb_full_bitmask = 3; run(1);
+  check("the last bank reaches 100%: completed, Float at 53.9 V, full charge recorded", !on() && var_tb_status == "Completed" && instruction == "Float" && near(cvl, 53.9f) && var_eoc);
+
+  start(); run(1); var_tb_full_bitmask = 3; run(590);
+  const bool before = on();
+  run(15);
+  check("no transfer between cells for 10 minutes: completed without waiting for the hour", before && !on() && var_tb_status == "Completed");
+  start(); run(1); var_tb_full_bitmask = 3; equalizing.state = true; run(1200);
+  const bool busy = on() && var_charge_status == "Balancing";
   equalizing.state = false; run(590);
   const bool waits = on();
-  equalizing.state = true; run(1); equalizing.state = false; run(590);
-  check("the 10 minutes without transfer start again after a transfer", waits && on());
   run(15);
-  check("all conditions: completed, Float at 53.9 V, full charge recorded", !on() && var_tb_status == "Completed" && instruction == "Float" && near(cvl, 53.9f) && var_eoc);
-
-  start(); run(1); var_tb_full_bitmask = 3; run(3595);
-  const bool before = on();
-  run(10);
-  check("everything right from the start: an hour, no less", before && !on() && var_tb_status == "Completed");
-  start(); run(1); var_tb_full_bitmask = 3; run(3300);
-  banks(3.455f, 6, 3.455f, 6); run(5); banks(3.455f, 1, 3.455f, 1); run(300);
-  check("a current peak of 5 s does not restart the stable time", !on() && var_tb_status == "Completed");
-  start(); run(1); var_tb_full_bitmask = 3; run(3300);
+  check("20 minutes of transfer: it ends 10 minutes after the last one", busy && waits && !on());
+  start(); run(1); var_tb_full_bitmask = 3;
+  for (int i = 0; i < 39; i++) { equalizing.state = true; run(5); equalizing.state = false; run(85); }
+  const bool bursts = on();
+  run(100);
+  check("5 s transfers every 90 s that never stop: it ends at the hour", bursts && !on() && var_tb_status == "Completed");
+  start(); run(1); var_tb_full_bitmask = 3; run(400);
+  banks(3.455f, 6, 3.455f, 6); run(5); banks(3.455f, 1, 3.455f, 1); run(210);
+  check("a current peak of 5 s does not restart the 10 minutes", !on() && var_tb_status == "Completed");
+  start(); run(1); var_tb_full_bitmask = 3; run(400);
   banks(3.455f, 6, 3.455f, 6); run(30); banks(3.455f, 1, 3.455f, 1); run(400);
-  check("30 s above the residual current do, and stop the hour", on() && var_tb_ms_held < 3730000);
-  run(300);
+  check("30 s above the residual current do", on() && var_tb_ms_held < 830000);
+  run(220);
   check("and it ends 10 minutes later", !on());
 
-  start(); run(1800); var_to_combine_bms_counter = 1; run(1800);
+  start(); equalizing.state = true; run(1800); var_to_combine_bms_counter = 1; run(1800);
   const uint32_t held = var_tb_ms_held;
   check("a missing BMS stops the hour", on() && held < 1810000 && held > 1790000 && var_tb_status == "Paused: BMS missing");
   var_to_combine_bms_counter = 2; g_ms += 600000; run(5);
@@ -177,7 +182,7 @@ int main() {
   const bool limit = on();
   run(20);
   check("4 hours at most, then the usual logic at the usual voltage", limit && !on() && var_tb_status == "Stopped: time limit" && near(cvl, 55.5f) && instruction == "Bulk");
-  g_ms = 0xFFFFFFFFu - 1000000; start(); banks(3.455f, 1, 3.455f, 1); run(1); var_tb_full_bitmask = 3; run(3590);
+  g_ms = 0xFFFFFFFFu - 1000000; start(); banks(3.455f, 1, 3.455f, 1); run(1); var_tb_full_bitmask = 3; run(590);
   const bool wrap = on();
   run(15);
   check("the 49-day clock overflow does not matter", wrap && !on() && var_tb_status == "Completed");
