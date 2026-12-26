@@ -33,6 +33,9 @@ substitutions:
   yambms_stop_charge_cell_v: '0'          # (V/cell) a cell at this voltage for some seconds ends the charge (Float). Keep it below the OVP of the BMS.
   yambms_stop_cell_delay: '10'            # (s) time above the stop voltage, also for the Top Balance
   yambms_stop_now_cell_v: '3.58'          # (V/cell) with one of the stops active, a single reading at this voltage is enough (LFP value)
+  # [Etxea] Absorption of every BMS before the end of a usual charge
+  yambms_absorption_time: '0'             # (min) initial value of the setting, 0 : disabled
+  yambms_absorption_max: '60'             # (min) the Cut-Off phase does not wait longer than this for the absorption
   # [Etxea] Top Balance (LFP values)
   yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. Not below the balancing start voltage of the BMS.
   yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage for `yambms_stop_cell_delay` stops the Top Balance. Keep it below the OVP of the BMS.
@@ -42,6 +45,27 @@ substitutions:
   yambms_custom_dcl_derating_reason: 'Custom DCL Derating'
 
 globals:
+  # [Etxea] Absorption, and last time that every BMS was at 100% SoC
+  - id: yambms${yambms_id}_var_abs_ms_last
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_abs_ms_held
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_abs_ms_wait
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_round_full
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_all_full_timestamp
+    type: time_t
+    restore_value: true
+    initial_value: '0'
   # [Etxea] Top Balance : first two, being combined / next two, last complete round
   - id: yambms${yambms_id}_var_tb_round_max_cell
     type: float
@@ -943,6 +967,14 @@ interval:
             id(yambms${yambms_id}_var_tb_highest_current) = id(yambms${yambms_id}_var_tb_round_current);
             id(yambms${yambms_id}_var_tb_round_max_cell) = 5.0;
             id(yambms${yambms_id}_var_tb_round_current) = 0.0;
+            // [Etxea] Every BMS at 100% SoC : saved at most once per hour, not to wear the flash
+            if (id(yambms${yambms_id}_var_bms_counter) > 0 && id(yambms${yambms_id}_var_round_full) >= id(yambms${yambms_id}_var_bms_counter))
+            {
+              const auto full_now = id(my_time).utcnow();
+              if (full_now.is_valid() && full_now.timestamp - id(yambms${yambms_id}_var_all_full_timestamp) >= 3600)
+                id(yambms${yambms_id}_var_all_full_timestamp) = full_now.timestamp;
+            }
+            id(yambms${yambms_id}_var_round_full) = 0;
             id(yambms${yambms_id}_var_errors_bitmask) = 0;
             id(yambms${yambms_id}_var_errors_bitmask_counter) = 0;
             id(yambms${yambms_id}_var_bms_total_voltage) = 0.0;
@@ -1311,6 +1343,24 @@ interval:
                   ms_cutoff = ms_now;              // Reset millis to not enter the Cut-Off phase
                 }
 
+                // [Etxea] Absorption : time with every BMS above the hold voltage and below the residual
+                // current. Without it the charge ends when the first BMS is full, and the others do
+                // not hold the voltage long enough to reset their SoC to 100%.
+                const float absorption_ms = id(yambms${yambms_id}_absorption_time).state * 60000.0f;
+                const uint32_t abs_elapsed = std::min(ms_now - id(yambms${yambms_id}_var_abs_ms_last), (uint32_t) 10000);
+                id(yambms${yambms_id}_var_abs_ms_last) = ms_now;
+                if (max_cell_v < cv_min) id(yambms${yambms_id}_var_abs_ms_held) = id(yambms${yambms_id}_var_abs_ms_wait) = 0;   // Another charge
+                else
+                {
+                  if ((id(yambms${yambms_id}_var_to_combine_bms_counter) >= id(yambms${yambms_id}_var_bms_counter)) &&
+                      (id(yambms${yambms_id}_var_tb_lowest_max_cell) >= (float) ${yambms_top_balance_hold_v}) &&
+                      (id(yambms${yambms_id}_var_tb_highest_current) <= id(yambms${yambms_id}_top_balance_residual_current).state))
+                    id(yambms${yambms_id}_var_abs_ms_held) += abs_elapsed;
+                  if (id(yambms${yambms_id}_var_charge_status) == "Cut-Off") id(yambms${yambms_id}_var_abs_ms_wait) += abs_elapsed;
+                }
+                const bool absorbing = (absorption_ms > 0) && (id(yambms${yambms_id}_var_abs_ms_held) < absorption_ms) &&
+                                       (id(yambms${yambms_id}_var_abs_ms_wait) < ${yambms_absorption_max} * 60000UL);
+
                 // Regarding the transition between Bulk and Cut-Off phase
                 // The criteria check must succeed for 10s to ensure that
                 // these are not random/erroneous/false readings of the BMS
@@ -1344,8 +1394,8 @@ interval:
                       id(yambms${yambms_id}_script_eoc_timer).execute();
                   }
                   // End Of Charge
-                  // Equalizing
-                  if (id(yambms${yambms_id}_equalizing).state)
+                  // Equalizing, or [Etxea] a BMS is not absorbed yet
+                  if (id(yambms${yambms_id}_equalizing).state || absorbing)
                   {
                     // Stop cut-off timer
                     if (id(yambms${yambms_id}_script_cutoff_timer).is_running())
@@ -1672,6 +1722,7 @@ script:
       - lambda: |-
           // Stop timer
           id(yambms${yambms_id}_script_stop_timers).execute();
+          id(yambms${yambms_id}_var_abs_ms_held) = id(yambms${yambms_id}_var_abs_ms_wait) = 0;
           // EOC script
           if (id(yambms${yambms_id}_switch_float).state) id(yambms${yambms_id}_var_charge_status) = "Float";
           else id(yambms${yambms_id}_var_charge_status) = "EOC";
@@ -1916,6 +1967,21 @@ number:
     on_value:
       then:
         - lambda: id(yambms${yambms_id}_var_rebulk_days_active) = false;
+  # [Etxea] Absorption of every BMS in a usual charge (0 : disabled)
+  - platform: template
+    name: "Absorption Time"
+    id: yambms${yambms_id}_absorption_time
+    device_id: yambms_yambms${yambms_id}
+    step: 1
+    min_value: 0
+    max_value: ${yambms_absorption_max}
+    restore_value: true
+    mode: "${yambms_input_number_mode}"
+    initial_value: ${yambms_absorption_time}
+    unit_of_measurement: min
+    icon: mdi:timer-sand
+    optimistic: true
+    entity_category: config
   # [Etxea] Top Balance
   - platform: template
     name: "Top Balance Time"
@@ -2092,6 +2158,22 @@ number:
 # | sensor                               |
 # +--------------------------------------+
 sensor:
+  # [Etxea] Days since every BMS was at 100% SoC at the same time
+  - platform: template
+    id: yambms${yambms_id}_days_since_all_full
+    device_id: yambms_yambms${yambms_id}
+    name: "Days Since All BMS Full"
+    lambda: |-
+      const auto now = id(my_time).utcnow();
+      if (!now.is_valid() || id(yambms${yambms_id}_var_all_full_timestamp) <= 0) return NAN;
+      return std::max(0.0f, (now.timestamp - id(yambms${yambms_id}_var_all_full_timestamp)) / 86400.0f);
+    update_interval: 60s
+    unit_of_measurement: d
+    icon: mdi:calendar-check
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - delta: 0.05
   # [Etxea] Top Balance : time with every BMS above the hold voltage
   - platform: template
     id: yambms${yambms_id}_top_balance_elapsed

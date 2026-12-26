@@ -21,6 +21,8 @@ static Num top_balance_time{60}, top_balance_residual_current{2}, top_balance_st
 static float var_tb_lowest_max_cell = 0, var_tb_highest_current = 1000, var_auto_float = 0, var_auto_cvl = 0, var_auto_custom_cvl = 0, var_cell_nominal_v = 3.2f;
 static uint32_t var_tb_full_bitmask = 0, var_tb_ms_start = 0, var_tb_ms_last = 0, var_tb_ms_held = 0, var_tb_ms_unstable = 0, var_tb_ms_low_current = 0;
 static bool var_tb_start = false;
+static Num absorption_time{0};
+static uint32_t var_abs_ms_last = 0, var_abs_ms_held = 0, var_abs_ms_wait = 0;
 static int var_bms_counter = 2, var_to_combine_bms_counter = 2;
 static std::string var_tb_status = "Off";
 struct Clock { time_t timestamp; Clock utcnow() { return *this; } } my_time{1766570000};
@@ -36,6 +38,7 @@ static std::string instruction;
 static float cvl = 0;
 void TopBalance::turn_off() { state = false; }
 void Eoc::execute() {
+  var_abs_ms_held = var_abs_ms_wait = 0;
   script_stop_timers.execute();
   var_charge_status = switch_float.state ? "Float" : "EOC";
   var_eoc = true;
@@ -192,6 +195,26 @@ int main() {
   check("the 49-day clock overflow does not matter", wrap && !on() && var_tb_status == "Completed");
   start(); run(1); switch_force_bulk.state = true; var_tb_full_bitmask = 3; run(3610);
   check("with Force Bulk on, it also ends in Float", !on() && instruction == "Float" && !switch_force_bulk.state);
+
+  // Absorption of every bank in a usual charge
+  switch_force_bulk.state = false; absorption_time.state = 15; switch_top_balance.state = false;
+  auto fresh = [&] { banks(3.33f, 20, 3.33f, 20); battery_soc.state = 90; var_eoc = false; var_charge_status = "Bulk"; run(20); };
+  fresh(); banks(3.452f, 1.1f, 3.45f, 5.1f); run(1800);
+  check("usual charge, 5 A still go into the second bank: it is not ended", var_charge_status == "Cut-Off" && !var_eoc && near(cvl, 55.5f));
+  banks(3.452f, .5f, 3.451f, 1.5f); run(800);
+  const bool absorbs = !var_eoc;
+  run(200);
+  check("both banks absorbed for 15 minutes: full charge", absorbs && var_eoc && var_charge_status == "Float");
+  fresh(); banks(3.452f, 1.1f, 3.45f, 5.1f); run(3500);
+  const bool patient = !var_eoc;
+  run(200);
+  check("a bank that never drops below the residual current: an hour at most", patient && var_eoc);
+  fresh(); banks(3.452f, 1, 3.451f, 1); run(600); banks(3.36f, -20, 3.36f, -20); run(60); banks(3.452f, 1, 3.451f, 1); run(600);
+  check("a deep pause starts the 15 minutes again", !var_eoc);
+  run(400);
+  check("and then it ends", var_eoc);
+  absorption_time.state = 0; fresh(); banks(3.452f, 1.1f, 3.45f, 5.1f); run(100);
+  check("absorption disabled: it ends as always", var_eoc && var_charge_status == "Float");
 
   // Cell voltage limits of any charge
   switch_float.state = true;
