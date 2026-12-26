@@ -236,6 +236,7 @@ interval:
               if (id(bms${bms_id}_battery_soc).state >= 100)
               {
                 id(yambms${yambms_id}_var_tb_full_bitmask) |= (1UL << (${bms_id} - 1));
+                id(yambms${yambms_id}_var_abs_full_bitmask) |= (1UL << (${bms_id} - 1));
                 id(yambms${yambms_id}_var_round_full) += 1;
               }
 
