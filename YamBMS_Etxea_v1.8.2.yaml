@@ -28,7 +28,14 @@
 #
 # Valores fijos decididos por el usuario (22-dic-2026), se conservan en NVS al
 # flashear pero hay que comprobarlos tras el arranque: bulk 55.2 V, inverter
-# offset 0.3 V, inicio de balanceo 3.44 V, EOC timer desactivado.
+# offset 0.3 V, EOC timer desactivado.
+#
+# Ajustes de los dos JK desde el 26-dic-2026 (criterio de Off-Grid Garage): RCV 3.45 V,
+# RCV time 0.2 h, SOC100 3.445 V, recuperación OVP 3.444 V, inicio de balanceo 3.45 V,
+# carga entre 2 y 50 °C (vuelve a 5 y 45 °C). Absorción, Top Balance y límites por celda:
+# documents/README/Full_charge_of_every_BMS.md
+#
+# Rollback de firmware: rc28 (tag `etxea-1.8.2-rc28`).
 
 wifi:
   ssid: !secret wifi_ssid

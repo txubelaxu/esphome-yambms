@@ -12,6 +12,9 @@
 > [!NOTE]
 > Please read the [YamBMS 1.7.1 Cut-Off charging logic release note](Release_note_YamBMS_1.7.1_Cut-Off_charging_logic.md).
 
+> [!NOTE]
+> Fork: with BMS in parallel, see [Full charge of every BMS](Full_charge_of_every_BMS.md) (absorption, Top Balance and cell voltage limits).
+
 ## Charging Logic Diagram
 
 The charging voltage and current correspond to the default values in the YAML script and can be modified.

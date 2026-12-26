@@ -37,7 +37,7 @@ substitutions:
   yambms_absorption_time: '0'             # (min) initial value of the setting, 0 : disabled
   yambms_absorption_max: '60'             # (min) the Cut-Off phase does not wait longer than this for the absorption
   # [Etxea] Top Balance (LFP values)
-  yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. Not below the balancing start voltage of the BMS.
+  yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. A little below the balancing start voltage of the BMS.
   yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage for `yambms_stop_cell_delay` stops the Top Balance. Keep it below the OVP of the BMS.
   yambms_top_balance_max_hours: '4'       # (h) the Top Balance ends at the latest after this time
   # Custom CCL/DCL Derating Reason

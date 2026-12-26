@@ -1,6 +1,8 @@
 # Upgrade YamBMS 1.7.0 → 1.8.2 (Etxea)
 
-Preparado el 2026-12-22. **No flasheado todavía.**
+Preparado el 2026-12-22. **Instalado desde el 2026-12-23.** Se conserva como registro; la versión en uso está en la
+cabecera de `YamBMS_Etxea_v1.8.2.yaml` y las funciones propias en
+[Full_charge_of_every_BMS.md](documents/README/Full_charge_of_every_BMS.md).
 
 - YAML: `YamBMS_Etxea_v1.8.2.yaml` (rama `yambms-1.8.2-etxea-jk-propio`, tag `etxea-1.8.2-rc4`)
 - Rollback: `YamBMS_Etxea_CANDIDATE_v1.7.1.yaml` (tags `update-candidate-2026-08-17-soc-na-fix-v7` / `v8`)
