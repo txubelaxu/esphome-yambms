@@ -176,8 +176,12 @@ int main() {
   const bool paused = instruction == "Stop" && on();
   charging_allowed.state = true; run(2);
   check("charging not allowed: nothing is asked for, then it goes on", paused && instruction == "Bulk" && on());
-  banks(3.55f, 3, 3.46f, 3); run(1);
-  check("a cell at 3.55 V: Float at once, not a full charge", !on() && instruction == "Float" && near(cvl, 53.9f) && !var_eoc);
+  banks(3.56f, 1, 3.46f, 1); run(3); banks(3.50f, 1, 3.46f, 1); run(1); banks(3.55f, 1, 3.46f, 1); run(9);
+  check("a cell above 3.55 V for less than 10 s: it goes on", on() && instruction == "Bulk");
+  run(2);
+  check("10 s in a row: Float, not a full charge", !on() && instruction == "Float" && near(cvl, 53.9f) && !var_eoc);
+  banks(3.455f, 1, 3.455f, 1); start(); run(5); banks(3.58f, 1, 3.46f, 1); run(1);
+  check("a cell at 3.58 V: Float at once", !on() && instruction == "Float" && var_tb_status == "Stopped: cell voltage too high");
   banks(3.40f, 5, 3.40f, 5); start(); run(4 * 3600 - 10);
   const bool limit = on();
   run(20);
@@ -203,14 +207,18 @@ int main() {
   check("and the usual 55.5 V when it is off", near(cvl, 55.5f));
   bulk(55.2f); switch_force_bulk.state = true; max_cell_voltage.state = 3.549f; run(3);
   check("a cell at 3.549 V: it goes on", instruction == "Bulk");
-  max_cell_voltage.state = 3.55f; run(1);
+  max_cell_voltage.state = 3.55f; run(9);
+  check("a cell at 3.55 V for 9 s: it goes on", instruction == "Bulk");
+  run(2);
 #if LIMITS
-  check("a cell at 3.55 V in a usual charge: Float at once, not a full charge", instruction == "Float" && near(cvl, 53.9f) && !var_eoc && !switch_force_bulk.state);
+  check("10 s in a usual charge: Float, not a full charge", instruction == "Float" && near(cvl, 53.9f) && !var_eoc && !switch_force_bulk.state);
   int starts = 0; battery_soc.state = 80;
   for (int i = 0; i < 100; i++) { max_cell_voltage.state = i % 2 ? 3.47f : 3.54f; run(1); starts += instruction == "Bulk"; }
   check("low SOC and a runner cell: it does not switch on and off", starts == 0);
   max_cell_voltage.state = 3.44f; run(2);
   check("below 3.45 V it charges again", instruction == "Bulk");
+  max_cell_voltage.state = 3.58f; run(1);
+  check("a cell at 3.58 V in a usual charge: Float at once", instruction == "Float");
 #else
   check("no stop set: it goes on as always", instruction == "Bulk");
 #endif
