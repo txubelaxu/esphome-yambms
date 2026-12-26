@@ -229,6 +229,12 @@ interval:
                 id(yambms${yambms_id}_var_max_voltage_cell) = id(bms${bms_id}_max_voltage_cell).state + (${bms_id} * 100);
               }
 
+              // [Etxea] Top Balance : the BMS with the lowest `max_cell_voltage`, the highest
+              // current (either way) of a BMS, and the BMS that have reached 100% SoC
+              id(yambms${yambms_id}_var_tb_round_max_cell) = std::min(id(yambms${yambms_id}_var_tb_round_max_cell), (float) id(bms${bms_id}_max_cell_voltage).state);
+              id(yambms${yambms_id}_var_tb_round_current) = std::max(id(yambms${yambms_id}_var_tb_round_current), (float) fabs(id(bms${bms_id}_current).state));
+              if (id(bms${bms_id}_battery_soc).state >= 100) id(yambms${yambms_id}_var_tb_full_bitmask) |= (1UL << (${bms_id} - 1));
+
               // MIN cell_ovp
               if (id(bms${bms_id}_cell_ovp).state < id(yambms${yambms_id}_var_min_cell_ovp))
                 id(yambms${yambms_id}_var_min_cell_ovp) = id(bms${bms_id}_cell_ovp).state;
