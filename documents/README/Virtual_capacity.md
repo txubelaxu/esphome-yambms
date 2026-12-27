@@ -1,0 +1,26 @@
+# Virtual capacity and continuous cycles
+
+> [!NOTE]
+> This function belongs to the [txubelaxu](https://github.com/txubelaxu/esphome-yambms) fork, and only to the package `bms_combine_JK_RS485_Modbus_bms_full.yaml`.
+
+On two JK-PB (HW 14A, SW 14.26), a change of the battery capacity set the cycle counters of the BMS to zero.
+So the capacity of the BMS is no longer an entity that can be changed from Home Assistant. YamBMS has its own one for each BMS:
+
+| Entity | Meaning |
+|---|---|
+| `battery capacity total setting` | virtual capacity, used by YamBMS. `0`: the one of the BMS. **Nothing is written to the BMS** |
+| `capacity set in the BMS` | only to look at it. To change it, use the JK app |
+
+**SoC.** The Ah taken out since the last full charge are the ones counted by the BMS, and they are subtracted from the
+virtual capacity. Only the BMS decides that it is at 100%. If both capacities are the same, the SoC is the one of the BMS.
+
+**Cycles.** YamBMS adds up the Ah of the BMS counter. If that counter starts again from zero, the total goes on after 5 minutes.
+A change of the virtual capacity does not change the past cycles.
+
+| Variable of the BMS package | Default | Meaning |
+|---|---|---|
+| `bms_virtual_capacity` | `0` | initial virtual capacity (Ah) |
+| `bms_previous_cycle_ah` | `0` | Ah of the counter before a past reset |
+| `bms_previous_cycles` | `0` | cycles before a past reset |
+
+These values are only used the first time. After that, the ones saved in the ESP32 are used. If its flash is erased, it starts again from them.
