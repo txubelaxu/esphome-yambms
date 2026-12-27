@@ -103,6 +103,29 @@ sensor:
     accuracy_decimals: 0
     entity_category: diagnostic
 
+  # Ah taken out since the last full charge : the count of the BMS, and the one of YamBMS to check it
+  - platform: template
+    name: "discharged since full"
+    id: bms${bms_id}_discharged_bms
+    device_id: bms_${bms_id}
+    update_interval: never
+    unit_of_measurement: Ah
+    icon: mdi:battery-arrow-down
+    accuracy_decimals: 1
+    state_class: measurement
+    entity_category: diagnostic
+
+  - platform: template
+    name: "discharged since full YamBMS"
+    id: bms${bms_id}_discharged_yambms
+    device_id: bms_${bms_id}
+    update_interval: never
+    unit_of_measurement: Ah
+    icon: mdi:battery-arrow-down
+    accuracy_decimals: 1
+    state_class: measurement
+    entity_category: diagnostic
+
   # Real capacity : the Ah taken out from a full charge until the lowest cell is empty
   - platform: template
     id: bms${bms_id}_capacity_learn
@@ -168,6 +191,13 @@ sensor:
         }
       }
 
+      // Shown in steps, not to fill the database. They stay at the last value when the measurement ends.
+      if (armed && !(std::abs(id(bms${bms_id}_discharged_bms).state - last_out_ah) < 0.5f))
+      {
+        id(bms${bms_id}_discharged_bms).publish_state(last_out_ah);
+        id(bms${bms_id}_discharged_yambms).publish_state(net_ah);
+      }
+
       // EMPTY : the lowest cell, without charge and without a load that pulls it down
       if (min_cell_v > 3.1f) id(bms${bms_id}_at_empty) = finished = false;
       const bool empty = bms_empty || (min_cell_v <= empty_v + 0.02f && current <= 0 && current >= -0.25f * bms_capacity);
@@ -186,6 +216,8 @@ sensor:
       finished = true;
       if (armed)
       {
+        id(bms${bms_id}_discharged_bms).publish_state(last_out_ah);
+        id(bms${bms_id}_discharged_yambms).publish_state(net_ah);
         if (last_out_ah > bms_capacity - 1) status("Discarded: the BMS counter reached its end");
         else if (std::abs(net_ah - last_out_ah) > 0.05 * last_out_ah) status("Discarded: YamBMS and the BMS do not count the same");
         else if (id(bms${bms_id}_min_temperature).state < 10) status("Discarded: too cold");
