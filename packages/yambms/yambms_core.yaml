@@ -42,7 +42,7 @@ substitutions:
   # [Etxea] Top Balance (LFP values)
   yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. A little below the balancing start voltage of the BMS.
   yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage for `yambms_stop_cell_delay` stops the Top Balance. Keep it below the OVP of the BMS.
-  yambms_top_balance_max_hours: '4'       # (h) limit, from the moment the slowest BMS stops absorbing. Before that, limit without progress of the charge.
+  yambms_top_balance_average: '30'        # (min) average of the current that tells if the battery is really being charged
   # Custom CCL/DCL Derating Reason
   yambms_custom_ccl_derating_reason: 'Custom CCL Derating'
   yambms_custom_dcl_derating_reason: 'Custom DCL Derating'
@@ -94,10 +94,6 @@ globals:
     type: bool
     restore_value: no
     initial_value: 'false'
-  - id: yambms${yambms_id}_var_tb_ms_start
-    type: uint32_t
-    restore_value: no
-    initial_value: '0'
   - id: yambms${yambms_id}_var_tb_ms_last
     type: uint32_t
     restore_value: no
@@ -1197,13 +1193,15 @@ interval:
               if (id(yambms${yambms_id}_switch_top_balance).state)
               {
                 const uint32_t ms_now = millis();
-                static float net_ah = 0, best_ah = 0, limit_ah = 0;  // Charge since the start, its highest value and its limit
+                static float net_ah = 0, limit_ah = 0;  // Charge since the start, and the most that can fit
+                static float average_a = 0;
+                const float capacity_ah = id(yambms${yambms_id}_battery_capacity).state;
                 if (id(yambms${yambms_id}_var_tb_start))
                 {
-                  net_ah = best_ah = 0;
-                  limit_ah = 1.2f * id(yambms${yambms_id}_battery_capacity).state;
+                  net_ah = 0;
+                  limit_ah = 1.2f * capacity_ah;
+                  average_a = 0.1f * capacity_ah;  // Time for the charger to start
                   id(yambms${yambms_id}_var_tb_start) = false;
-                  id(yambms${yambms_id}_var_tb_ms_start) = ms_now;
                   id(yambms${yambms_id}_var_tb_ms_last) = ms_now;
                   id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
                   id(yambms${yambms_id}_var_tb_ms_low_current) = ms_now - 10000;
@@ -1225,22 +1223,19 @@ interval:
                   id(yambms${yambms_id}_var_tb_ms_low_current) = ms_now;
                 const bool low_current = ms_now - id(yambms${yambms_id}_var_tb_ms_low_current) < 10000;
                 if (held && low_current)
-                {
-                  if (id(yambms${yambms_id}_var_tb_ms_held) == 0) id(yambms${yambms_id}_var_tb_ms_start) = ms_now;
                   id(yambms${yambms_id}_var_tb_ms_held) += elapsed;
-                }
-                // The time limit does not start until the slowest BMS stops absorbing. Before that, it
-                // starts again with every 2% of the capacity charged : a slow charge goes on, and one
-                // that does not get anywhere ends. A battery can not take much more than its capacity,
-                // nor more than 20% of it when one BMS is already up.
-                const float capacity_ah = id(yambms${yambms_id}_battery_capacity).state;
-                if (!gap) net_ah += id(yambms${yambms_id}_current).state * elapsed / 3600000.0f;
-                if (max_cell_v >= (float) ${yambms_top_balance_hold_v}) limit_ah = std::min(limit_ah, net_ah + 0.2f * capacity_ah);
-                if ((id(yambms${yambms_id}_var_tb_ms_held) == 0) && (net_ah >= best_ah + 0.02f * capacity_ah))
-                {
-                  best_ah = net_ah;
-                  id(yambms${yambms_id}_var_tb_ms_start) = ms_now;
-                }
+                // There is no time limit : it goes on while energy goes into the battery, however slowly.
+                // The average of the current tells when it does not : with no charge it is over in an
+                // hour or so, with a steady discharge much sooner, and a short load does not matter.
+                // With every BMS up a low current is what is expected.
+                const float now_a = gap ? 0 : id(yambms${yambms_id}_current).state;
+                const float input_a = held ? 0.1f * capacity_ah : now_a;
+                average_a += (input_a - average_a) * (1 - expf(-(float) elapsed / (${yambms_top_balance_average} * 60000.0f)));
+                const bool no_charge = !held && (average_a < ${yambms_current_deadband_crate} * capacity_ah);
+                // A battery can not take much more than its capacity, 20% of it when the first BMS is
+                // up, or 10% when all of them are. More than that is not a charge.
+                net_ah += now_a * elapsed / 3600000.0f;
+                if (max_cell_v >= (float) ${yambms_top_balance_hold_v}) limit_ah = std::min(limit_ah, net_ah + (held ? 0.1f : 0.2f) * capacity_ah);
                 const bool transfer = id(yambms${yambms_id}_equalizing).state;
                 if (!held || !low_current || transfer) id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
 
@@ -1267,11 +1262,13 @@ interval:
                   id(yambms${yambms_id}_switch_top_balance).turn_off();
                   id(yambms${yambms_id}_script_eoc).execute();
                 }
-                else if ((ms_now - id(yambms${yambms_id}_var_tb_ms_start) >= ${yambms_top_balance_max_hours} * 3600000UL) ||
-                         (net_ah > limit_ah))
+                else if (no_charge || (net_ah > limit_ah) || (!full && (id(yambms${yambms_id}_var_tb_ms_held) >= id(yambms${yambms_id}_top_balance_time).state * 60000.0f + 3600000.0f)))
                 {
                   // The usual Cut-Off logic takes over
-                  id(yambms${yambms_id}_var_tb_status) = "Stopped: time limit";
+                  id(yambms${yambms_id}_var_tb_status) = (no_charge && now_a < 0) ? "Stopped: battery discharging"
+                    : no_charge ? "Stopped: battery not charging"
+                    : (net_ah > limit_ah) ? "Stopped: more charge than expected"
+                    : "Stopped: a BMS does not reach 100%";
                   id(yambms${yambms_id}_switch_top_balance).turn_off();
                 }
                 else if (!all_bms)     id(yambms${yambms_id}_var_tb_status) = "Paused: BMS missing";

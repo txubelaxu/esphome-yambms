@@ -46,11 +46,12 @@ It is completed when every BMS has reached 100% SoC and one of these comes first
 - `Top Balance Stable Time` without transfers between cells
 - `Top Balance Time` in total
 
-A slow charge has no time limit while the battery goes on filling. It ends without being completed:
+There is no time limit: it goes on while energy goes into the battery, however slowly. It ends without being completed if:
 
-- 4 hours after the slowest BMS stops absorbing, or
-- after 4 hours without charging another 2% of the capacity, or
-- if it has taken 1.2 times its capacity, or 20% of it after the first BMS is up.
+- **the battery is not being charged.** YamBMS looks at the average current of the last half hour or so. Without charge it ends in 1 to 2 hours. With a steady discharge, much sooner. A short load does not matter.
+- **it takes more than it can hold:** 1.2 times its capacity, 20% of it after the first BMS is up, or 10% when all of them are.
+- **a BMS does not reach 100% SoC** one hour after the `Top Balance Time`.
+- a cell reaches the stop voltage.
 
 The switch is always off after a restart.
 
