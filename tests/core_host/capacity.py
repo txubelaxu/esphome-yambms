@@ -16,6 +16,13 @@ def part(mark):
     return re.sub(r"id\(bms1_(\w+)\)", r"Y::\1", text)
 
 
+def between(path, start, end):
+    """Real lines of a package, from the one with `start` to the one before `end`"""
+    text = (bms.parent / path).read_text()
+    text = text[text.index(start):]
+    return re.sub(r"id\((?:yambms|bms)\$\{\w+\}_(\w+)\)", r"C::\1", text[: text.index(end)])
+
+
 code = r'''
 #include <cmath>
 #include <cstdint>
@@ -46,6 +53,12 @@ template<int N> float f_cycles() { /*CYCLES*/ }
 float f_age() { /*AGE*/ }
 float f_uncertainty() { /*UNCERTAINTY*/ }
 std::optional<std::string> f_connections() { /*CONNECTIONS*/ }
+namespace C { S battery_soc; bool var_bms_empty, var_shunt_use, var_eoc; float var_total_battery_capacity, var_total_battery_capacity_remaining, var_shunt_total_soc, var_to_combine_shunt_counter = 1; }
+float f_combined(float soc1, float ah1, float soc2, float ah2) {
+  C::var_bms_empty = false; C::var_total_battery_capacity = 560; C::var_total_battery_capacity_remaining = ah1 + ah2; float soc = NAN;
+  for (float s : {soc1, soc2}) { C::battery_soc.state = s; /*COMBINE*/ }
+  /*COMBINED*/ return soc;
+}
 using namespace Y;
 int bad = 0;
 void check(const char *n, bool ok) { printf("%s  %s\n", ok ? "PASS" : "FAIL", n); bad += !ok; }
@@ -140,6 +153,13 @@ int main() {
   virtual_capacity.state = v;
   auto L2 = [] { f_learn<2>(); }; real = 265; fill(L); go(L, -40, 3); go(L2, -40, 3.6);
   check("a restart in the middle: no measurement, but 0% at the end", virtual_capacity.state == v && f_soc() == 0);
+  // SoC of the whole battery
+  check("combined: 2 Ah left in 560, no BMS empty: 1%, not 0%", f_combined(1, 1, 1, 1) == 1 && f_combined(1, 0, 1, 0) == 1);
+  check("combined: 0% when a BMS is empty", f_combined(1, 2, 0, 0) == 0);
+  check("combined: the rest does not change", f_combined(50, 140, 50, 140) == 50 && f_combined(2, 5.6f, 2, 5.6f) == 2 && f_combined(0, 0, 10, 28) == 5);
+  C::var_eoc = false; const float almost = f_combined(100, 280, 100, 280); C::var_eoc = true;
+  check("combined: 98% until the end of charge, then 100%", almost == 98 && f_combined(100, 280, 100, 280) == 100);
+  C::var_shunt_use = true; C::var_shunt_total_soc = 0; check("combined: with a shunt, its own SoC", f_combined(1, 1, 1, 1) == 0); C::var_shunt_use = false;
   // How old the SoC is
   auto wait = [&](float hours) { for (int i = 0; i < hours * 60; i++) { now_ms += 60000; f_age(); } };
   hours_since_full = -1; wait(5);
@@ -164,6 +184,8 @@ int main() {
 '''
 for mark in ("AGE", "UNCERTAINTY", "CONNECTIONS", "SHOWN SOC", "SHOWN AH", "LEARN", "CAPACITY", "REMAINING", "SOC", "CYCLES"):
     code = code.replace(f"/*{mark}*/", part(mark))
+code = code.replace("/*COMBINE*/", between("bms/bms_combine.yaml", "if (id(bms${bms_id}_battery_soc).state <= 0)", "// TOTAL SoC"))
+code = code.replace("/*COMBINED*/", between("yambms/yambms_core.yaml", "// MEAN Battery SOC (Shunt/BMS)", "// MEAN Battery SOH"))
 with tempfile.TemporaryDirectory() as tmp:
     out = pathlib.Path(tmp)
     (out / "t.cpp").write_text(code)
