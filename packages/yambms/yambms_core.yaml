@@ -42,8 +42,7 @@ substitutions:
   # [Etxea] Top Balance (LFP values)
   yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. A little below the balancing start voltage of the BMS.
   yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage for `yambms_stop_cell_delay` stops the Top Balance. Keep it below the OVP of the BMS.
-  yambms_top_balance_max_hours: '4'       # (h) limit, from the moment the slowest BMS stops absorbing
-  yambms_top_balance_total_hours: '12'    # (h) limit from the moment the switch is turned on, whatever happens
+  yambms_top_balance_max_hours: '4'       # (h) limit, from the moment the slowest BMS stops absorbing. Before that, limit without progress of the charge.
   # Custom CCL/DCL Derating Reason
   yambms_custom_ccl_derating_reason: 'Custom CCL Derating'
   yambms_custom_dcl_derating_reason: 'Custom DCL Derating'
@@ -1198,10 +1197,11 @@ interval:
               if (id(yambms${yambms_id}_switch_top_balance).state)
               {
                 const uint32_t ms_now = millis();
-                static uint32_t ms_switch_on = ms_now;
+                static float net_ah = 0, best_ah = 0, limit_ah = 0;  // Charge since the start, its highest value and its limit
                 if (id(yambms${yambms_id}_var_tb_start))
                 {
-                  ms_switch_on = ms_now;
+                  net_ah = best_ah = 0;
+                  limit_ah = 1.2f * id(yambms${yambms_id}_battery_capacity).state;
                   id(yambms${yambms_id}_var_tb_start) = false;
                   id(yambms${yambms_id}_var_tb_ms_start) = ms_now;
                   id(yambms${yambms_id}_var_tb_ms_last) = ms_now;
@@ -1224,10 +1224,23 @@ interval:
                 if (id(yambms${yambms_id}_var_tb_highest_current) <= id(yambms${yambms_id}_top_balance_residual_current).state)
                   id(yambms${yambms_id}_var_tb_ms_low_current) = ms_now;
                 const bool low_current = ms_now - id(yambms${yambms_id}_var_tb_ms_low_current) < 10000;
-                if (held && low_current) id(yambms${yambms_id}_var_tb_ms_held) += elapsed;
-                // The time limit does not start until the slowest BMS stops absorbing. As that can
-                // never happen, there is another one from the moment the switch was turned on.
-                if (id(yambms${yambms_id}_var_tb_ms_held) == 0) id(yambms${yambms_id}_var_tb_ms_start) = ms_now;
+                if (held && low_current)
+                {
+                  if (id(yambms${yambms_id}_var_tb_ms_held) == 0) id(yambms${yambms_id}_var_tb_ms_start) = ms_now;
+                  id(yambms${yambms_id}_var_tb_ms_held) += elapsed;
+                }
+                // The time limit does not start until the slowest BMS stops absorbing. Before that, it
+                // starts again with every 2% of the capacity charged : a slow charge goes on, and one
+                // that does not get anywhere ends. A battery can not take much more than its capacity,
+                // nor more than 20% of it when one BMS is already up.
+                const float capacity_ah = id(yambms${yambms_id}_battery_capacity).state;
+                if (!gap) net_ah += id(yambms${yambms_id}_current).state * elapsed / 3600000.0f;
+                if (max_cell_v >= (float) ${yambms_top_balance_hold_v}) limit_ah = std::min(limit_ah, net_ah + 0.2f * capacity_ah);
+                if ((id(yambms${yambms_id}_var_tb_ms_held) == 0) && (net_ah >= best_ah + 0.02f * capacity_ah))
+                {
+                  best_ah = net_ah;
+                  id(yambms${yambms_id}_var_tb_ms_start) = ms_now;
+                }
                 const bool transfer = id(yambms${yambms_id}_equalizing).state;
                 if (!held || !low_current || transfer) id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
 
@@ -1255,7 +1268,7 @@ interval:
                   id(yambms${yambms_id}_script_eoc).execute();
                 }
                 else if ((ms_now - id(yambms${yambms_id}_var_tb_ms_start) >= ${yambms_top_balance_max_hours} * 3600000UL) ||
-                         (ms_now - ms_switch_on >= ${yambms_top_balance_total_hours} * 3600000UL))
+                         (net_ah > limit_ah))
                 {
                   // The usual Cut-Off logic takes over
                   id(yambms${yambms_id}_var_tb_status) = "Stopped: time limit";
