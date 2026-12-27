@@ -21,7 +21,7 @@ esphome:
   on_boot:
     - priority: 600
       then:
-        - lambda: id(yambms${yambms_id}_running_version).publish_state("${yambms_version}");
+        - lambda: id(yambms${yambms_id}_running_version).publish_state("${yambms_version}${yambms_build}");  # [Etxea] with the test version
         - lambda: id(yambms${yambms_id}_last_version).publish_state("${yambms_version}");
         # Derived node identifier sent to the telemetry service instead of the raw
         # MAC address. get_mac_address() returns the canonical lowercase form with
