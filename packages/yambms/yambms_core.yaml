@@ -232,6 +232,9 @@ globals:
     type: float
     restore_value: no
     initial_value: '5.0'
+  - id: yambms${yambms_id}_var_cell_empty_v  # [Etxea] voltage of an empty cell set in each BMS, if it has that setting
+    type: std::map<int, float>
+    restore_value: no
   - id: yambms${yambms_id}_var_max_cell_uvp
     type: float
     restore_value: no
@@ -1520,8 +1523,13 @@ interval:
             // only with a margin above the DVL, not to switch on and off all the time.
             static bool dvl_reached = false;
             const float dvl = id(yambms${yambms_id}_requested_discharge_voltage).state;
-            if (id(yambms${yambms_id}_total_voltage).state <= dvl) dvl_reached = true;
-            else if (id(yambms${yambms_id}_total_voltage).state > dvl + ${yambms_dvl_hysteresis_v} * id(yambms${yambms_id}_cell_count).state)
+            // The lowest cell counts too : it is empty before the average, and the BMS would cut it off.
+            float cell_empty_v = 0;
+            for (const auto &bms : id(yambms${yambms_id}_var_cell_empty_v)) cell_empty_v = std::max(cell_empty_v, bms.second);
+            const float lowest_cell_v = id(yambms${yambms_id}_min_cell_voltage).state;
+            if (id(yambms${yambms_id}_total_voltage).state <= dvl || (cell_empty_v > 0 && lowest_cell_v <= cell_empty_v)) dvl_reached = true;
+            else if (id(yambms${yambms_id}_total_voltage).state > dvl + ${yambms_dvl_hysteresis_v} * id(yambms${yambms_id}_cell_count).state &&
+                     !(lowest_cell_v <= cell_empty_v + ${yambms_dvl_hysteresis_v}))
               dvl_reached = false;
             if (dvl_reached) discharging_instruction = false;
             // Publishing sensor
@@ -1591,7 +1599,14 @@ interval:
             // +-----------------------------------------------+
             // | Requested Discharge Voltage (DVL)             |
             // +-----------------------------------------------+
-            requested_discharge_voltage = ((id(yambms${yambms_id}_cell_uvp).state + 0.2) * id(yambms${yambms_id}_cell_count).state);
+            // [Etxea] The voltage of an empty cell set in the BMS (JK : SOC-0% Volt.), never below its
+            // protection. Without that setting, 0.2 V above the protection.
+            {
+              float cell_v = 0;
+              for (const auto &bms : id(yambms${yambms_id}_var_cell_empty_v)) cell_v = std::max(cell_v, bms.second);
+              const float uvp = id(yambms${yambms_id}_cell_uvp).state;
+              requested_discharge_voltage = ((cell_v > 0) ? std::max(cell_v, uvp) : uvp + 0.2f) * id(yambms${yambms_id}_cell_count).state;
+            }
 
             // Publish the sensor
             id(yambms${yambms_id}_requested_discharge_voltage).publish_state(requested_discharge_voltage);

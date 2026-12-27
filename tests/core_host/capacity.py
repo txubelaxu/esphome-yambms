@@ -7,9 +7,10 @@ src = (pathlib.Path(__file__).resolve().parents[2] / "packages/bms/bms_virtual_c
 
 def part(mark):
     text = src[src.index(f"      // {mark}\n"):]
-    end = re.search(r"\n(?!      )\S|\n  (?=\S)|\n\n", text)
+    end = re.search(r"\n {0,5}(?=\S)", text)
     text = text[: end.start()] if end else text
-    text = text.replace("${bms_id}", "1")
+    text = re.sub(r"\$\{\w+ \| default\('([\d.]+)'\)\}", r"\1", text.replace("${bms_id}", "1"))
+    text = text.replace("id(yambms${yambms_id}_var_cell_empty_v)", "Y::cell_empty_v")
     return re.sub(r"id\(bms1_(\w+)\)", r"Y::\1", text)
 
 
@@ -18,16 +19,24 @@ code = r'''
 #include <cstdint>
 #include <cstdio>
 #include <algorithm>
+#include <map>
+#include <optional>
+#include <string>
 #define ESP_LOGW(...)
-struct S { float state = NAN; void publish_state(float v) { state = v; } };
+struct S { float state = NAN; void publish_state(float v) { state = v; } S &make_call() { return *this; } S &set_value(float v) { state = v; return *this; } void perform() {} };
+struct T { std::string state; void publish_state(const char *v) { state = v; } };
+struct B { bool state = true; };
 namespace Y {
 S capacity_jk, capacity_remaining_jk, state_of_charge_jk, cycle_capacity_jk, virtual_capacity, battery_capacity, charging_cycles_raw;
 double cycle_ah, cycle_count, cycle_ref;
+std::map<int, float> cell_empty_v; S cell_soc0; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured; T capacity_status; B capacity_learning;
+float capacity_offset = 0, capacity_result = 0; bool at_empty = false;
 }
 uint32_t now_ms; uint32_t millis() { return now_ms; }
 float f_capacity() { /*CAPACITY*/ }
 float f_remaining() { /*REMAINING*/ }
 float f_soc() { /*SOC*/ }
+template<int N> std::optional<float> f_learn() { /*LEARN*/ }
 template<int N> float f_cycles() { /*CYCLES*/ }
 using namespace Y;
 int bad = 0;
@@ -42,9 +51,9 @@ int main() {
   virtual_capacity.state = 304;
   check("304 Ah: the same Ah taken out", near(f_remaining(), 154.7) && f_soc() == 51);
   virtual_capacity.state = 150;
-  check("150 Ah: 0.7 Ah left, 0%", near(f_remaining(), 0.7) && f_soc() == 0);
+  check("150 Ah: 0.7 Ah left, 1% as no cell is empty", near(f_remaining(), 0.7) && f_soc() == 1);
   virtual_capacity.state = 100;
-  check("never below 0", f_remaining() == 0 && f_soc() == 0);
+  check("never below 0", f_remaining() == 0 && f_soc() == 1);
   virtual_capacity.state = 304; capacity_remaining_jk.state = 282.5; state_of_charge_jk.state = 99;
   check("the BMS is not full: 99% at most", f_soc() == 99);
   state_of_charge_jk.state = 100; capacity_remaining_jk.state = 283;
@@ -69,10 +78,59 @@ int main() {
   check("a restart loses nothing", near(run<2>(116), last, 0.01) && near(run<2>(118), last + 2, 0.01));
   double w = cycle_ref; int saves = 0; for (int i = 0; i < 1000; i++) { run<2>(118 + i * 0.1); if (cycle_ref != w) { saves++; w = cycle_ref; } }
   check("100 Ah: 20 writes at most", saves <= 20 && saves >= 18);
+  // Real capacity. A bank of `real` Ah, a BMS set to 304 Ah
+  capacity_jk.state = 304; virtual_capacity.state = 283; min_temperature.state = 20;
+  cell_soc0.state = 2.64f;
+  float real = 265, left = 265, error = 0;
+  auto go = [&](auto learn, float amps, float hours) {
+    for (int i = 0; i < hours * 3600; i++) {
+      now_ms += 1000; current.state = amps; left = std::min(left + amps / 3600, real);
+      capacity_remaining_jk.state = std::min(std::max(capacity_remaining_jk.state + amps * (1 + error) / 3600, 0.f), 304.f);
+      const float p = left / real;
+      min_cell_voltage.state = p > 0.1f ? 3.25f : 2.60f + p * 6; max_cell_voltage.state = min_cell_voltage.state + 0.01f;
+      state_of_charge_jk.state = floorf(capacity_remaining_jk.state / 3.04f);
+      learn();
+    } };
+  auto fill = [&](auto learn) { left = real; for (int i = 0; i < 90; i++) { now_ms += 1000; capacity_remaining_jk.state = 304; state_of_charge_jk.state = 100; current.state = 0; min_cell_voltage.state = 3.45f; max_cell_voltage.state = 3.46f; learn(); } };
+  auto L = [] { f_learn<1>(); };
+  capacity_remaining_jk.state = 200; left = 100; go(L, -30, 1);
+  check("before a full charge: nothing is measured", capacity_status.state == "Waiting: full charge" && std::isnan(capacity_measured.state));
+  go(L, -30, 2.4);
+  check("empty without a full charge before: SoC 0%, the capacity is not changed", at_empty && f_soc() == 0 && near(f_remaining(), 0, 1) && virtual_capacity.state == 283);
+  go(L, 30, 2);
+  check("and it goes up from there", near(f_remaining(), 60, 2.5) && f_soc() == roundf(f_remaining() / 283 * 100));
+  fill(L);
+  check("full: 100%, the correction is over and the measurement starts", f_soc() == 100 && capacity_offset == 0 && capacity_status.state == "Measuring");
+  go(L, -40, 3); go(L, 25, 1); check("a partial charge in between does not matter", capacity_status.state == "Measuring");
+  go(L, -40, 4.0);
+  check("283 Ah was wrong, the bank gives 262: at the end the SoC is 1% or more until a cell is empty", f_soc() >= 1);
+  go(L, -40, 0.0); for (int i = 0; i < 3600 && !at_empty; i++) go(L, -40, 1.1f / 3600);
+  check("empty: capacity measured and adapted, SoC 0%", near(virtual_capacity.state, 262, 2) && capacity_measured.state == virtual_capacity.state && capacity_result == virtual_capacity.state && f_soc() == 0 && near(f_remaining(), 0, 0.6) && capacity_status.state == "Done: capacity adapted");
+  fill(L); go(L, -131, 1);
+  check("the next time the SoC is the real one", near(f_soc(), 50, 1));
+  capacity_learning.state = false; real = 240; fill(L); go(L, -40, 5.99);
+  check("learning off: measured, not changed", near(capacity_measured.state, 238, 2) && near(virtual_capacity.state, 262, 2) && f_soc() == 0);
+  capacity_learning.state = true; error = 0.1f; const float v = virtual_capacity.state; fill(L); go(L, -40, 5.99);
+  check("the BMS counts 10% more than YamBMS: discarded, but 0%", virtual_capacity.state == v && capacity_status.state.find("do not count the same") != std::string::npos && f_soc() == 0);
+  error = 0; min_temperature.state = 5; fill(L); go(L, -40, 5.99);
+  check("at 5 C: discarded", virtual_capacity.state == v && capacity_status.state == "Discarded: too cold");
+  min_temperature.state = 20; fill(L); go(L, -40, 1); now_ms += 120000; go(L, -40, 0.01);
+  check("2 minutes without data: discarded", capacity_status.state == "Discarded: no data for a minute");
+  fill(L); go(L, -1, 24 * 5.1f);
+  check("5 days since the full charge: discarded", capacity_status.state.find("too old") != std::string::npos);
+  fill(L); go(L, -40, 1); min_cell_voltage.state = 2.62f; current.state = -120; for (int i = 0; i < 90; i++) { now_ms += 1000; f_learn<1>(); }
+  const bool sag = at_empty; current.state = -30; for (int i = 0; i < 8; i++) { now_ms += 1000; f_learn<1>(); }
+  check("a cell pulled down by a big load, or for 8 s: not empty", !sag && !at_empty);
+  real = 265; fill(L); go(L, -40, 6.4); capacity_remaining_jk.state = 0; state_of_charge_jk.state = 0; min_cell_voltage.state = 2.64f;
+  for (int i = 0; i < 15; i++) { now_ms += 1000; f_learn<1>(); }
+  check("the BMS goes to 0% by itself: measured with the Ah before that", near(virtual_capacity.state, 256, 1.1) && f_soc() == 0 && near(f_remaining(), 0) && cell_empty_v[1] == 2.64f);
+  virtual_capacity.state = v;
+  auto L2 = [] { f_learn<2>(); }; real = 265; fill(L); go(L, -40, 3); go(L2, -40, 3.6);
+  check("a restart in the middle: no measurement, but 0% at the end", virtual_capacity.state == v && f_soc() == 0);
   return bad ? 1 : 0;
 }
 '''
-for mark in ("CAPACITY", "REMAINING", "SOC", "CYCLES"):
+for mark in ("LEARN", "CAPACITY", "REMAINING", "SOC", "CYCLES"):
     code = code.replace(f"/*{mark}*/", part(mark))
 with tempfile.TemporaryDirectory() as tmp:
     out = pathlib.Path(tmp)

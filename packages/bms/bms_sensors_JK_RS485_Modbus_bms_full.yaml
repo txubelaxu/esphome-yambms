@@ -622,6 +622,7 @@ number:
       device_id: bms_${bms_id}
       name: "cell soc100 voltage"
     cell_soc0_voltage:
+      id: bms${bms_id}_cell_soc0
       device_id: bms_${bms_id}
       name: "cell soc0 voltage"
     cell_undervoltage_protection:

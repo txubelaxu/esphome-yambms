@@ -81,7 +81,10 @@ interval:
               return;
             }
           
-            float cell_low_v = cell_uvp_v + 0.2f;
+            // [Etxea] The voltage of an empty cell set in the BMS, if it has that setting
+            float cell_low_v = 0;
+            for (const auto &bms : id(yambms${yambms_id}_var_cell_empty_v)) cell_low_v = std::max(cell_low_v, bms.second);
+            cell_low_v = (cell_low_v > 0) ? std::max(cell_low_v, cell_uvp_v) : cell_uvp_v + 0.2f;
 
             // Default target is 0.0 (No reduction in current)
             float delta = 0.0f;
