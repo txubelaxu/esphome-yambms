@@ -33,11 +33,11 @@ globals:
   - id: bms${bms_id}_cycle_ah
     type: double
     restore_value: true
-    initial_value: "${bms_previous_cycle_ah | default('0')}"
+    initial_value: "double(${bms_previous_cycle_ah | default('0')})"
   - id: bms${bms_id}_cycle_count
     type: double
     restore_value: true
-    initial_value: "${bms_previous_cycles | default('0')}"
+    initial_value: "double(${bms_previous_cycles | default('0')})"
   - id: bms${bms_id}_cycle_ref
     type: double
     restore_value: true
