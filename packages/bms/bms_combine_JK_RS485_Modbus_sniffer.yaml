@@ -36,7 +36,7 @@ logger:
 # +--------------------------------------+
 
 external_components:
-  - source: github://txubelaxu/esphome-jk-bms@72da0f7e226136d7b9c3d059ec63d8425f1cb663  # [Etxea] own fork, branch jk-ajustes-coherentes
+  - source: github://txubelaxu/esphome-jk-bms@153fe2c54716ec595c909f87b05641f9c1baed12  # [Etxea] own fork, branch jk-resistencia-celdas
     refresh: 60min
     components: [ jk_rs485_sniffer , jk_rs485_bms ]
   # - source:

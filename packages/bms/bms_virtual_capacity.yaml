@@ -51,6 +51,10 @@ globals:
     type: float
     restore_value: true
     initial_value: '0'
+  - id: bms${bms_id}_hours_since_full   # -1 : no full charge seen yet
+    type: float
+    restore_value: true
+    initial_value: '-1'
   - id: bms${bms_id}_at_empty
     type: bool
     restore_value: false
@@ -188,6 +192,7 @@ sensor:
       if (full_for >= 60000)
       {
         armed = true;
+        id(bms${bms_id}_hours_since_full) = 0;
         net_ah = gross_ah = 0;
         ms_full = ms_now;
         if (id(bms${bms_id}_capacity_offset) != 0) id(bms${bms_id}_capacity_offset) = 0;
@@ -250,6 +255,46 @@ sensor:
       }
       set_empty();
       return {};
+
+  # How far the SoC can be from the real one : the counters of the BMS drift until the next full charge
+  - platform: template
+    name: "days since full"
+    id: bms${bms_id}_days_since_full
+    device_id: bms_${bms_id}
+    update_interval: 60s
+    unit_of_measurement: d
+    icon: mdi:calendar-clock
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    lambda: |-
+      // AGE
+      static uint32_t ms_hour = millis();
+      static float shown_hours = -2;
+      float &hours = id(bms${bms_id}_hours_since_full);
+      if (hours <= 0 && shown_hours != hours) ms_hour = millis();  // a full charge just now
+      if (hours >= 0 && millis() - ms_hour >= 3600000)             // once per hour, to spare the flash
+      {
+        ms_hour += 3600000;
+        hours += 1;
+      }
+      shown_hours = hours;
+      if (hours < 0) return NAN;
+      return hours / 24;
+
+  - platform: template
+    name: "SoC uncertainty"
+    id: bms${bms_id}_soc_uncertainty
+    device_id: bms_${bms_id}
+    update_interval: 60s
+    unit_of_measurement: '%'
+    icon: mdi:plus-minus-variant
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    lambda: |-
+      // UNCERTAINTY
+      const float hours = id(bms${bms_id}_hours_since_full);
+      if (hours < 0) return NAN;
+      return std::min(1 + ${bms_soc_drift_per_day | default('1.0')} * hours / 24, 50.0);
 
   # Capacity set in the BMS, only to look at it
   - platform: template

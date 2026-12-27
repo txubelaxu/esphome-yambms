@@ -1,0 +1,128 @@
+# Updated : 2026.12.27
+# Version : 1.1.1
+# GitHub  : https://github.com/Sleeper85/esphome-yambms
+
+# YamBMS ( Yet another multi-BMS Merging Solution )
+
+# This YAML is free software: you can redistribute it and/or
+# modify it under the terms of the GNU General Public License
+# as published by the Free Software Foundation, either version 3
+# of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
+
+# [Etxea] Cells with a bad connection (or with more internal resistance than the others)
+#
+# How much more resistance each cell shows than the median cell of its bank, measured by the
+# jk_rs485_bms component from how the voltages move when the current changes. Load this package
+# once per BMS, after bms_combine_JK_RS485_Modbus_bms_*.yaml, with its `bms_id`.
+# The first values take about an hour of normal use after a restart.
+
+sensor:
+  - platform: jk_rs485_bms
+    jk_rs485_bms_id: jk_rs485_bms${bms_id}
+    cell_extra_resistance_01:
+      id: bms${bms_id}_cell_extra_01
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 01"
+    cell_extra_resistance_02:
+      id: bms${bms_id}_cell_extra_02
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 02"
+    cell_extra_resistance_03:
+      id: bms${bms_id}_cell_extra_03
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 03"
+    cell_extra_resistance_04:
+      id: bms${bms_id}_cell_extra_04
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 04"
+    cell_extra_resistance_05:
+      id: bms${bms_id}_cell_extra_05
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 05"
+    cell_extra_resistance_06:
+      id: bms${bms_id}_cell_extra_06
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 06"
+    cell_extra_resistance_07:
+      id: bms${bms_id}_cell_extra_07
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 07"
+    cell_extra_resistance_08:
+      id: bms${bms_id}_cell_extra_08
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 08"
+    cell_extra_resistance_09:
+      id: bms${bms_id}_cell_extra_09
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 09"
+    cell_extra_resistance_10:
+      id: bms${bms_id}_cell_extra_10
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 10"
+    cell_extra_resistance_11:
+      id: bms${bms_id}_cell_extra_11
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 11"
+    cell_extra_resistance_12:
+      id: bms${bms_id}_cell_extra_12
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 12"
+    cell_extra_resistance_13:
+      id: bms${bms_id}_cell_extra_13
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 13"
+    cell_extra_resistance_14:
+      id: bms${bms_id}_cell_extra_14
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 14"
+    cell_extra_resistance_15:
+      id: bms${bms_id}_cell_extra_15
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 15"
+    cell_extra_resistance_16:
+      id: bms${bms_id}_cell_extra_16
+      device_id: bms_${bms_id}
+      name: "cell extra resistance 16"
+
+text_sensor:
+  - platform: template
+    name: "cell connections"
+    id: bms${bms_id}_cell_connections
+    device_id: bms_${bms_id}
+    icon: mdi:connection
+    update_interval: 60s
+    entity_category: diagnostic
+    lambda: |-
+      // CONNECTIONS
+      static uint32_t flagged = 0;
+      const float limit = ${bms_extra_resistance_limit | default('0.20')};  // (mOhm)
+      sensor::Sensor *cells[] = {
+        id(bms${bms_id}_cell_extra_01), id(bms${bms_id}_cell_extra_02), id(bms${bms_id}_cell_extra_03), id(bms${bms_id}_cell_extra_04),
+        id(bms${bms_id}_cell_extra_05), id(bms${bms_id}_cell_extra_06), id(bms${bms_id}_cell_extra_07), id(bms${bms_id}_cell_extra_08),
+        id(bms${bms_id}_cell_extra_09), id(bms${bms_id}_cell_extra_10), id(bms${bms_id}_cell_extra_11), id(bms${bms_id}_cell_extra_12),
+        id(bms${bms_id}_cell_extra_13), id(bms${bms_id}_cell_extra_14), id(bms${bms_id}_cell_extra_15), id(bms${bms_id}_cell_extra_16)
+      };
+      bool data = false;
+      std::string text;
+      for (int i = 0; i < 16; i++)
+      {
+        const float value = cells[i]->state;
+        if (std::isnan(value)) continue;
+        data = true;
+        // Not to come and go : it has to go down by a quarter
+        if (value >= limit) flagged |= 1UL << i;
+        else if (value < limit * 0.75f) flagged &= ~(1UL << i);
+        if (flagged & (1UL << i)) text += (text.empty() ? "Check cell " : ", ") + std::to_string(i + 1);
+      }
+      if (!data) text = "Measuring";
+      else if (text.empty()) text = "OK";
+      if (id(bms${bms_id}_cell_connections).state == text) return {};
+      return text;
