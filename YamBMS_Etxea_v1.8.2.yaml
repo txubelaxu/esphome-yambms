@@ -4,7 +4,7 @@
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `yambms-capacidad-virtual`, tag `etxea-1.8.2-rc37`.
+# Rama del fork: txubelaxu/esphome-yambms `yambms-capacidad-virtual`, tag `etxea-1.8.2-rc38`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
@@ -35,7 +35,7 @@
 # carga entre 2 y 50 °C (vuelve a 5 y 45 °C). Absorción, Top Balance y límites por celda:
 # documents/README/Full_charge_of_every_BMS.md
 #
-# Rollback de firmware: rc36 (tag `etxea-1.8.2-rc36`).
+# Rollback de firmware: rc37 (tag `etxea-1.8.2-rc37`).
 
 wifi:
   ssid: !secret wifi_ssid
@@ -62,7 +62,7 @@ substitutions:
   hostname: 'yambms'
   name: ''
   yambms_id: '1'
-  yambms_build: '-rc37'   # versión de prueba que se ve en Home Assistant (igual que el tag)
+  yambms_build: '-rc38'   # versión de prueba que se ve en Home Assistant (igual que el tag)
   yambms_name: 'YamBMS 1'
   yambms_update_interval: '1s'
   yambms_input_number_mode: 'slider'
@@ -116,7 +116,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc37
+    ref: etxea-1.8.2-rc38
     refresh: 0min
     files:
 
@@ -146,6 +146,9 @@ packages:
           bms_previous_cycle_ah: '73391.9'
           bms_previous_cycles: '242.5'
           bms_status_led_id: 'esp_light'
+      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'   # celdas con mala conexión
+        vars:
+          bms_id: '1'
       # BMS 2
       - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
         vars:
@@ -157,6 +160,9 @@ packages:
           bms_previous_cycle_ah: '68916.3'
           bms_previous_cycles: '228.2'
           bms_status_led_id: 'esp_light'
+      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'   # celdas con mala conexión
+        vars:
+          bms_id: '2'
 
       # YamBMS
       - path: 'packages/yambms/yambms.yaml'

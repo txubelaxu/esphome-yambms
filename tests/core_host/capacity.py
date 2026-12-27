@@ -3,7 +3,7 @@
 import pathlib, re, subprocess, sys, tempfile, textwrap
 
 bms = pathlib.Path(__file__).resolve().parents[2] / "packages/bms"
-src = (bms / "bms_virtual_capacity.yaml").read_text() + "\n" + (bms / "bms_base_battery_soc.yaml").read_text() + "\n"
+src = (bms / "bms_connection_check_JK_RS485.yaml").read_text() + "\n" + (bms / "bms_virtual_capacity.yaml").read_text() + "\n" + (bms / "bms_base_battery_soc.yaml").read_text() + "\n"
 
 
 def part(mark):
@@ -11,6 +11,7 @@ def part(mark):
     end = re.search(r"\n {0,5}(?=\S)", text)
     text = text[: end.start()] if end else text
     text = re.sub(r"\$\{\w+ \| default\('([\d.]+)'\)\}", r"\1", text.replace("${bms_id}", "1"))
+    text = text.replace("sensor::Sensor", "S")
     text = text.replace("id(yambms${yambms_id}_var_cell_empty_v)", "Y::cell_empty_v")
     return re.sub(r"id\(bms1_(\w+)\)", r"Y::\1", text)
 
@@ -31,7 +32,8 @@ namespace Y {
 S capacity_jk, capacity_remaining_jk, state_of_charge_jk, cycle_capacity_jk, virtual_capacity, battery_capacity, charging_cycles_raw;
 double cycle_ah, cycle_count, cycle_ref;
 std::map<int, float> cell_empty_v; S cell_soc0; S cell_uvp, state_of_charge, capacity_remaining_ah; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured, discharged_bms, discharged_yambms, discharged_gross; T capacity_status; B capacity_learning;
-float capacity_offset = 0, capacity_result = 0; bool at_empty = false;
+float capacity_offset = 0, capacity_result = 0, hours_since_full = -1; bool at_empty = false;
+S x01; S *cell_extra_01 = &x01; S x02; S *cell_extra_02 = &x02; S x03; S *cell_extra_03 = &x03; S x04; S *cell_extra_04 = &x04; S x05; S *cell_extra_05 = &x05; S x06; S *cell_extra_06 = &x06; S x07; S *cell_extra_07 = &x07; S x08; S *cell_extra_08 = &x08; S x09; S *cell_extra_09 = &x09; S x10; S *cell_extra_10 = &x10; S x11; S *cell_extra_11 = &x11; S x12; S *cell_extra_12 = &x12; S x13; S *cell_extra_13 = &x13; S x14; S *cell_extra_14 = &x14; S x15; S *cell_extra_15 = &x15; S x16; S *cell_extra_16 = &x16; T cell_connections;
 }
 uint32_t now_ms; uint32_t millis() { return now_ms; }
 float f_capacity() { /*CAPACITY*/ }
@@ -41,6 +43,9 @@ float f_shown_soc() { /*SHOWN SOC*/ }
 float f_shown_ah() { /*SHOWN AH*/ }
 template<int N> std::optional<float> f_learn() { /*LEARN*/ }
 template<int N> float f_cycles() { /*CYCLES*/ }
+float f_age() { /*AGE*/ }
+float f_uncertainty() { /*UNCERTAINTY*/ }
+std::optional<std::string> f_connections() { /*CONNECTIONS*/ }
 using namespace Y;
 int bad = 0;
 void check(const char *n, bool ok) { printf("%s  %s\n", ok ? "PASS" : "FAIL", n); bad += !ok; }
@@ -135,10 +140,29 @@ int main() {
   virtual_capacity.state = v;
   auto L2 = [] { f_learn<2>(); }; real = 265; fill(L); go(L, -40, 3); go(L2, -40, 3.6);
   check("a restart in the middle: no measurement, but 0% at the end", virtual_capacity.state == v && f_soc() == 0);
+  // How old the SoC is
+  auto wait = [&](float hours) { for (int i = 0; i < hours * 60; i++) { now_ms += 60000; f_age(); } };
+  hours_since_full = -1; wait(5);
+  check("no full charge seen: age and uncertainty unknown", std::isnan(f_age()) && std::isnan(f_uncertainty()));
+  fill(L); f_age();
+  check("just full: 0 days, 1%", f_age() == 0 && f_uncertainty() == 1);
+  wait(72); check("3 days later: 4%", near(f_age(), 3, 0.05) && near(f_uncertainty(), 4, 0.05));
+  wait(24 * 80); check("50% at most", f_uncertainty() == 50);
+  fill(L); f_age(); wait(0.9f); check("another full charge: from zero", f_age() == 0);
+  // Connections
+  S *x[] = {cell_extra_01, cell_extra_02, cell_extra_03, cell_extra_04, cell_extra_05, cell_extra_06, cell_extra_07, cell_extra_08, cell_extra_09, cell_extra_10, cell_extra_11, cell_extra_12, cell_extra_13, cell_extra_14, cell_extra_15, cell_extra_16};
+  auto conn = [&] { if (auto t = f_connections()) cell_connections.state = *t; return cell_connections.state; };
+  check("connections: no data yet", conn() == "Measuring");
+  for (auto *s : x) s->state = 0.02f;
+  check("connections: all alike", conn() == "OK" && !f_connections());
+  x[11]->state = 0.27f; x[14]->state = 0.21f; check("connections: two cells", conn() == "Check cell 12, 15");
+  x[14]->state = 0.17f; check("connections: a bit less, it stays", conn() == "Check cell 12, 15");
+  x[11]->state = x[14]->state = 0.05f; check("connections: repaired", conn() == "OK");
+  for (auto *s : x) s->state = NAN; check("connections: BMS offline", conn() == "Measuring");
   return bad ? 1 : 0;
 }
 '''
-for mark in ("SHOWN SOC", "SHOWN AH", "LEARN", "CAPACITY", "REMAINING", "SOC", "CYCLES"):
+for mark in ("AGE", "UNCERTAINTY", "CONNECTIONS", "SHOWN SOC", "SHOWN AH", "LEARN", "CAPACITY", "REMAINING", "SOC", "CYCLES"):
     code = code.replace(f"/*{mark}*/", part(mark))
 with tempfile.TemporaryDirectory() as tmp:
     out = pathlib.Path(tmp)
