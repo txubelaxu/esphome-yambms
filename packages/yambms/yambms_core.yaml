@@ -272,6 +272,10 @@ globals:
     type: float
     restore_value: no
     initial_value: '0.0'
+  - id: yambms${yambms_id}_var_bms_empty  # [Etxea] a combined BMS is at 0%
+    type: bool
+    restore_value: no
+    initial_value: 'false'
   - id: yambms${yambms_id}_var_bms_total_soc
     type: float
     restore_value: no
@@ -724,6 +728,9 @@ interval:
               else if (id(yambms${yambms_id}_var_total_battery_capacity) > 0)
                 soc = round(id(yambms${yambms_id}_var_total_battery_capacity_remaining) / id(yambms${yambms_id}_var_total_battery_capacity) * 100);
 
+              // [Etxea] Less than 0.5% is rounded to 0%, but the battery is only empty if one of its BMS is
+              if (soc < 1 && !id(yambms${yambms_id}_var_shunt_use) && !id(yambms${yambms_id}_var_bms_empty)) soc = 1;
+
               // SOC manipulation
               if ((soc > 98) && (id(yambms${yambms_id}_var_eoc) == false)) soc = 98;   // Useful for some inverters stopping charging when SoC reaches 100%
 
@@ -979,6 +986,7 @@ interval:
             id(yambms${yambms_id}_var_bms_total_power) = 0.0;
             id(yambms${yambms_id}_var_shunt_total_power) = 0.0;
             id(yambms${yambms_id}_var_bms_total_soc) = 0.0;
+            id(yambms${yambms_id}_var_bms_empty) = false;
             id(yambms${yambms_id}_var_shunt_total_soc) = 0.0;
             id(yambms${yambms_id}_var_bms_total_soh) = 0.0;
             id(yambms${yambms_id}_var_total_battery_capacity) = 0.0;
