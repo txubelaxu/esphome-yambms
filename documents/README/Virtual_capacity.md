@@ -41,8 +41,9 @@ Even then the SoC goes to 0% when the battery is empty, and to 100% when the BMS
 |---|---|
 | `capacity learning` | off: the capacity is measured, but the virtual one is not changed |
 | `capacity measured` | the last one |
-| `discharged since full` | Ah taken out since the last full charge, counted by the BMS |
+| `discharged since full` | Ah taken out since the last full charge less the Ah charged, counted by the BMS |
 | `discharged since full YamBMS` | the same, counted by YamBMS. They have to be almost equal |
+| `discharged since full gross` | Ah taken out, without subtracting the Ah charged in between |
 | `capacity measurement` | what it is doing, or why it was discarded |
 
 YamBMS stops the discharge at that same `cell soc0 voltage`: when the lowest cell gets there, or the average of the pack.

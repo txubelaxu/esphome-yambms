@@ -30,7 +30,7 @@ struct B { bool state = true; };
 namespace Y {
 S capacity_jk, capacity_remaining_jk, state_of_charge_jk, cycle_capacity_jk, virtual_capacity, battery_capacity, charging_cycles_raw;
 double cycle_ah, cycle_count, cycle_ref;
-std::map<int, float> cell_empty_v; S cell_soc0; S cell_uvp, state_of_charge, capacity_remaining_ah; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured, discharged_bms, discharged_yambms; T capacity_status; B capacity_learning;
+std::map<int, float> cell_empty_v; S cell_soc0; S cell_uvp, state_of_charge, capacity_remaining_ah; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured, discharged_bms, discharged_yambms, discharged_gross; T capacity_status; B capacity_learning;
 float capacity_offset = 0, capacity_result = 0; bool at_empty = false;
 }
 uint32_t now_ms; uint32_t millis() { return now_ms; }
@@ -109,7 +109,7 @@ int main() {
   check("and it goes up from there", near(f_remaining(), 60, 2.5) && f_soc() == roundf(f_remaining() / 283 * 100));
   fill(L);
   check("full: 100%, the correction is over and the measurement starts", f_soc() == 100 && capacity_offset == 0 && capacity_status.state == "Measuring");
-  go(L, -40, 3); go(L, 25, 1); check("Ah taken out since full, by both counts: 120 out, 25 in", near(discharged_bms.state, 95, 0.6) && near(discharged_yambms.state, 95, 0.6)); check("a partial charge in between does not matter", capacity_status.state == "Measuring");
+  go(L, -40, 3); go(L, 25, 1); check("Ah taken out since full, by both counts: 120 out, 25 in", near(discharged_gross.state, 120, 0.6) && near(discharged_bms.state, 95, 0.6) && near(discharged_yambms.state, 95, 0.6)); check("a partial charge in between does not matter", capacity_status.state == "Measuring");
   go(L, -40, 4.0);
   check("283 Ah was wrong, the bank gives 262: at the end the SoC is 1% or more until a cell is empty", f_soc() >= 1);
   go(L, -40, 0.0); for (int i = 0; i < 3600 && !at_empty; i++) go(L, -40, 1.1f / 3600);
