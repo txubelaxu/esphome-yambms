@@ -46,8 +46,8 @@ It is completed when every BMS has reached 100% SoC and one of these comes first
 - `Top Balance Stable Time` without transfers between cells
 - `Top Balance Time` in total
 
-It ends at the latest 4 hours after the slowest BMS stops absorbing, or 8 hours after the first BMS is up. The time needed
-to charge the battery up to there has no limit. The switch is always off after a restart.
+It ends at the latest 4 hours after the slowest BMS stops absorbing, or 12 hours after
+the switch was turned on, whatever happens. The switch is always off after a restart.
 
 | Entity | Default |
 |---|---|
