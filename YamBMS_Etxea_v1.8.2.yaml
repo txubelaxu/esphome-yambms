@@ -4,7 +4,7 @@
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `yambms-andy`, tag `etxea-1.8.2-rc31`.
+# Rama del fork: txubelaxu/esphome-yambms `yambms-capacidad-virtual`, tag `etxea-1.8.2-rc32`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
@@ -35,7 +35,7 @@
 # carga entre 2 y 50 °C (vuelve a 5 y 45 °C). Absorción, Top Balance y límites por celda:
 # documents/README/Full_charge_of_every_BMS.md
 #
-# Rollback de firmware: rc30 (tag `etxea-1.8.2-rc30`).
+# Rollback de firmware: rc31 (tag `etxea-1.8.2-rc31`).
 
 wifi:
   ssid: !secret wifi_ssid
@@ -114,7 +114,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc31
+    ref: etxea-1.8.2-rc32
     refresh: 0min
     files:
 
@@ -136,6 +136,11 @@ packages:
           bms_id: '1'
           bms_name: 'JK-BMS 1'
           bms_address: '0x01'
+          # La capacidad del JK no se toca nunca más: cambiarla borra sus ciclos. Se ajusta la virtual.
+          bms_virtual_capacity: '283'
+          # Lo que contaba el JK el 9-nov-2026, al pasar de 304 a 283 Ah (solo se usa la primera vez)
+          bms_previous_cycle_ah: '68769.5'
+          bms_previous_cycles: '226.2'
           bms_status_led_id: 'esp_light'
       # BMS 2
       - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
@@ -143,6 +148,9 @@ packages:
           bms_id: '2'
           bms_name: 'JK-BMS 2'
           bms_address: '0x02'
+          bms_virtual_capacity: '271'
+          bms_previous_cycle_ah: '65054.9'
+          bms_previous_cycles: '214.0'
           bms_status_led_id: 'esp_light'
 
       # YamBMS

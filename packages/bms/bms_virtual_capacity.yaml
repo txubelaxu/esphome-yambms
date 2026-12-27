@@ -1,0 +1,171 @@
+# Updated : 2026.08.29
+# Version : 1.1.4
+# GitHub  : https://github.com/Sleeper85/esphome-yambms
+
+# YamBMS ( Yet another multi-BMS Merging Solution )
+
+# This YAML is free software: you can redistribute it and/or
+# modify it under the terms of the GNU General Public License
+# as published by the Free Software Foundation, either version 3
+# of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
+
+# [Etxea] Virtual capacity and continuous cycles of a BMS
+#
+# A change of the capacity in a JK-PB sets its cycle counters to zero. Here the capacity used
+# by YamBMS is separate from the one of the BMS, that never has to be changed again, and the
+# cycles go on counting if the counter of the BMS starts again from zero.
+#
+# The BMS package gives   : capacity_jk, capacity_remaining_jk, state_of_charge_jk, cycle_capacity_jk
+# This package calculates : battery_capacity, capacity_remaining_ah, state_of_charge,
+#                           cycle_capacity_raw, charging_cycles_raw
+
+globals:
+  # Ah and cycles counted until `cycle_ref`, the value that the counter of the BMS had then.
+  # The initial values are only used the first time, they are the ones lost before.
+  - id: bms${bms_id}_cycle_ah
+    type: double
+    restore_value: true
+    initial_value: "${bms_previous_cycle_ah | default('0')}"
+  - id: bms${bms_id}_cycle_count
+    type: double
+    restore_value: true
+    initial_value: "${bms_previous_cycles | default('0')}"
+  - id: bms${bms_id}_cycle_ref
+    type: double
+    restore_value: true
+    initial_value: '0'
+
+number:
+  # Same name as the setting of the BMS that it replaces : nothing is written to the BMS
+  - platform: template
+    name: "battery capacity total setting"
+    id: bms${bms_id}_virtual_capacity
+    device_id: bms_${bms_id}
+    unit_of_measurement: Ah
+    icon: mdi:car-battery
+    mode: box
+    step: 1
+    min_value: 0      # 0 : the capacity of the BMS
+    max_value: 2000
+    initial_value: ${bms_virtual_capacity | default('0')}
+    restore_value: true
+    optimistic: true
+    entity_category: config
+
+sensor:
+  # Capacity set in the BMS, only to look at it
+  - platform: template
+    name: "capacity set in the BMS"
+    device_id: bms_${bms_id}
+    update_interval: 30s
+    unit_of_measurement: Ah
+    icon: mdi:car-battery
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    lambda: return id(bms${bms_id}_capacity_jk).state;
+
+  - platform: template
+    id: bms${bms_id}_battery_capacity
+    internal: true
+    update_interval: 1s
+    lambda: |-
+      // CAPACITY
+      const float bms_capacity = id(bms${bms_id}_capacity_jk).state;
+      const float virtual_capacity = id(bms${bms_id}_virtual_capacity).state;
+      if (!(bms_capacity > 0)) return NAN;
+      return (virtual_capacity > 0) ? virtual_capacity : bms_capacity;
+
+  # The Ah taken out since the last full charge are the ones counted by the BMS
+  - platform: template
+    id: bms${bms_id}_capacity_remaining_ah
+    internal: true
+    update_interval: 1s
+    lambda: |-
+      // REMAINING
+      const float bms_capacity = id(bms${bms_id}_capacity_jk).state;
+      const float remaining = id(bms${bms_id}_capacity_remaining_jk).state;
+      const float virtual_capacity = id(bms${bms_id}_virtual_capacity).state;
+      if (std::isnan(remaining) || !(bms_capacity > 0)) return NAN;
+      if (!(virtual_capacity > 0) || virtual_capacity == bms_capacity) return remaining;
+      return std::min(std::max(virtual_capacity - (bms_capacity - remaining), 0.0f), virtual_capacity);
+
+  - platform: template
+    id: bms${bms_id}_state_of_charge
+    internal: true
+    update_interval: 1s
+    lambda: |-
+      // SOC
+      const float soc = id(bms${bms_id}_state_of_charge_jk).state;
+      const float bms_capacity = id(bms${bms_id}_capacity_jk).state;
+      const float remaining = id(bms${bms_id}_capacity_remaining_jk).state;
+      const float virtual_capacity = id(bms${bms_id}_virtual_capacity).state;
+      if (std::isnan(soc) || std::isnan(remaining) || !(bms_capacity > 0)) return NAN;
+      if (!(virtual_capacity > 0) || virtual_capacity == bms_capacity) return soc;
+      if (soc >= 100) return 100;  // Only the BMS decides that it is full
+      return std::min(std::max(roundf((virtual_capacity - (bms_capacity - remaining)) / virtual_capacity * 100), 0.0f), 99.0f);
+
+  - platform: template
+    id: bms${bms_id}_charging_cycles_raw
+    internal: true
+    update_interval: never
+
+  - platform: template
+    id: bms${bms_id}_cycle_capacity_raw
+    internal: true
+    update_interval: ${bms_update_interval}
+    lambda: |-
+      // CYCLES
+      static double extra = 0;          // Ah since cycle_ref
+      static float used_capacity = 0;
+      static bool lower = false;
+      static uint32_t ms_lower = 0;
+      const float raw = id(bms${bms_id}_cycle_capacity_jk).state;
+      const float capacity = id(bms${bms_id}_battery_capacity).state;
+      if (std::isnan(raw) || !(capacity > 0))
+      {
+        lower = false;
+        id(bms${bms_id}_charging_cycles_raw).publish_state(NAN);
+        return NAN;
+      }
+      if (used_capacity <= 0) used_capacity = capacity;
+      auto save = [&](double new_ref)
+      {
+        id(bms${bms_id}_cycle_ah) += extra;
+        id(bms${bms_id}_cycle_count) += extra / used_capacity;
+        id(bms${bms_id}_cycle_ref) = new_ref;
+        extra = 0;
+      };
+      if (raw > 0)  // A zero can be a wrong reading, a counter that starts again is soon above it
+      {
+        if (raw >= id(bms${bms_id}_cycle_ref) + extra - 0.5)
+        {
+          lower = false;
+          extra = std::max(raw - id(bms${bms_id}_cycle_ref), extra);
+        }
+        else if (!lower)
+        {
+          lower = true;
+          ms_lower = millis();
+        }
+        else if (millis() - ms_lower >= 300000)  // 5 minutes in a row : the BMS starts again from zero
+        {
+          ESP_LOGW("yambms", "BMS ${bms_id} : its cycle counter starts again (%.0f Ah), the total goes on", raw);
+          save(0);
+          extra = raw;
+          save(raw);
+          lower = false;
+        }
+      }
+      // Every 5 Ah, to spare the flash. After a restart the counter of the BMS gives the rest.
+      if (extra >= 5 || capacity != used_capacity) save(id(bms${bms_id}_cycle_ref) + extra);
+      used_capacity = capacity;
+      id(bms${bms_id}_charging_cycles_raw).publish_state(floor(id(bms${bms_id}_cycle_count) + extra / used_capacity));
+      return id(bms${bms_id}_cycle_ah) + extra;
