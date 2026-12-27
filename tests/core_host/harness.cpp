@@ -191,10 +191,12 @@ int main() {
   banks(3.455f, 1, 3.43f, 9); run(2 * 3600); const bool slow = on() && var_tb_ms_held == 0;
   banks(3.455f, 1, 3.455f, 1); run(1); var_tb_full_bitmask = 3; run(615);
   check("7 hours to fill and 2 more for the slowest bank: not stopped by the limit", empty && slow && !on() && var_tb_status == "Completed");
-  start(); banks(3.455f, 1, 3.43f, 9); run(12 * 3600 - 10); const bool never = on(); run(20);
-  check("one bank never stops absorbing: 12 hours from the switch", never && !on() && var_tb_status == "Stopped: time limit");
+  start(); banks(3.455f, 1, 3.43f, 9); run(10 * 3600); const bool never = on(); run(2 * 3600);
+  check("one bank never stops absorbing: until 20% of the capacity more", never && !on() && var_tb_status == "Stopped: time limit");
   start(); for (int h = 0; h < 48; h++) { banks(3.455f, 1, 3.43f, 9); run(3000); banks(3.40f, -30, 3.40f, -30); run(600); }
   check("a load pulls the voltage down every hour: it ends anyway", !on());
+  start(); banks(3.36f, 4, 3.36f, 3); run(40 * 3600);
+  check("40 hours of a very slow charge: it goes on", on());
   start(); banks(3.42f, 1, 3.42f, 1); run(48 * 3600);
   check("the charger never reaches the voltage: it ends anyway", !on());
   start(); banks(3.36f, 30, 3.36f, 30); run(3600); banks(3.455f, 1, 3.455f, 1); run(4 * 3600 - 10);
