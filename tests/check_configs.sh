@@ -18,7 +18,9 @@ cp -r packages pkg/
 git -C pkg add -f .
 git -C pkg -c user.name=test -c user.email=test@localhost commit -qm test
 git -C pkg tag "$ref"
-export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$work/pkg.insteadOf" GIT_CONFIG_VALUE_0="$url"
+# Added to the ones already set, so that a component commit not published yet can come from a local copy
+n=${GIT_CONFIG_COUNT:-0}
+export GIT_CONFIG_COUNT=$((n + 1)) "GIT_CONFIG_KEY_$n=url.file://$work/pkg.insteadOf" "GIT_CONFIG_VALUE_$n=$url"
 
 for name in $(grep -rhoE '!secret \w+' --include='*.yaml' . | cut -d' ' -f2 | sort -u); do
   case $name in
