@@ -187,10 +187,16 @@ int main() {
   check("10 s in a row: Float, not a full charge", !on() && instruction == "Float" && near(cvl, 53.9f) && !var_eoc);
   banks(3.455f, 1, 3.455f, 1); start(); run(5); banks(3.58f, 1, 3.46f, 1); run(1);
   check("a cell at 3.58 V: Float at once", !on() && instruction == "Float" && var_tb_status == "Stopped: cell voltage too high");
-  banks(3.40f, 5, 3.40f, 5); start(); run(4 * 3600 - 10);
+  start(); banks(3.36f, 30, 3.36f, 30); run(7 * 3600); const bool empty = on();
+  banks(3.455f, 1, 3.43f, 9); run(2 * 3600); const bool slow = on() && var_tb_ms_held == 0;
+  banks(3.455f, 1, 3.455f, 1); run(1); var_tb_full_bitmask = 3; run(615);
+  check("7 hours to fill and 2 more for the slowest bank: not stopped by the limit", empty && slow && !on() && var_tb_status == "Completed");
+  start(); banks(3.455f, 1, 3.43f, 9); run(8 * 3600 - 10); const bool never = on(); run(20);
+  check("one bank never stops absorbing: 8 hours from the first bank up", never && !on() && var_tb_status == "Stopped: time limit");
+  start(); banks(3.36f, 30, 3.36f, 30); run(3600); banks(3.455f, 1, 3.455f, 1); run(4 * 3600 - 10);
   const bool limit = on();
   run(20);
-  check("4 hours at most, then the usual logic at the usual voltage", limit && !on() && var_tb_status == "Stopped: time limit" && near(cvl, 55.5f) && instruction == "Bulk");
+  check("4 hours at most from the moment the slowest bank stops absorbing, then the usual logic at the usual voltage", limit && !on() && var_tb_status == "Stopped: time limit" && near(cvl, 55.5f) && instruction == "Bulk");
   g_ms = 0xFFFFFFFFu - 1000000; start(); banks(3.455f, 1, 3.455f, 1); run(1); var_tb_full_bitmask = 3; run(590);
   const bool wrap = on();
   run(15);
