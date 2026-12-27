@@ -19,6 +19,7 @@
 
 substitutions:
   yambms_version: "1.8.2"
+  yambms_build: ''                        # [Etxea] added to `Running version`, for example -rc1. Not used to check updates.
   # YamBMS services
   yambms_update_service: 'true'           # Set to false to disable update checks
   yambms_telemetry_service: 'true'        # Set to false to disable the sending of telemetry data
