@@ -30,7 +30,7 @@ struct B { bool state = true; };
 namespace Y {
 S capacity_jk, capacity_remaining_jk, state_of_charge_jk, cycle_capacity_jk, virtual_capacity, battery_capacity, charging_cycles_raw;
 double cycle_ah, cycle_count, cycle_ref;
-std::map<int, float> cell_empty_v; S cell_soc0; S cell_uvp, state_of_charge, capacity_remaining_ah; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured; T capacity_status; B capacity_learning;
+std::map<int, float> cell_empty_v; S cell_soc0; S cell_uvp, state_of_charge, capacity_remaining_ah; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured, discharged_bms, discharged_yambms; T capacity_status; B capacity_learning;
 float capacity_offset = 0, capacity_result = 0; bool at_empty = false;
 }
 uint32_t now_ms; uint32_t millis() { return now_ms; }
@@ -102,14 +102,14 @@ int main() {
   auto fill = [&](auto learn) { left = real; for (int i = 0; i < 90; i++) { now_ms += 1000; capacity_remaining_jk.state = 304; state_of_charge_jk.state = 100; current.state = 0; min_cell_voltage.state = 3.45f; max_cell_voltage.state = 3.46f; learn(); } };
   auto L = [] { f_learn<1>(); };
   capacity_remaining_jk.state = 200; left = 100; go(L, -30, 1);
-  check("before a full charge: nothing is measured", capacity_status.state == "Waiting: full charge" && std::isnan(capacity_measured.state));
+  check("before a full charge: nothing is measured", capacity_status.state == "Waiting: full charge" && std::isnan(discharged_bms.state) && std::isnan(capacity_measured.state));
   go(L, -30, 2.4);
   check("empty without a full charge before: SoC 0%, the capacity is not changed", at_empty && f_soc() == 0 && near(f_remaining(), 0, 1) && virtual_capacity.state == 283);
   go(L, 30, 2);
   check("and it goes up from there", near(f_remaining(), 60, 2.5) && f_soc() == roundf(f_remaining() / 283 * 100));
   fill(L);
   check("full: 100%, the correction is over and the measurement starts", f_soc() == 100 && capacity_offset == 0 && capacity_status.state == "Measuring");
-  go(L, -40, 3); go(L, 25, 1); check("a partial charge in between does not matter", capacity_status.state == "Measuring");
+  go(L, -40, 3); go(L, 25, 1); check("Ah taken out since full, by both counts: 120 out, 25 in", near(discharged_bms.state, 95, 0.6) && near(discharged_yambms.state, 95, 0.6)); check("a partial charge in between does not matter", capacity_status.state == "Measuring");
   go(L, -40, 4.0);
   check("283 Ah was wrong, the bank gives 262: at the end the SoC is 1% or more until a cell is empty", f_soc() >= 1);
   go(L, -40, 0.0); for (int i = 0; i < 3600 && !at_empty; i++) go(L, -40, 1.1f / 3600);
@@ -119,7 +119,7 @@ int main() {
   capacity_learning.state = false; real = 240; fill(L); go(L, -40, 5.99);
   check("learning off: measured, not changed", near(capacity_measured.state, 238, 2) && near(virtual_capacity.state, 262, 2) && f_soc() == 0);
   capacity_learning.state = true; error = 0.1f; const float v = virtual_capacity.state; fill(L); go(L, -40, 5.99);
-  check("the BMS counts 10% more than YamBMS: discarded, but 0%", virtual_capacity.state == v && capacity_status.state.find("do not count the same") != std::string::npos && f_soc() == 0);
+  check("the BMS counts 10% more than YamBMS: discarded, but 0%, both counts shown", virtual_capacity.state == v && discharged_bms.state > discharged_yambms.state * 1.08f && capacity_status.state.find("do not count the same") != std::string::npos && f_soc() == 0);
   error = 0; min_temperature.state = 5; fill(L); go(L, -40, 5.99);
   check("at 5 C: discarded", virtual_capacity.state == v && capacity_status.state == "Discarded: too cold");
   min_temperature.state = 20; fill(L); go(L, -40, 1); now_ms += 120000; go(L, -40, 0.01);
