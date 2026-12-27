@@ -126,6 +126,17 @@ sensor:
     state_class: measurement
     entity_category: diagnostic
 
+  - platform: template
+    name: "discharged since full gross"
+    id: bms${bms_id}_discharged_gross
+    device_id: bms_${bms_id}
+    update_interval: never
+    unit_of_measurement: Ah
+    icon: mdi:battery-arrow-down
+    accuracy_decimals: 1
+    state_class: measurement
+    entity_category: diagnostic
+
   # Real capacity : the Ah taken out from a full charge until the lowest cell is empty
   - platform: template
     id: bms${bms_id}_capacity_learn
@@ -137,7 +148,8 @@ sensor:
       static bool armed = false;        // A full charge has been seen, and everything since then
       static bool finished = false;     // This empty battery has already been used
       static float last_out_ah = 0;     // Ah taken out for the BMS, before it goes to 0% by itself
-      static double net_ah = 0;         // Ah taken out since then, counted here
+      static double net_ah = 0;         // Ah taken out since then less the ones charged, counted here
+      static double gross_ah = 0;       // The same without subtracting the ones charged
       static uint32_t ms_last = millis(), ms_full = 0, full_for = 0, empty_for = 0;
       auto status = [&](const char *text)
       {
@@ -176,7 +188,7 @@ sensor:
       if (full_for >= 60000)
       {
         armed = true;
-        net_ah = 0;
+        net_ah = gross_ah = 0;
         ms_full = ms_now;
         if (id(bms${bms_id}_capacity_offset) != 0) id(bms${bms_id}_capacity_offset) = 0;
         status("Measuring");
@@ -184,6 +196,7 @@ sensor:
       else if (armed)
       {
         net_ah -= current * elapsed / 3600000.0;
+        if (current < 0) gross_ah -= current * elapsed / 3600000.0;
         if (ms_now - ms_full > ${bms_capacity_max_days | default('5')} * 86400000UL)
         {
           armed = false;  // The small errors of the counters add up
@@ -192,10 +205,11 @@ sensor:
       }
 
       // Shown in steps, not to fill the database. They stay at the last value when the measurement ends.
-      if (armed && !(std::abs(id(bms${bms_id}_discharged_bms).state - last_out_ah) < 0.5f))
+      if (armed && !(std::abs(id(bms${bms_id}_discharged_bms).state - last_out_ah) < 0.5f && std::abs(id(bms${bms_id}_discharged_gross).state - (float) gross_ah) < 0.5f))
       {
         id(bms${bms_id}_discharged_bms).publish_state(last_out_ah);
         id(bms${bms_id}_discharged_yambms).publish_state(net_ah);
+        id(bms${bms_id}_discharged_gross).publish_state(gross_ah);
       }
 
       // EMPTY : the lowest cell, without charge and without a load that pulls it down
@@ -218,6 +232,7 @@ sensor:
       {
         id(bms${bms_id}_discharged_bms).publish_state(last_out_ah);
         id(bms${bms_id}_discharged_yambms).publish_state(net_ah);
+        id(bms${bms_id}_discharged_gross).publish_state(gross_ah);
         if (last_out_ah > bms_capacity - 1) status("Discarded: the BMS counter reached its end");
         else if (std::abs(net_ah - last_out_ah) > 0.05 * last_out_ah) status("Discarded: YamBMS and the BMS do not count the same");
         else if (id(bms${bms_id}_min_temperature).state < 10) status("Discarded: too cold");
