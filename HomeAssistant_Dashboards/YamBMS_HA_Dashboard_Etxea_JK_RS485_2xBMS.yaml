@@ -1,0 +1,4085 @@
+# Updated : 2026.12.27
+# Version : 1.8.2
+# GitHub  : https://github.com/txubelaxu/esphome-yambms
+
+# YamBMS ( Yet another multi-BMS Merging Solution )
+
+# This YAML is free software: you can redistribute it and/or
+# modify it under the terms of the GNU General Public License
+# as published by the Free Software Foundation, either version 3
+# of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
+
+
+# [Etxea] Dashboard in Spanish for two JK-PB over RS485: Top Balance, measured capacity, Ah taken out
+# since the last full charge, and cells sorted by their extra resistance.
+#
+# Needs the packages bms_virtual_capacity.yaml and bms_connection_check_JK_RS485.yaml,
+# BMS called "JK-BMS 1" and "JK-BMS 2", and YamBMS called "YamBMS 1".
+# What has no data yet is shown as N/A.
+#
+# Cards to install from HACS: button-card, grid-layout, layout-card, modern-circular-gauge, stack-in-card, vertical-stack-in-card
+
+title: YAMBMS monitor
+views:
+- title: YamBMS
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Registro de fallos
+      heading_style: title
+      icon: mdi:shield-check-outline
+    - type: custom:button-card
+      entity: sensor.yambms_board_system_fault_data
+      show_icon: false
+      show_name: false
+      show_state: false
+      tap_action:
+        action: more-info
+      hold_action:
+        action: none
+      custom_fields:
+        f: |-
+          [[[
+          const raw = entity?.state;
+          let data = null; try { data = JSON.parse(raw); } catch(e) { data = null; }
+          const CATS = [
+            ['Sistema', 'mdi:chip', i => 'YamBMS'],
+            ['BMS', 'mdi:battery-high', i => 'JK ' + (i+1)],
+            ['Inversor CAN', 'mdi:swap-horizontal-bold', i => 'Victron (CAN)'],
+            ['Inversor RS485', 'mdi:serial-port', i => 'RS485 ' + (i+1)],
+            ['Shunt', 'mdi:current-dc', i => 'Shunt ' + (i+1)],
+            ['Balanceador', 'mdi:scale-balance', i => 'Balanceador ' + (i+1)],
+            ['Red / WiFi', 'mdi:wifi', i => 'WiFi'],
+          ];
+          const ST = { 0: ['OK', '#3fb950'], 1: ['Fallo', '#e5534b'], 2: ['Sin registrar', '#8b949e'] };
+          const items = [];
+          if (Array.isArray(data)) CATS.forEach((c, k) => (data[k] || []).forEach((v, i) => items.push({cat: c[0], icon: c[1], name: c[2](i), v})));
+          const ORD = {'BMS':0,'Sistema':1,'Inversor CAN':2}; items.sort((x,y) => (ORD[x.cat] ?? 9) - (ORD[y.cat] ?? 9));
+          const fails = items.filter(x => x.v === 1).length, unk = items.filter(x => x.v === 2).length;
+          const since = entity?.last_changed ? new Date(entity.last_changed) : null;
+          const hhmm = since ? since.toLocaleString('es-ES', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+          let bc, bi, bt, bs;
+          if (!Array.isArray(data)) { bc = '#8b949e'; bi = 'mdi:help-circle-outline'; bt = 'Sin datos de la placa'; bs = 'El registro de fallos no está disponible (N/A)'; }
+          else if (fails) { bc = '#e5534b'; bi = 'mdi:alert-octagon'; bt = fails + (fails === 1 ? ' componente en fallo' : ' componentes en fallo'); bs = 'Último cambio: ' + hhmm; }
+          else { bc = '#3fb950'; bi = 'mdi:shield-check'; bt = 'Todo correcto'; bs = items.length + ' componentes vigilados' + (unk ? ' · ' + unk + ' sin registrar' : '') + ' · sin cambios desde ' + hhmm; }
+          const tile = x => { const [t, c] = ST[x.v] || ['?', '#8b949e'];
+            return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb, ${x.v===1?c:'var(--primary-text-color)'} ${x.v===1?14:5}%, transparent);${x.v===1?`outline:1px solid ${c};`:''}">
+              <ha-icon icon="${x.icon}" style="--mdc-icon-size:20px;color:${c};flex:0 0 20px"></ha-icon>
+              <div style="min-width:0;flex:1"><div style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.name}</div>
+                <div style="font-size:11px;opacity:.6">${x.cat}</div></div>
+              <span style="font-size:11.5px;font-weight:700;color:${c};white-space:nowrap">● ${t}</span></div>`; };
+          return `<div style="text-align:left;white-space:normal">
+            <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb, ${bc} 14%, transparent)">
+              <div style="flex:0 0 40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb, ${bc} 22%, transparent)"><ha-icon icon="${bi}" style="--mdc-icon-size:24px;color:${bc}"></ha-icon></div>
+              <div style="min-width:0"><div style="font-size:17px;font-weight:800;color:${bc}">${bt}</div><div style="font-size:12px;opacity:.7">${bs}</div></div></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px">${items.map(tile).join('')}</div>
+          </div>`;
+          ]]]
+      styles:
+        card:
+        - padding:12px
+        - cursor:pointer
+        grid:
+        - grid-template-areas:"f"
+        - grid-template-columns:1fr
+        custom_fields:
+          f:
+          - justify-self:stretch
+    column_span: 1
+  - type: grid
+    cards:
+    - type: heading
+      heading: YamBMS
+      heading_style: title
+    - type: tile
+      entity: sensor.yambms_1_charging_status
+      grid_options:
+        columns: 12
+        rows: 1
+    column_span: 1
+  - type: grid
+    cards:
+    - type: heading
+      heading: YamBMS - Battery
+    - type: custom:modern-circular-gauge
+      entity: sensor.yambms_1_current
+      secondary:
+        entity: sensor.jk_bms_1_battery_current
+        show_gauge: inner
+        start_from_zero: true
+        max: 200
+        min: -200
+        needle: false
+        adaptive_state_color: false
+        show_in_graph: true
+        adaptive_graph_range: true
+      tertiary:
+        entity: sensor.jk_bms_2_battery_current
+        show_state: true
+        show_unit: true
+        show_in_graph: true
+        adaptive_graph_range: true
+        show_gauge: inner
+        min: -200
+        max: 200
+        needle: false
+        start_from_zero: true
+      start_from_zero: true
+      adaptive_graph_range: true
+      max: 200
+      min: -200
+      show_header: false
+      show_icon: true
+      show_entity_picture: false
+      needle: false
+      grid_options:
+        columns: 6
+        rows: 3
+    - type: custom:modern-circular-gauge
+      entity: sensor.yambms_1_power
+      secondary:
+        entity: sensor.jk_bms_1_battery_power
+        show_gauge: inner
+        start_from_zero: true
+        max: 5000
+        min: -5000
+        needle: false
+        adaptive_state_color: false
+        show_in_graph: true
+        adaptive_graph_range: true
+      tertiary:
+        entity: sensor.jk_bms_2_battery_power
+        show_state: true
+        show_unit: true
+        show_in_graph: true
+        adaptive_graph_range: true
+        show_gauge: inner
+        min: -5000
+        max: 5000
+        needle: false
+        start_from_zero: true
+      start_from_zero: true
+      adaptive_graph_range: true
+      min: -5000
+      max: 5000
+      show_header: false
+      grid_options:
+        columns: 6
+        rows: 3
+    - type: custom:modern-circular-gauge
+      entity: sensor.yambms_1_total_voltage
+      secondary:
+        entity: sensor.jk_bms_1_battery_voltage
+        show_gauge: inner
+      tertiary:
+        entity: sensor.jk_bms_2_battery_voltage
+        show_gauge: inner
+      show_header: false
+      grid_options:
+        columns: 6
+        rows: 3
+      gauge_type: standard
+      smooth_segments: false
+      header_position: top
+      show_graph: false
+    - type: custom:modern-circular-gauge
+      entity: sensor.yambms_1_battery_soc
+      secondary:
+        entity: sensor.jk_bms_1_battery_soc
+        show_gauge: inner
+      tertiary:
+        entity: sensor.jk_bms_2_battery_soc
+        show_gauge: inner
+      show_header: false
+      grid_options:
+        columns: 6
+        rows: 3
+    - type: tile
+      entity: sensor.yambms_1_installed_battery_capacity
+      name: Installed Battery Capacity
+    - type: tile
+      entity: sensor.yambms_1_battery_soh
+      name: Battery SoH
+    - type: tile
+      entity: sensor.yambms_1_battery_capacity
+      name: Battery Capacity
+    - type: tile
+      entity: sensor.yambms_1_capacity_remaining
+      name: Capacity Remaining
+    - type: tile
+      entity: sensor.yambms_1_delta_cell_voltage
+      name: Delta Cell Voltage
+    - type: tile
+      entity: binary_sensor.yambms_1_equalizing_state
+      name: Equalizing state
+    - type: entities
+      entities:
+      - entity: sensor.yambms_1_max_cell_voltage
+        name: Max Cell V.
+      - entity: sensor.yambms_1_max_voltage_cell
+        name: Cell number
+      layout_options:
+        grid_columns: 2
+        grid_rows: 2
+    - type: entities
+      entities:
+      - entity: sensor.yambms_1_min_cell_voltage
+        name: Min Cell V.
+      - entity: sensor.yambms_1_min_voltage_cell
+        name: Cell number
+      layout_options:
+        grid_columns: 2
+        grid_rows: 2
+    - type: entities
+      entities:
+      - entity: sensor.yambms_1_max_temperature
+        name: Max temp.
+      - entity: sensor.yambms_1_max_temperature_sensor
+        name: Sensor number
+      layout_options:
+        grid_columns: 2
+        grid_rows: 2
+    - type: entities
+      entities:
+      - entity: sensor.yambms_1_min_temperature
+        name: Min temp.
+      - entity: sensor.yambms_1_min_temperature_sensor
+        name: Sensor number
+      layout_options:
+        grid_columns: 2
+        grid_rows: 2
+    - type: history-graph
+      entities:
+      - sensor.jk_bms_1_charging_cycles
+      hours_to_show: 3500
+    column_span: 1
+  - type: grid
+    cards:
+    - type: heading
+      heading: YamBMS - Status
+    - type: tile
+      entity: binary_sensor.yambms_inverter_communication_status
+      name: Inverter comm. status
+    - type: tile
+      entity: binary_sensor.yambms_board_online_status
+      name: Board status
+    - type: tile
+      entity: sensor.yambms_1_charging_status
+      name: Charging Status
+    - type: tile
+      entity: sensor.yambms_1_last_complete_charge
+      name: Last Complete Charge
+    - type: tile
+      entity: sensor.yambms_1_charging_instruction
+      name: Charging Instruction
+    - type: tile
+      entity: binary_sensor.yambms_1_discharging_instruction
+      name: Discharging Instruction
+    - type: tile
+      entity: sensor.yambms_1_alarm
+      name: Alarm
+    - type: tile
+      entity: sensor.yambms_1_warning
+      name: Warning
+    - type: entities
+      entities:
+      - entity: sensor.yambms_1_bms_count
+        name: BMS count
+      - entity: sensor.yambms_1_bms_combined
+        name: BMS combined
+      - entity: sensor.yambms_1_bms_blocking_charge
+        name: BMS blocking charge
+      - entity: sensor.yambms_1_bms_blocking_discharge
+        name: BMS blocking discharge
+      - entity: sensor.yambms_1_bms_in_alarm
+        name: BMS in alarm
+      layout_options:
+        grid_columns: 2
+        grid_rows: 4
+    - type: entities
+      entities:
+      - entity: sensor.yambms_1_shunt_count
+        name: Shunt count
+      - entity: sensor.yambms_1_shunt_combined
+        name: Shunt combined
+      layout_options:
+        grid_columns: 2
+        grid_rows: 2
+    - type: tile
+      entity: sensor.yambms_board_uptime
+      name: Board Uptime
+    - type: tile
+      entity: sensor.yambms_board_esphome_version
+      name: ESPHome version
+    - type: entities
+      entities:
+      - entity: sensor.yambms_1_requested_charge_voltage
+        name: Requested Charge Voltage
+      - entity: sensor.yambms_1_requested_charge_current
+        name: Requested Charge Current
+      - entity: sensor.yambms_1_requested_discharge_voltage
+        name: Requested Discharge Voltage
+      - entity: sensor.yambms_1_requested_discharge_current
+        name: Requested Discharge Current
+      - entity: binary_sensor.yambms_1_requested_force_charge
+        name: Requested Force Charge
+    - type: tile
+      entity: sensor.yambms_1_running_version
+      name: Running version
+    - type: tile
+      entity: sensor.yambms_1_last_version
+      name: Last version
+    column_span: 1
+  badges: []
+  header: {}
+- title: Control
+  path: control
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: Carga completa + equilibrado
+      icon: mdi:battery-sync
+      show_state: false
+      variables:
+        k: jkctl:1:Carga completa + equilibrado
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: switch.yambms_1_top_balance
+      name: Carga completa + equilibrado
+      icon: mdi:battery-sync
+      vertical: false
+      features_position: bottom
+      tap_action:
+        action: toggle
+        confirmation:
+          text: ¿Cambiar "Top Balance"? Al encenderlo, YamBMS carga a la tensión por celda de Top Balance (ver la nota del panel) y el optimizador pone el Victron a cargar de la red (SOC mínimo 100, hasta 4370 W) aunque no sea hora barata, hasta completar el equilibrado. Se para solo si no entra energía, si entra más de lo esperado, si un JK no llega al 100 % o si una celda se pasa de tensión.
+      icon_tap_action:
+        action: toggle
+        confirmation:
+          text: ¿Cambiar el estado de "Top Balance" de YamBMS?
+      grid_options:
+        columns: full
+    - type: custom:button-card
+      entity: sensor.yambms_1_top_balance_status
+      show_icon: false
+      show_name: false
+      show_state: false
+      triggers_update:
+      - sensor.yambms_1_requested_charge_voltage
+      - switch.yambms_1_top_balance
+      - sensor.yambms_1_power
+      - sensor.yambms_1_total_voltage
+      - sensor.yambms_1_top_balance_elapsed
+      - number.yambms_1_top_balance_time
+      - sensor.jk_bms_1_battery_soc
+      - sensor.jk_bms_2_battery_soc
+      - sensor.jk_bms_1_battery_current
+      - sensor.jk_bms_2_battery_current
+      - sensor.jk_bms_1_cell_voltage_max
+      - sensor.jk_bms_2_cell_voltage_max
+      - sensor.jk_bms_1_cell_voltage_min
+      - sensor.jk_bms_2_cell_voltage_min
+      tap_action:
+        action: more-info
+      custom_fields:
+        s: |-
+          [[[
+          const st = states['sensor.yambms_1_top_balance_status']?.state ?? 'unavailable';
+          const on = states['switch.yambms_1_top_balance']?.state === 'on';
+          const el = parseFloat(states['sensor.yambms_1_top_balance_elapsed']?.state);
+          const tg = parseFloat(states['number.yambms_1_top_balance_time']?.state);
+          const tr = {
+            'Off': ['Itzalita', 'Desactivado', 'var(--secondary-text-color)', 'mdi:power-off'],
+            'Starting': ['Abiatzen', 'Iniciando', '#4f8fd6', 'mdi:play-circle'],
+            'Waiting: voltage of every BMS': ['Tentsioaren zain', 'Esperando tensión en los dos bancos (≥3,44 V)', '#f5a623', 'mdi:timer-sand'],
+            'Balancing time running': ['Orekatzen', 'Equilibrando: contando tiempo', '#2bb3a3', 'mdi:scale-balance'],
+            'Waiting: 100% SoC of every BMS': ['%100aren zain', 'Esperando 100 % de SOC en los dos bancos', '#f5a623', 'mdi:battery-clock'],
+            'Waiting: residual current': ['Korronte hondarraren zain', 'Esperando corriente residual baja', '#f5a623', 'mdi:current-dc'],
+            'Paused: BMS missing': ['Etenda: BMS falta', 'En pausa: falta un BMS', '#e5534b', 'mdi:pause-octagon'],
+            'Completed': ['Osatuta', 'Completado', '#3fb950', 'mdi:check-circle'],
+            'Stopped: cell voltage too high': ['Geldituta: tentsio altua', 'Parado: tensión de celda demasiado alta (3,55 V)', '#e5534b', 'mdi:alert-octagon'],
+            'Stopped: time limit': ['Geldituta: denbora muga', 'Parado: límite de tiempo', '#e5534b', 'mdi:clock-alert'],
+            'Stopped: battery not charging': ['Geldituta: ez da energiarik sartzen', 'Parado: no entra energía', '#e5534b', 'mdi:battery-off-outline'],
+            'Stopped: battery discharging': ['Geldituta: bateria deskargatzen', 'Parado: la batería se está gastando', '#e5534b', 'mdi:battery-arrow-down'],
+            'Stopped: more charge than expected': ['Geldituta: espero baino karga gehiago', 'Parado: ha entrado más carga de la esperada', '#e5534b', 'mdi:battery-alert'],
+            'Stopped: a BMS does not reach 100%': ['Geldituta: JK batek ez du %100 lortzen', 'Parado: un JK no llega al 100 %', '#e5534b', 'mdi:battery-alert-variant-outline'],
+          };
+          const t = tr[st] || [st === 'unavailable' || st === 'unknown' ? 'Daturik ez' : st, st === 'unavailable' || st === 'unknown' ? 'Sin datos (¿reinicio del ESP32?)' : '', 'var(--secondary-text-color)', 'mdi:help-circle'];
+          const sw = states['switch.yambms_1_top_balance'];
+          const hm = sec => { const m = Math.floor(sec/60); return Math.floor(m/60) + ' h ' + String(m%60).padStart(2,'0') + ' min'; };
+          const run = (on && sw?.last_changed) ? (Date.now() - new Date(sw.last_changed).getTime())/1000 : null;
+          const clock = run===null ? '' : `<div style="display:flex;gap:8px;margin-top:12px">
+             <div style="flex:1;padding:8px 10px;border-radius:12px;background:color-mix(in srgb, ${t[2]} 12%, transparent)"><div style="font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.05em">Encendido hace</div><div style="font-size:20px;font-weight:800">${hm(run)}</div></div>
+             </div>`;
+          const pct = (!isNaN(el) && tg > 0) ? Math.min(100, el / tg * 100) : 0;
+          const num = (id, d) => { const v = parseFloat(states[id]?.state); return isNaN(v) ? 'N/A' : v.toFixed(d).replace('.', ','); };
+          const dmv = n => { const a = parseFloat(states[`sensor.jk_bms_${n}_cell_voltage_max`]?.state), b = parseFloat(states[`sensor.jk_bms_${n}_cell_voltage_min`]?.state); return (isNaN(a)||isNaN(b)) ? 'N/A' : Math.round((a-b)*1000) + ' mV'; };
+          const bank = n => `<div style="flex:1;min-width:0;padding:8px 10px;border-radius:12px;background:color-mix(in srgb, var(--primary-text-color) 5%, transparent)">
+             <div style="font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.05em">JK ${n}</div>
+             <div style="font-size:18px;font-weight:700">${num(`sensor.jk_bms_${n}_battery_soc`,0)} %</div>
+             <div style="font-size:12px;opacity:.8">${num(`sensor.jk_bms_${n}_battery_current`,1)} A · Δ ${dmv(n)}</div>
+             <div style="font-size:12px;opacity:.65">máx ${num(`sensor.jk_bms_${n}_cell_voltage_max`,3)} V</div></div>`;
+          return `<div style="text-align:left">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb, ${t[2]} 18%, transparent)">
+                <ha-icon icon="${t[3]}" style="--mdc-icon-size:26px;color:${t[2]}"></ha-icon></div>
+              <div style="flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere"><div style="font-size:16px;font-weight:800;line-height:1.2;color:${t[2]}">${t[1] || t[0]}</div>
+                <div style="font-size:12px;opacity:.65">${on ? 'Interruptor encendido' : 'Interruptor apagado'} · YamBMS: ${st} · CVL pedido ${num('sensor.yambms_1_requested_charge_voltage',1)} V</div></div></div>
+            <div style="margin-top:12px;font-size:13px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px"><span style="min-width:0">Equilibrando (≥3,44 V y &lt;2 A por banco)</span>
+              <b style="white-space:nowrap;margin-left:auto">${isNaN(el) ? 'N/A' : Math.round(el)} / máx ${isNaN(tg) ? 'N/A' : Math.round(tg)} min</b></div>
+            <div style="height:8px;border-radius:4px;margin-top:4px;background:color-mix(in srgb, var(--primary-text-color) 10%, transparent)">
+              <div style="height:8px;border-radius:4px;width:${pct}%;background:${t[2]}"></div></div>
+            ${clock}
+            <div style="display:flex;gap:8px;margin-top:12px">${bank(1)}${bank(2)}</div>
+          </div>`;
+          ]]]
+      styles:
+        card:
+        - padding: 14px
+        - border-radius: 16px
+        grid:
+        - grid-template-areas: '"s"'
+        custom_fields:
+          s:
+          - width: 100%
+      grid_options:
+        columns: full
+    - type: markdown
+      content: '{% set c = states(''number.yambms_1_top_balance_cell_voltage'')|float(0) %}{% set o = states(''number.yambms_1_charger_offset_v'')|float(0) %}<small>Carga a **{{ ''%.2f''|format(c)|replace(''.'', '','') }} V/celda → {{ ''%.1f''|format(c*16)|replace(''.'', '','') }} V → CVL {{ ''%.1f''|format(c*16 + o)|replace(''.'', '','') }} V**, desde la red aunque no sea hora barata. Termina con los dos bancos al 100 %, ≥3,44 V y por debajo de 2 A: tras 10 min sin transferencia entre celdas o al tiempo máximo. Se para sin completar si no entra energía (o la batería se gasta), si entra más carga de la esperada, si un JK no llega al 100 % una hora después del equilibrado, o si una celda pasa de 3,55 V durante 10 s (3,58 V al instante). No hay límite por horas.</small>'
+      grid_options:
+        columns: full
+    - type: heading
+      heading: Ajustes
+      heading_style: subtitle
+    - type: tile
+      entity: number.yambms_1_top_balance_cell_voltage
+      name: V por celda
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:flash-triangle-outline
+    - type: tile
+      entity: number.yambms_1_top_balance_time
+      name: Máx. equilibrado
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:timer-cog-outline
+    - type: tile
+      entity: number.yambms_1_top_balance_residual_current
+      name: Residual/banco
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:current-dc
+    - type: tile
+      entity: number.yambms_1_top_balance_stable_time
+      name: Fin sin transf.
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:timer-sand
+    - type: tile
+      entity: sensor.yambms_1_top_balance_status
+      name: Estado
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:information-outline
+    - type: tile
+      entity: sensor.yambms_1_top_balance_elapsed
+      name: Equilibrando
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:timer-outline
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: Carga y descarga
+      icon: mdi:battery-charging
+      show_state: false
+      variables:
+        k: jkctl:2:Carga y descarga
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: switch.yambms_1_charge_enabled
+      name: Carga (YamBMS)
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-arrow-up
+    - type: tile
+      entity: switch.yambms_1_discharge_enabled
+      name: Descarga (YamBMS)
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-arrow-down
+    - type: tile
+      entity: binary_sensor.yambms_1_charging_allowed
+      name: 'BMS: carga'
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-check
+    - type: tile
+      entity: binary_sensor.yambms_1_discharging_allowed
+      name: 'BMS: descarga'
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-check-outline
+    - type: tile
+      entity: sensor.yambms_1_charging_status
+      name: Estado
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:state-machine
+    - type: tile
+      entity: sensor.yambms_1_charging_instruction
+      name: Instrucción
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:message-arrow-right-outline
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: Tensiones de carga
+      icon: mdi:flash
+      show_state: false
+      variables:
+        k: jkctl:3:Tensiones de carga
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: number.yambms_1_bulk_voltage
+      name: Bulk
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-high
+    - type: tile
+      entity: number.yambms_1_float_voltage
+      name: Float
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-medium
+    - type: tile
+      entity: number.yambms_1_charger_offset_v
+      name: Offset
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:plus-minus-variant
+    - type: tile
+      entity: switch.yambms_1_float_charge_enabled
+      name: Float activado
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:water-outline
+    - type: tile
+      entity: switch.yambms_1_eoc_timer_enabled
+      name: Timer EOC
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:timer-stop-outline
+    - type: tile
+      entity: switch.yambms_1_automatic_charge_voltage
+      name: CVL auto
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:auto-mode
+    - type: tile
+      entity: number.yambms_1_auto_cvl_boost_charge_v
+      name: Boost CVL auto
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:arrow-up-bold-outline
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: Corrientes
+      icon: mdi:current-dc
+      show_state: false
+      variables:
+        k: jkctl:4:Corrientes
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: number.yambms_1_max_requested_charge_current
+      name: Máx. carga
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:arrow-up-bold-box-outline
+    - type: tile
+      entity: number.yambms_1_max_requested_discharge_current
+      name: Máx. descarga
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:arrow-down-bold-box-outline
+    - type: tile
+      entity: switch.yambms_1_automatic_charge_current
+      name: CCL automático
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:auto-mode
+    - type: tile
+      entity: switch.yambms_1_automatic_discharge_current
+      name: DCL automático
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:auto-mode
+    - type: tile
+      entity: switch.yambms_1_temperature_based_current_limitation
+      name: Límite por T
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:thermometer-alert
+    - type: tile
+      entity: sensor.yambms_1_ccl_derating_reason
+      name: Recorte CCL
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:arrow-collapse-down
+    - type: tile
+      entity: sensor.yambms_1_dcl_derating_reason
+      name: Recorte DCL
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:arrow-collapse-down
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: Valores pedidos al Victron
+      icon: mdi:send
+      show_state: false
+      variables:
+        k: jkctl:5:Valores pedidos al Victron
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: sensor.yambms_1_requested_charge_voltage
+      name: CVL pedido
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:flash
+    - type: tile
+      entity: sensor.yambms_1_requested_discharge_voltage
+      name: V descarga
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:flash-outline
+    - type: tile
+      entity: sensor.yambms_1_requested_charge_current
+      name: CCL pedido
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:arrow-up-bold
+    - type: tile
+      entity: sensor.yambms_1_requested_discharge_current
+      name: DCL pedido
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:arrow-down-bold
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: Capacidad real de cada banco
+      icon: mdi:battery-heart-variant
+      show_state: false
+      variables:
+        k: jkctl:6:Capacidad real de cada banco
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: custom:button-card
+      entity: sensor.jk_bms_1_capacity_measurement
+      name: Capacidad real de cada banco
+      show_state: false
+      show_icon: false
+      show_name: false
+      tap_action:
+        action: none
+      hold_action:
+        action: none
+      triggers_update:
+      - sensor.jk_bms_1_capacity_measured
+      - sensor.jk_bms_1_capacity_measurement
+      - sensor.jk_bms_1_capacity_set_in_the_bms
+      - sensor.jk_bms_1_charging_cycles
+      - sensor.jk_bms_1_battery_soc
+      - sensor.jk_bms_1_battery_capacity_remaining
+      - sensor.jk_bms_1_total_charging_cycle_capacity
+      - sensor.jk_bms_2_capacity_measured
+      - sensor.jk_bms_2_capacity_measurement
+      - sensor.jk_bms_2_capacity_set_in_the_bms
+      - sensor.jk_bms_2_charging_cycles
+      - sensor.jk_bms_2_battery_soc
+      - sensor.jk_bms_2_battery_capacity_remaining
+      - sensor.jk_bms_2_total_charging_cycle_capacity
+      - switch.jk_bms_1_capacity_learning
+      - switch.jk_bms_2_capacity_learning
+      - number.jk_bms_1_battery_capacity_total_setting
+      - number.jk_bms_2_battery_capacity_total_setting
+      custom_fields:
+        c: |-
+          [[[
+          const v = id => states[id]?.state;
+          const ok = x => x !== undefined && x !== 'unknown' && x !== 'unavailable' && x !== '' && !isNaN(parseFloat(x));
+          const ah = (id, d=0) => ok(v(id)) ? parseFloat(v(id)).toFixed(d).replace('.', ',') + ' Ah' : 'N/A';
+          const num = id => ok(v(id)) ? Math.round(parseFloat(v(id))) : 'N/A';
+          const TR = {
+            'Waiting: full charge': ['Esperando una carga completa', '#9e9e9e'],
+            'Waiting: full charge (the last one is too old)': ['Esperando otra carga completa (pasaron más de 5 días)', '#9e9e9e'],
+            'Measuring': ['Midiendo', '#03a9f4'],
+            'Done: capacity adapted': ['Medida y aplicada', '#4caf50'],
+            'Done: capacity not changed': ['Medida, sin aplicar', '#8bc34a'],
+            'Discarded: no data for a minute': ['Descartada: faltaron datos', '#f5a623'],
+            'Discarded: the BMS counter reached its end': ['Descartada: el contador del JK llegó al final', '#f5a623'],
+            'Discarded: YamBMS and the BMS do not count the same': ['Descartada: YamBMS y el JK no cuentan lo mismo', '#f5a623'],
+            'Discarded: too cold': ['Descartada: menos de 10 °C', '#f5a623'],
+            'Discarded: too low': ['Descartada: valor demasiado bajo', '#f5a623'],
+          };
+          const col = n => {
+            const raw = v(`sensor.jk_bms_${n}_capacity_measurement`);
+            const t = TR[raw] || [ (raw && raw !== 'unknown' && raw !== 'unavailable') ? raw : 'N/A', '#9e9e9e'];
+            const learn = v(`switch.jk_bms_${n}_capacity_learning`);
+            const lt = learn === 'on' ? 'Sí (aplica la medida)' : learn === 'off' ? 'No (solo mide)' : 'N/A';
+            const row = (k, val, id) => `<div onclick="event.stopPropagation();this.dispatchEvent(new CustomEvent('hass-more-info',{bubbles:true,composed:true,detail:{entityId:'${id}'}}))" style="display:flex;justify-content:space-between;gap:6px;padding:3px 0;cursor:pointer"><span style="opacity:.7">${k}</span><b style="white-space:nowrap">${val}</b></div>`;
+            return `<div style="flex:1;min-width:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb, var(--primary-text-color) 5%, transparent)">
+              <div style="font-size:12px;opacity:.7;text-transform:uppercase;letter-spacing:.05em">JK ${n}</div>
+              <div onclick="event.stopPropagation();this.dispatchEvent(new CustomEvent('hass-more-info',{bubbles:true,composed:true,detail:{entityId:'sensor.jk_bms_${n}_capacity_measured'}}))" style="font-size:24px;font-weight:800;cursor:pointer">${ah(`sensor.jk_bms_${n}_capacity_measured`, 1)}</div>
+              <div style="font-size:12px;opacity:.7;margin-bottom:6px">medida real</div>
+              <div style="font-size:12px;font-weight:600;color:${t[1]};margin-bottom:6px;white-space:normal;overflow-wrap:anywhere">${t[0]}</div>
+              <div style="font-size:12.5px">
+                ${row('Descarga, Ah brutos', ah(`sensor.jk_bms_${n}_discharged_since_full_gross`, 1), `sensor.jk_bms_${n}_discharged_since_full_gross`)}
+                ${row('Descarga, Ah netos', ah(`sensor.jk_bms_${n}_discharged_since_full`, 1), `sensor.jk_bms_${n}_discharged_since_full`)}
+                ${row('Última carga completa', ok(v(`sensor.jk_bms_${n}_days_since_full`)) ? 'hace ' + parseFloat(v(`sensor.jk_bms_${n}_days_since_full`)).toFixed(1).replace('.', ',') + ' días' : 'N/A', `sensor.jk_bms_${n}_days_since_full`)}
+                ${row('Margen del SOC', ok(v(`sensor.jk_bms_${n}_soc_uncertainty`)) ? '± ' + num(`sensor.jk_bms_${n}_soc_uncertainty`) + ' %' : 'N/A', `sensor.jk_bms_${n}_soc_uncertainty`)}
+                ${row('Usa YamBMS', ah(`number.jk_bms_${n}_battery_capacity_total_setting`), `number.jk_bms_${n}_battery_capacity_total_setting`)}
+                ${row('En el JK', ah(`sensor.jk_bms_${n}_capacity_set_in_the_bms`), `sensor.jk_bms_${n}_capacity_set_in_the_bms`)}
+                ${row('Aprender', lt, `switch.jk_bms_${n}_capacity_learning`)}
+                ${row('SOC', ok(v(`sensor.jk_bms_${n}_battery_soc`)) ? num(`sensor.jk_bms_${n}_battery_soc`) + ' %' : 'N/A', `sensor.jk_bms_${n}_battery_soc`)}
+                ${row('Ciclos', num(`sensor.jk_bms_${n}_charging_cycles`), `sensor.jk_bms_${n}_charging_cycles`)}
+              </div></div>`;
+          };
+          return `<div style="text-align:left;white-space:normal;padding:4px 2px">
+
+            <div style="display:flex;gap:8px">${col(1)}${col(2)}</div>
+            <div style="font-size:11.5px;opacity:.65;margin-top:10px;line-height:1.35">Se mide sola entre una carga completa y el agotamiento del banco (2,64 V por celda, el «SOC 0 %» del JK). Se descarta si se reinicia el ESP32. Con «Aprender» apagado mide pero no cambia la capacidad.</div>
+          </div>`;
+          ]]]
+      styles:
+        card:
+        - padding:16px
+        - cursor:default
+        grid:
+        - grid-template-areas:"c"
+        - grid-template-columns:1fr
+        custom_fields:
+          c:
+          - justify-self:stretch
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: ReBulk y carga forzada
+      icon: mdi:battery-alert-variant-outline
+      show_state: false
+      variables:
+        k: jkctl:7:ReBulk y carga forzada
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: number.yambms_1_rebulk_soc
+      name: ReBulk SOC
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:percent
+    - type: tile
+      entity: number.yambms_1_rebulk_v
+      name: ReBulk V
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:flash
+    - type: tile
+      entity: switch.yambms_1_force_bulk
+      name: Forzar bulk
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-arrow-up-outline
+    - type: tile
+      entity: switch.yambms_1_request_force_charge
+      name: Pedir forzada
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-alert
+    - type: tile
+      entity: number.yambms_1_request_force_charge_start_soc
+      name: 'Forzada: inicio'
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:ray-start
+    - type: tile
+      entity: number.yambms_1_request_force_charge_stop_soc
+      name: 'Forzada: fin'
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:ray-end
+    - type: tile
+      entity: binary_sensor.yambms_1_requested_force_charge
+      name: Forzada pedida
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:information-outline
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: Float automático
+      icon: mdi:water-sync
+      show_state: false
+      variables:
+        k: jkctl:8:Float automático
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: select.yambms_1_automatic_float_voltage
+      name: Modo
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:form-select
+    - type: tile
+      entity: sensor.yambms_1_auto_float_voltage
+      name: Float calculado
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-medium
+    - type: tile
+      entity: number.yambms_1_auto_float_update_interval
+      name: Intervalo
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:update
+    - type: tile
+      entity: number.yambms_1_auto_float_voltage_step
+      name: Paso de tensión
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:stairs
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: EOC automático
+      icon: mdi:timer-cog
+      show_state: false
+      variables:
+        k: jkctl:9:EOC automático
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: switch.yambms_1_automatic_eoc_current
+      name: EOC automático
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:auto-mode
+    - type: tile
+      entity: sensor.yambms_1_auto_eoc_status
+      name: Estado
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:information-outline
+    - type: tile
+      entity: sensor.yambms_1_auto_eoc_current
+      name: Corriente
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:current-dc
+    - type: tile
+      entity: number.yambms_1_auto_eoc_target_hour
+      name: Hora objetivo
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:clock-outline
+    - type: tile
+      entity: number.yambms_1_auto_eoc_target_minute
+      name: Minuto objetivo
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:clock-outline
+    - type: tile
+      entity: number.yambms_1_auto_eoc_correction
+      name: Corrección
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:tune-variant
+    - type: tile
+      entity: number.yambms_1_auto_eoc_capacity_modifier
+      name: Mod. capacidad
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:tune
+    - type: tile
+      entity: number.yambms_1_auto_eoc_increase_stop_hours
+      name: Horas de parada
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:timer-off-outline
+    - type: tile
+      entity: number.yambms_1_auto_eoc_increase_stop_soc
+      name: SOC de parada
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-off-outline
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: Comunicación con el inversor
+      icon: mdi:swap-horizontal
+      show_state: false
+      variables:
+        k: jkctl:10:Comunicación con el inversor
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: select.yambms_1_canbus_1_inverter_brand
+      name: Inversor
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:factory
+      visibility:
+      - condition: state
+        entity: select.yambms_1_canbus_1_inverter_brand
+        state_not: unavailable
+    - type: tile
+      entity: select.yambms_1_canbus_1_protocol
+      name: Protocolo CAN
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:protocol
+      visibility:
+      - condition: state
+        entity: select.yambms_1_canbus_1_protocol
+        state_not: unavailable
+    - type: tile
+      entity: binary_sensor.yambms_1_canbus_1_status
+      name: Estado CAN
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:check-network-outline
+      visibility:
+      - condition: state
+        entity: binary_sensor.yambms_1_canbus_1_status
+        state_not: unavailable
+    - type: tile
+      entity: switch.yambms_1_canbus_1_inverter_heartbeat_monitoring
+      name: Vigilar latido
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:heart-pulse
+      visibility:
+      - condition: state
+        entity: switch.yambms_1_canbus_1_inverter_heartbeat_monitoring
+        state_not: unavailable
+    - type: tile
+      entity: sensor.yambms_1_canbus_1_inverter_heartbeat
+      name: Latido
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:heart
+      visibility:
+      - condition: state
+        entity: sensor.yambms_1_canbus_1_inverter_heartbeat
+        state_not: unavailable
+  - type: grid
+    cards:
+    - type: custom:button-card
+      name: Diagnóstico de la placa
+      icon: mdi:chip
+      show_state: false
+      variables:
+        k: jkctl:11:Diagnóstico de la placa
+      tap_action:
+        action: javascript
+        javascript: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const k = variables.k; const c = localStorage.getItem(k) !== "1"; localStorage.setItem(k, c ? "1" : "0"); window.__jkFold(this, c); const ic = this.shadowRoot && this.shadowRoot.querySelector("#chev ha-icon"); if (ic) ic.setAttribute("icon", c ? "mdi:chevron-down" : "mdi:chevron-up"); ]]]
+      hold_action:
+        action: none
+      custom_fields:
+        chev: |-
+          [[[ window.__jkFold = window.__jkFold || ((el, c) => {
+            let h = el; while (h && h.tagName !== 'HUI-CARD') h = h.parentElement || (h.getRootNode && h.getRootNode().host);
+            if (!h) return; const root = h.getRootNode();
+            if (root && root.querySelector && !root.querySelector('style[data-jkfold]')) { const st = document.createElement('style'); st.setAttribute('data-jkfold',''); st.textContent = '[data-jkfold-hide]{display:none !important}'; (root.head || root).appendChild(st); }
+            const item = h.parentElement && h.parentElement.tagName === 'DIV' ? h.parentElement : h;
+            let n = item.nextElementSibling; while (n) { n.toggleAttribute('data-jkfold-hide', c); n = n.nextElementSibling; }
+          }); const c = localStorage.getItem(variables.k) === "1"; setTimeout(() => window.__jkFold(this, c), 0); setTimeout(() => window.__jkFold(this, c), 1500); return `<ha-icon icon="${c ? "mdi:chevron-down" : "mdi:chevron-up"}" style="--mdc-icon-size:22px;opacity:.7"></ha-icon>`; ]]]
+      grid_options:
+        columns: full
+      styles:
+        card:
+        - background: none
+        - border: none
+        - box-shadow: none
+        - padding: 6px 4px
+        - cursor: pointer
+        grid:
+        - grid-template-areas: '"i n chev"'
+        - grid-template-columns: 28px 1fr 28px
+        - column-gap: 8px
+        icon:
+        - width: 20px
+        - color: var(--primary-text-color)
+        name:
+        - justify-self: start
+        - font-size: 18px
+        - font-weight: '400'
+        custom_fields:
+          chev:
+          - justify-self: end
+    - type: tile
+      entity: binary_sensor.yambms_board_online_status
+      name: En línea
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:lan-connect
+    - type: tile
+      entity: sensor.yambms_board_uptime
+      name: Tiempo encendida
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:timer-outline
+    - type: tile
+      entity: sensor.yambms_1_last_complete_charge
+      name: Última completa
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:battery-check
+    - type: tile
+      entity: sensor.yambms_board_esphome_version
+      name: ESPHome
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:package-variant
+    - type: tile
+      entity: sensor.yambms_board_debug_heap_free_percent
+      name: Heap libre
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:memory
+      visibility:
+      - condition: state
+        entity: sensor.yambms_board_debug_heap_free_percent
+        state_not: unavailable
+    - type: tile
+      entity: sensor.yambms_board_debug_heap_max_block_percent
+      name: Heap bloque
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:memory
+      visibility:
+      - condition: state
+        entity: sensor.yambms_board_debug_heap_max_block_percent
+        state_not: unavailable
+    - type: tile
+      entity: sensor.yambms_board_debug_loop_time
+      name: Tiempo de bucle
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:sync
+      visibility:
+      - condition: state
+        entity: sensor.yambms_board_debug_loop_time
+        state_not: unavailable
+    - type: tile
+      entity: sensor.yambms_board_debug_reset_reason
+      name: Último reinicio
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:restart-alert
+      visibility:
+      - condition: state
+        entity: sensor.yambms_board_debug_reset_reason
+        state_not: unavailable
+    - type: tile
+      entity: button.yambms_board_restart
+      name: Reiniciar placa
+      vertical: false
+      grid_options:
+        columns: 6
+      tap_action:
+        action: more-info
+      icon_tap_action:
+        action: more-info
+      icon: mdi:restart
+- title: BMS
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
+    column_span: 1
+    cards:
+    - type: heading
+      heading: BMS 1
+      heading_style: title
+      badges:
+      - type: entity
+        show_state: true
+        show_icon: true
+        entity: binary_sensor.jk_bms_1_status_online
+        color: state
+        name: Online
+        state_content: name
+      - type: entity
+        show_state: true
+        show_icon: true
+        entity: binary_sensor.jk_bms_1_can_be_combined
+        color: state
+        name: Combined
+        state_content: name
+    - type: grid
+      square: false
+      columns: 1
+      cards:
+      - type: markdown
+        content: '<center>Time : <b><font color=red>{{ states(''sensor.jk_bms_1_total_runtime_formatted'', rounded=True) | upper }}</font>'
+      layout_options:
+        grid_columns: 2
+        grid_rows: 1
+    - type: grid
+      square: false
+      columns: 1
+      cards:
+      - type: markdown
+        content: '<center>Error : <b><font color=red>{{ states(''sensor.jk_bms_1_errors'', rounded=True)}}</font>'
+      layout_options:
+        grid_columns: 2
+        grid_rows: 1
+    - type: grid
+      square: false
+      columns: 3
+      cards:
+      - type: markdown
+        content: '<center>Charge : <b>{% if states(''binary_sensor.jk_bms_1_status_charging'', rounded=True) == ''on'' %} <font color=#41CD52>{{ states(''binary_sensor.jk_bms_1_status_charging'', rounded=True) | upper }}</font> {% else %} <font color=#3090C7>{{ states(''binary_sensor.jk_bms_1_status_charging'', rounded=True) | upper }}</font> {% endif %}'
+      - type: markdown
+        content: '<center>Discharge : <b> {% if states(''binary_sensor.jk_bms_1_status_discharging'', rounded=True) == ''on'' %} <font color=#41CD52>{{ states(''binary_sensor.jk_bms_1_status_discharging'', rounded=True) | upper }}</font> {% else %} <font color=#3090C7>{{ states(''binary_sensor.jk_bms_1_status_discharging'', rounded=True) | upper }}</font> {% endif %}'
+      - type: markdown
+        content: '<center>Balance : <b> {% if states(''binary_sensor.jk_bms_1_equalizing'', rounded=True) == ''on'' %} <font color=#41CD52>{{ states(''binary_sensor.jk_bms_1_equalizing'', rounded=True) | upper }}</font> {% else %} <font color=#3090C7>{{ states(''binary_sensor.jk_bms_1_equalizing'', rounded=True) | upper }}</font> {% endif %}'
+      - type: markdown
+        content: <center><b><font color=#41CD52 size=4>{{ states('sensor.jk_bms_1_battery_voltage', rounded=True) }} V</font></b>
+      - type: markdown
+        content: <center><b><font color=#41CD52 size=4>{{ states('sensor.jk_bms_1_battery_current', rounded=True) }} A</font></b>
+      - type: markdown
+        content: <center><b><font color=#41CD52 size=4>{{ states('sensor.jk_bms_1_battery_power', rounded=True) }} W</font>
+    - type: grid
+      square: false
+      columns: 2
+      cards:
+      - type: markdown
+        content: <center><b><font size=4>SoC :&nbsp;&nbsp;<font color=#41CD52 size=4>{{ states('sensor.jk_bms_1_battery_soc', rounded=True) }} %</font></font>
+      - type: markdown
+        content: <center><b><font size=4>SoH :&nbsp;&nbsp;<font color=#41CD52 size=4>{{ states('sensor.jk_bms_1_battery_soh_valuation', rounded=True) }} %</font></font>
+      - type: markdown
+        content: <center> Battery Capacity :&nbsp;&nbsp;<font color=#41CD52>{{ states('number.jk_bms_1_battery_capacity_total_setting', rounded=True) }} Ah</font><br> Cycle Capacity :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_1_total_charging_cycle_capacity', rounded=True) }} Ah</font><br> Ave. Cell Vol. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_1_cell_average_voltage', rounded=True) }} V</font><br> Balance Cur. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_1_balancing_current', rounded=True) }} A</font><br> Max temp. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_1_max_temperature', rounded=True) }} °C</font>
+      - type: markdown
+        content: <center> Remain Capacity :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_1_battery_capacity_remaining', rounded=True) }} Ah</font><br> Cycle Count :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_1_charging_cycles', rounded=True) }}</font><br> Delta Cell Vol. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_1_cell_delta_voltage', rounded=True) }} V</font><br> MOS temp. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_1_temperature_powertube', rounded=True) }} °C</font><br> Min temp. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_1_min_temperature', rounded=True) }} °C</font>
+    - type: grid
+      square: false
+      columns: 2
+      cards:
+      - type: markdown
+        content: |2-
+
+          {% macro cell_v(num, entity, max_color = 'red' , min_color = '#3090C9', max_res_color = 'red', min_res_color = 'green', res_threshold = 0.20, res_abs_threshold = 0.15, lead_zero = 0, spaces=3) -%} {% if lead_zero %}0{% endif %}{{num}}.{% for spaces in range(0, spaces) -%} {{ '&nbsp;' }} {%- endfor %} {% if states('sensor{}_cell_voltage_max_cell_number'.format(entity), rounded=True) == '{}'.format(num) %} <font color='{{ max_color }}'> {% elif states('sensor{}_cell_voltage_min_cell_number'.format(entity), rounded=True) == '{}'.format(num) %} <font color='{{ min_color }}'> {% else %} <font> {% endif %}
+          {{ states('sensor{}_cell_voltage_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} V</font> {% if has_value('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num)) %} {% set res_max_v = states('sensor{}_cell_resistance_max'.format(entity)) | float(0) %} {% set res_min_v = states('sensor{}_cell_resistance_min'.format(entity)) | float(0) %} {% set res_v = states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num)) | float(0) %} {% if (states('sensor{}_cell_resistance_max_cell_number'.format(entity), rounded=True) == '{}'.format(num) and res_min_v > 0 and (res_max_v - res_min_v) / res_min_v > res_threshold) or res_v > res_abs_threshold %}
+           / <font color='{{ max_res_color }}'>{{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω</font>
+          {% elif states('sensor{}_cell_resistance_min_cell_number'.format(entity), rounded=True) == '{}'.format(num) %}
+           / <font color='{{ min_res_color }}'>{{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω</font>
+          {% else %}
+           / {{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω
+          {% endif %} {% endif %} <br>
+          {% endmacro %}
+          <center>
+          {{ cell_v(lead_zero=1, num=1, entity='.jk_bms_1') }} {{ cell_v(lead_zero=1, num=2, entity='.jk_bms_1') }} {{ cell_v(lead_zero=1, num=3, entity='.jk_bms_1') }} {{ cell_v(lead_zero=1, num=4, entity='.jk_bms_1') }} {{ cell_v(lead_zero=1, num=5, entity='.jk_bms_1') }} {{ cell_v(lead_zero=1, num=6, entity='.jk_bms_1') }} {{ cell_v(lead_zero=1, num=7, entity='.jk_bms_1') }} {{ cell_v(lead_zero=1, num=8, entity='.jk_bms_1') }}
+          </center>
+      - type: markdown
+        content: |2-
+
+          {% macro cell_v(num, entity, max_color = 'red' , min_color = '#3090C9', max_res_color = 'red', min_res_color = 'green', res_threshold = 0.20, res_abs_threshold = 0.15, lead_zero = 0, spaces=3) -%} {% if lead_zero %}0{% endif %}{{num}}.{% for spaces in range(0, spaces) -%} {{ '&nbsp;' }} {%- endfor %} {% if states('sensor{}_cell_voltage_max_cell_number'.format(entity), rounded=True) == '{}'.format(num) %} <font color='{{ max_color }}'> {% elif states('sensor{}_cell_voltage_min_cell_number'.format(entity), rounded=True) == '{}'.format(num) %} <font color='{{ min_color }}'> {% else %} <font> {% endif %}
+          {{ states('sensor{}_cell_voltage_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} V</font> {% if has_value('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num)) %} {% set res_max_v = states('sensor{}_cell_resistance_max'.format(entity)) | float(0) %} {% set res_min_v = states('sensor{}_cell_resistance_min'.format(entity)) | float(0) %} {% set res_v = states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num)) | float(0) %} {% if (states('sensor{}_cell_resistance_max_cell_number'.format(entity), rounded=True) == '{}'.format(num) and res_min_v > 0 and (res_max_v - res_min_v) / res_min_v > res_threshold) or res_v > res_abs_threshold %}
+           / <font color='{{ max_res_color }}'>{{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω</font>
+          {% elif states('sensor{}_cell_resistance_min_cell_number'.format(entity), rounded=True) == '{}'.format(num) %}
+           / <font color='{{ min_res_color }}'>{{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω</font>
+          {% else %}
+           / {{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω
+          {% endif %} {% endif %} <br>
+          {% endmacro %}
+          <center>
+          {{ cell_v(lead_zero=1, num=9, entity='.jk_bms_1') }} {{ cell_v(lead_zero=0, num=10, entity='.jk_bms_1') }} {{ cell_v(lead_zero=0, num=11, entity='.jk_bms_1') }} {{ cell_v(lead_zero=0, num=12, entity='.jk_bms_1') }} {{ cell_v(lead_zero=0, num=13, entity='.jk_bms_1') }} {{ cell_v(lead_zero=0, num=14, entity='.jk_bms_1') }} {{ cell_v(lead_zero=0, num=15, entity='.jk_bms_1') }} {{ cell_v(lead_zero=0, num=16, entity='.jk_bms_1') }}
+          </center>
+    - type: entity-filter
+      entities:
+      - entity: switch.jk_bms_1_charging
+        name: Charge switch
+      - entity: switch.jk_bms_1_discharging
+        name: Discharge switch
+      - entity: switch.jk_bms_1_balancing
+        name: Balance switch
+      - entity: number.jk_bms_1_charging_cycles_offset
+        name: Charging Cycles Offset
+      conditions:
+      - condition: state
+        state_not: unavailable
+  - type: grid
+    column_span: 1
+    cards:
+    - type: heading
+      heading: BMS 2
+      heading_style: title
+      badges:
+      - type: entity
+        show_state: true
+        show_icon: true
+        entity: binary_sensor.jk_bms_2_status_online
+        color: state
+        name: Online
+        state_content: name
+      - type: entity
+        show_state: true
+        show_icon: true
+        entity: binary_sensor.jk_bms_2_can_be_combined
+        color: state
+        name: Combined
+        state_content: name
+    - type: grid
+      square: false
+      columns: 1
+      cards:
+      - type: markdown
+        content: '<center>Time : <b><font color=red>{{ states(''sensor.jk_bms_2_total_runtime_formatted'', rounded=True) | upper }}</font>'
+      layout_options:
+        grid_columns: 2
+        grid_rows: 1
+    - type: grid
+      square: false
+      columns: 1
+      cards:
+      - type: markdown
+        content: '<center>Error : <b><font color=red>{{ states(''sensor.jk_bms_2_errors'', rounded=True)}}</font>'
+      layout_options:
+        grid_columns: 2
+        grid_rows: 1
+    - type: grid
+      square: false
+      columns: 3
+      cards:
+      - type: markdown
+        content: '<center>Charge : <b>{% if states(''binary_sensor.jk_bms_2_status_charging'', rounded=True) == ''on'' %} <font color=#41CD52>{{ states(''binary_sensor.jk_bms_2_status_charging'', rounded=True) | upper }}</font> {% else %} <font color=#3090C7>{{ states(''binary_sensor.jk_bms_2_status_charging'', rounded=True) | upper }}</font> {% endif %}'
+      - type: markdown
+        content: '<center>Discharge : <b> {% if states(''binary_sensor.jk_bms_2_status_discharging'', rounded=True) == ''on'' %} <font color=#41CD52>{{ states(''binary_sensor.jk_bms_2_status_discharging'', rounded=True) | upper }}</font> {% else %} <font color=#3090C7>{{ states(''binary_sensor.jk_bms_2_status_discharging'', rounded=True) | upper }}</font> {% endif %}'
+      - type: markdown
+        content: '<center>Balance : <b> {% if states(''binary_sensor.jk_bms_2_equalizing'', rounded=True) == ''on'' %} <font color=#41CD52>{{ states(''binary_sensor.jk_bms_2_equalizing'', rounded=True) | upper }}</font> {% else %} <font color=#3090C7>{{ states(''binary_sensor.jk_bms_2_equalizing'', rounded=True) | upper }}</font> {% endif %}'
+      - type: markdown
+        content: <center><b><font color=#41CD52 size=4>{{ states('sensor.jk_bms_2_battery_voltage', rounded=True) }} V</font></b>
+      - type: markdown
+        content: <center><b><font color=#41CD52 size=4>{{ states('sensor.jk_bms_2_battery_current', rounded=True) }} A</font></b>
+      - type: markdown
+        content: <center><b><font color=#41CD52 size=4>{{ states('sensor.jk_bms_2_battery_power', rounded=True) }} W</font>
+    - type: grid
+      square: false
+      columns: 2
+      cards:
+      - type: markdown
+        content: <center><b><font size=4>SoC :&nbsp;&nbsp;<font color=#41CD52 size=4>{{ states('sensor.jk_bms_2_battery_soc', rounded=True) }} %</font></font>
+      - type: markdown
+        content: <center><b><font size=4>SoH :&nbsp;&nbsp;<font color=#41CD52 size=4>{{ states('sensor.jk_bms_2_battery_soh_valuation', rounded=True) }} %</font></font>
+      - type: markdown
+        content: <center> Battery Capacity :&nbsp;&nbsp;<font color=#41CD52>{{ states('number.jk_bms_2_battery_capacity_total_setting', rounded=True) }} Ah</font><br> Cycle Capacity :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_2_total_charging_cycle_capacity', rounded=True) }} Ah</font><br> Ave. Cell Vol. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_2_cell_average_voltage', rounded=True) }} V</font><br> Balance Cur. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_2_balancing_current', rounded=True) }} A</font><br> Max temp. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_2_max_temperature', rounded=True) }} °C</font>
+      - type: markdown
+        content: <center> Remain Capacity :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_2_battery_capacity_remaining', rounded=True) }} Ah</font><br> Cycle Count :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_2_charging_cycles', rounded=True) }}</font><br> Delta Cell Vol. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_2_cell_delta_voltage', rounded=True) }} V</font><br> MOS temp. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_2_temperature_powertube', rounded=True) }} °C</font><br> Min temp. :&nbsp;&nbsp;<font color=#41CD52>{{ states('sensor.jk_bms_2_min_temperature', rounded=True) }} °C</font>
+    - type: grid
+      square: false
+      columns: 2
+      cards:
+      - type: markdown
+        content: |2-
+
+          {% macro cell_v(num, entity, max_color = 'red' , min_color = '#3090C9', max_res_color = 'red', min_res_color = 'green', res_threshold = 0.20, res_abs_threshold = 0.15, lead_zero = 0, spaces=3) -%} {% if lead_zero %}0{% endif %}{{num}}.{% for spaces in range(0, spaces) -%} {{ '&nbsp;' }} {%- endfor %} {% if states('sensor{}_cell_voltage_max_cell_number'.format(entity), rounded=True) == '{}'.format(num) %} <font color='{{ max_color }}'> {% elif states('sensor{}_cell_voltage_min_cell_number'.format(entity), rounded=True) == '{}'.format(num) %} <font color='{{ min_color }}'> {% else %} <font> {% endif %}
+          {{ states('sensor{}_cell_voltage_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} V</font> {% if has_value('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num)) %} {% set res_max_v = states('sensor{}_cell_resistance_max'.format(entity)) | float(0) %} {% set res_min_v = states('sensor{}_cell_resistance_min'.format(entity)) | float(0) %} {% set res_v = states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num)) | float(0) %} {% if (states('sensor{}_cell_resistance_max_cell_number'.format(entity), rounded=True) == '{}'.format(num) and res_min_v > 0 and (res_max_v - res_min_v) / res_min_v > res_threshold) or res_v > res_abs_threshold %}
+           / <font color='{{ max_res_color }}'>{{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω</font>
+          {% elif states('sensor{}_cell_resistance_min_cell_number'.format(entity), rounded=True) == '{}'.format(num) %}
+           / <font color='{{ min_res_color }}'>{{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω</font>
+          {% else %}
+           / {{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω
+          {% endif %} {% endif %} <br>
+          {% endmacro %}
+          <center>
+          {{ cell_v(lead_zero=1, num=1, entity='.jk_bms_2') }} {{ cell_v(lead_zero=1, num=2, entity='.jk_bms_2') }} {{ cell_v(lead_zero=1, num=3, entity='.jk_bms_2') }} {{ cell_v(lead_zero=1, num=4, entity='.jk_bms_2') }} {{ cell_v(lead_zero=1, num=5, entity='.jk_bms_2') }} {{ cell_v(lead_zero=1, num=6, entity='.jk_bms_2') }} {{ cell_v(lead_zero=1, num=7, entity='.jk_bms_2') }} {{ cell_v(lead_zero=1, num=8, entity='.jk_bms_2') }}
+          </center>
+      - type: markdown
+        content: |2-
+
+          {% macro cell_v(num, entity, max_color = 'red' , min_color = '#3090C9', max_res_color = 'red', min_res_color = 'green', res_threshold = 0.20, res_abs_threshold = 0.15, lead_zero = 0, spaces=3) -%} {% if lead_zero %}0{% endif %}{{num}}.{% for spaces in range(0, spaces) -%} {{ '&nbsp;' }} {%- endfor %} {% if states('sensor{}_cell_voltage_max_cell_number'.format(entity), rounded=True) == '{}'.format(num) %} <font color='{{ max_color }}'> {% elif states('sensor{}_cell_voltage_min_cell_number'.format(entity), rounded=True) == '{}'.format(num) %} <font color='{{ min_color }}'> {% else %} <font> {% endif %}
+          {{ states('sensor{}_cell_voltage_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} V</font> {% if has_value('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num)) %} {% set res_max_v = states('sensor{}_cell_resistance_max'.format(entity)) | float(0) %} {% set res_min_v = states('sensor{}_cell_resistance_min'.format(entity)) | float(0) %} {% set res_v = states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num)) | float(0) %} {% if (states('sensor{}_cell_resistance_max_cell_number'.format(entity), rounded=True) == '{}'.format(num) and res_min_v > 0 and (res_max_v - res_min_v) / res_min_v > res_threshold) or res_v > res_abs_threshold %}
+           / <font color='{{ max_res_color }}'>{{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω</font>
+          {% elif states('sensor{}_cell_resistance_min_cell_number'.format(entity), rounded=True) == '{}'.format(num) %}
+           / <font color='{{ min_res_color }}'>{{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω</font>
+          {% else %}
+           / {{ states('sensor{}_cell_resistance_{}{}'.format(entity, ''.zfill(lead_zero), num), rounded=True) }} Ω
+          {% endif %} {% endif %} <br>
+          {% endmacro %}
+          <center>
+          {{ cell_v(lead_zero=1, num=9, entity='.jk_bms_2') }} {{ cell_v(lead_zero=0, num=10, entity='.jk_bms_2') }} {{ cell_v(lead_zero=0, num=11, entity='.jk_bms_2') }} {{ cell_v(lead_zero=0, num=12, entity='.jk_bms_2') }} {{ cell_v(lead_zero=0, num=13, entity='.jk_bms_2') }} {{ cell_v(lead_zero=0, num=14, entity='.jk_bms_2') }} {{ cell_v(lead_zero=0, num=15, entity='.jk_bms_2') }} {{ cell_v(lead_zero=0, num=16, entity='.jk_bms_2') }}
+          </center>
+    - type: entity-filter
+      entities:
+      - entity: switch.jk_bms_2_charging
+        name: Charge switch
+      - entity: switch.jk_bms_2_discharging
+        name: Discharge switch
+      - entity: switch.jk_bms_2_balancing
+        name: Balance switch
+      - entity: number.jk_bms_2_charging_cycles_offset
+        name: Charging Cycles Offset
+      conditions:
+      - condition: state
+        state_not: unavailable
+- title: BMS Summary
+  path: bmss-summary
+  badges: []
+  cards:
+  - type: vertical-stack
+    cards:
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: grid
+        square: false
+        columns: 1
+        cards:
+        - type: markdown
+          content: <center> <font color="#3090C7" size="4"> BMS_01 [{{ states('sensor.jk_bms_1_total_runtime_formatted') }}] &nbsp;&nbsp; {{ (states('sensor.jk_bms_1_battery_soc') | float | round(0)) }} % ({{ (states('sensor.jk_bms_1_battery_capacity_remaining') | float | round(1)) }} Ah) </font> </center>
+      - type: grid
+        square: false
+        columns: 2
+        cards:
+        - type: markdown
+          content: |-
+            {%- set online = states('binary_sensor.jk_bms_1_status_online') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (online|bool) else '<b><font size=2 color="red">' %} {%- set font_end = '</font></b>' %} {{ font_start }} BMS: {{ "online" if (online|bool) else "offline" }} {{ font_end }}
+            {%- set precharging = states('binary_sensor.jk_bms_1_status_precharging') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (precharging|bool) else '<font size=2>' %} {%- set font_end = '</font></b>' %} {{ font_start }} <BR>Precharging: {{ "working" if (precharging|bool) else "idle" }} {{ font_end }}
+            {%- set heating = states('binary_sensor.jk_bms_1_status_heating') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (heating|bool) else '<font size=2>' %} {%- set font_end = '</font></b>' %} {{ font_start }} <BR>Heating: {{ "working" if (heating|bool) else "idle" }} {{ font_end }}
+        - type: markdown
+          content: |-
+            {%- set charging = states('binary_sensor.jk_bms_1_status_charging') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (charging|bool) else '<font size=2>' %} {%- set font_end = '</font></b>' %} {{ font_start }} Charging: {{ "working" if (charging|bool) else "idle" }} {{ font_end }}
+            {%- set discharging = states('binary_sensor.jk_bms_1_status_discharging') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (discharging|bool) else '<font size=2>' %} {%- set font_end = '</font></b>' %} {{ font_start }} <BR>Discharging: {{ "working" if (discharging|bool) else "idle" }} {{ font_end }}
+            {%- set balancing_direction = states('sensor.jk_bms_1_balancing_direction') | int %} {%- set is_working = "charging" if balancing_direction == 1
+                  else "discharging" if balancing_direction == 2
+                  else "idle" if balancing_direction == 0
+                  else "unknown" %}
+            {%- set font_start = '<b><font size=2 color="#41CD52">' if balancing_direction > 0
+                  else '<b><font size=2 color="#3090C7">' if balancing_direction < 0
+                  else '<font size=2>' %}
+            {%- set font_end = '</font></b>' if balancing_direction != 0 else '</font>' %} {{ font_start }} <br>Balancing: {{ is_working }} {{ font_end }}
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: grid
+        square: false
+        columns: 1
+        cards:
+        - type: markdown
+          content: |-
+            {%- set power_draw = states('sensor.jk_bms_1_battery_power') | float %} {%- set power_charging = states('sensor.jk_bms_1_battery_power_charging') | float %} {%- set power_discharging = states('sensor.jk_bms_1_battery_power_discharging') | float %}
+            {%- set power_label = "(charging)" if power_charging > 0
+                  else "(discharging)" if power_discharging > 0
+                  else "" %}
+
+            {%- set power_value = power_charging if power_charging > 0
+                  else power_discharging if power_discharging > 0
+                  else power_draw %}
+
+            {%- set color = '#41CD52' if power_charging > 0
+                  else '#3090C7' if power_discharging > 0
+                  else '#AAAAAA' %}
+
+            <center> <b><font color="{{ color }}" size="6"> {{ power_value | round(0) }} W {{ power_label }} </font></b> </center>
+      - type: grid
+        square: false
+        columns: 2
+        cards:
+        - type: markdown
+          content: <center> <b><font color="#41CD52" size="6"> {{ states('sensor.jk_bms_1_battery_voltage') | float | round(2) }} V </font></b><br> </center>
+        - type: markdown
+          content: <center> <b><font color="#41CD52" size="6"> {{ states('sensor.jk_bms_1_battery_current') | float | round(1) }} A </font></b><br> </center>
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: grid
+        square: false
+        columns: 2
+        cards:
+        - type: markdown
+          content: |-
+            {%- set ovp   = states('number.jk_bms_1_cell_overvoltage_protection') | float | round(3) %} {%- set slv   = states('number.jk_bms_1_cell_smart_sleep_voltage') | float | round(3) %} {%- set rcv   = states('number.jk_bms_1_cell_request_charge_voltage') | float | round(3) %} {%- set bsv   = states('number.jk_bms_1_cell_balancing_starting_voltage') | float | round(3) %} {%- set soc100= states('number.jk_bms_1_cell_soc100_voltage') | float | round(3) %} {%- set ovpr  = states('number.jk_bms_1_cell_overvoltage_protection_recovery') | float | round(3) %} {%- set rfv   = states('number.jk_bms_1_cell_request_float_voltage') | float | round(3) %} {%- set uvpr  = states('number.jk_bms_1_cell_undervoltage_protection_recovery') | float | round(3) %} {%- set soc0  = states('number.jk_bms_1_cell_soc0_voltage') | float | round(3) %} {%- set uvp   = states('number.jk_bms_1_cell_undervoltage_protection') | float | round(3) %} {%- set poff  = states('number.jk_bms_1_cell_power_off_voltage') | float | round(3) %} {%- set rcvt  = states('number.jk_bms_1_cell_request_charge_voltage_time') %} {%- set rfvt  = states('number.jk_bms_1_cell_request_float_voltage_time') %} {%- set TimeOVPR = states('sensor.jk_bms_1_cell_overvoltage_protection_release_time') %} {%- set TimeUVPR = states('sensor.jk_bms_1_cell_undervoltage_protection_release_time') %}
+            {%- set rcvt = 'N/D' if rcvt == 'unknown' else (rcvt | float | round(1)) %} {%- set rfvt = 'N/D' if rfvt == 'unknown' else (rfvt | float | round(1)) %}
+            <table> <tr><td colspan="2"><b>VOLTAGE SETTINGS</b></td></tr> <tr><td>OVP</td><td>{{ ovp }} V @ {{ TimeOVPR }} s</td></tr> <tr><td>Smart Sleep</td><td>{{ slv }} V</td></tr> <tr><td>RCV</td><td>{{ rcv }} V @ {{ rcvt }} h</td></tr> <tr><td>Bal.Start</td><td>{{ bsv }} V</td></tr> <tr><td>SOC 100 %</td><td>{{ soc100 }} V</td></tr> <tr><td>OVPR</td><td>{{ ovpr }} V</td></tr> <tr><td>RFV</td><td>{{ rfv }} V @ {{ rfvt }} h</td></tr> <tr><td>UVPR</td><td>{{ uvpr }} V</td></tr> <tr><td>SOC 0 %</td><td>{{ soc0 }} V</td></tr> <tr><td>UVP</td><td>{{ uvp }} V @ {{ TimeUVPR }} s</td></tr> <tr><td>Power OFF</td><td>{{ poff }} V</td></tr> </table> <br>
+            <b>TEMPERATURES</b><br> MOS Temp.: <font color="#41CD52">{{ states('sensor.jk_bms_1_temperature_powertube') | float | round(1) }} °C</font><br> Battery T1: <font color="#41CD52">{{ states('sensor.jk_bms_1_temperature_sensor_1') | float | round(1) }} °C</font><br> Battery T2: <font color="#41CD52">{{ states('sensor.jk_bms_1_temperature_sensor_2') | float | round(1) }} °C</font><br> Battery T3: <font color="#41CD52">{{ states('sensor.jk_bms_1_temperature_sensor_3') | float | round(1) }} °C</font><br> Battery T4: <font color="#41CD52">{{ states('sensor.jk_bms_1_temperature_sensor_4') | float | round(1) }} °C</font><br> Battery T5: <font color="#41CD52">{{ states('sensor.jk_bms_1_temperature_sensor_5') | float | round(1) }} °C</font>
+        - type: markdown
+          content: |-
+            {%- set min_idx   = states('sensor.jk_bms_1_cell_voltage_min_cell_number') | int %} {%- set max_idx   = states('sensor.jk_bms_1_cell_voltage_max_cell_number') | int %} {%- set min_idxr  = states('sensor.jk_bms_1_cell_resistance_min_cell_number') | int %} {%- set max_idxr  = states('sensor.jk_bms_1_cell_resistance_max_cell_number') | int %} {%- set delta     = states('sensor.jk_bms_1_cell_delta_voltage') | float | round(4) %}
+            <table> <tr><td colspan="4"><b>CELL INFO</b>&nbsp;&nbsp;(Δ = {{ delta }} V)</td></tr> {% for idx in range(1,17) %}
+              {%- set is_maxv = (idx == max_idx) %}
+              {%- set is_minv = (idx == min_idx) %}
+              {%- set is_maxr = (idx == max_idxr) %}
+              {%- set is_minr = (idx == min_idxr) %}
+              {%- set cell_v = (states('sensor.jk_bms_1_cell_voltage_%02d' % idx) | float | round(3)) %}
+              {%- set cell_r = ((states('sensor.jk_bms_1_cell_resistance_%02d' % idx) | float) * 1000) | round(2) %}
+              {%- set font_v_start = '<font color="#3090C7">' if is_maxv else '<font color="red">' if is_minv else '' %}
+              {%- set font_v_end = '</font>' if (is_maxv or is_minv) else '' %}
+              {%- set font_r_start = '<font color="#3090C7">' if is_minr else '<font color="red">' if is_maxr else '' %}
+              {%- set font_r_end = '</font>' if (is_maxr or is_minr) else '' %}
+              <tr>
+                <td>{{ "%02d" % idx }}.</td>
+                <td width="65px">{{ font_v_start }}{{ "%.3f"|format(cell_v) }} V{{ font_v_end }}</td>
+                <td width="8px" align="center">/</td>
+                <td>{{ font_r_start }}{{ "%.2f"|format(cell_r) }} mΩ{{ font_r_end }}</td>
+              </tr>
+            {% endfor %} </table>
+            <b>NET:</b> {{ states('sensor.jk_bms_1_network_nodes_available') }}
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: custom:stack-in-card
+        margin: false
+        columns: 2
+        mode: horizontal
+        cards:
+        - type: markdown
+          content: '<div> <b>CAPACITY</b><br> Cycle Capacity: <font color="#41CD52" size="2" family="Consolas"> {{ states(''sensor.jk_bms_1_total_charging_cycle_capacity'') | float | round(1) }} Ah </font><br> Rem. Capacity: <font color="#41CD52" size="2" family="Consolas"> {{ states(''sensor.jk_bms_1_battery_capacity_remaining'') | float | round(1) }} Ah </font><br> Total Capacity: <font color="#41CD52" size="2" family="Consolas"> {{ states(''number.jk_bms_1_battery_capacity_total_setting'') | float | round(1) }} Ah </font> </div>'
+        - type: markdown
+          content: '<div> <b>STATUS</b><br> SOC: <font color="#41CD52" family="Consolas"> {{ states(''sensor.jk_bms_1_battery_soc'') | float | round(0) }} % </font><br> SOH: <font color="#41CD52" family="Consolas"> {{ states(''sensor.jk_bms_1_battery_soh_valuation'') | float | round(0) }} % </font><br> Cycle Count: <font color="#41CD52" family="Consolas"> {{ states(''sensor.jk_bms_1_charging_cycles'') | int }} cycles </font><br> Balance Curr: <font color="#41CD52" family="Consolas"> {{ states(''sensor.jk_bms_1_balancing_current'') | float | round(3) }} A </font><br> Balancing Trig.: <font color="#41CD52" family="Consolas"> {{ states(''number.jk_bms_1_cell_balancing_trigger_voltage'') | float | round(3) }} V </font> </div>'
+  - type: vertical-stack
+    cards:
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: grid
+        square: false
+        columns: 1
+        cards:
+        - type: markdown
+          content: <center> <font color="#3090C7" size="4"> BMS_02 [{{ states('sensor.jk_bms_2_total_runtime_formatted') }}] &nbsp;&nbsp; {{ (states('sensor.jk_bms_2_battery_soc') | float | round(0)) }} % ({{ (states('sensor.jk_bms_2_battery_capacity_remaining') | float | round(1)) }} Ah) </font> </center>
+      - type: grid
+        square: false
+        columns: 2
+        cards:
+        - type: markdown
+          content: |-
+            {%- set online = states('binary_sensor.jk_bms_2_status_online') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (online|bool) else '<b><font size=2 color="red">' %} {%- set font_end = '</font></b>' %} {{ font_start }} BMS: {{ "online" if (online|bool) else "offline" }} {{ font_end }}
+            {%- set precharging = states('binary_sensor.jk_bms_2_status_precharging') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (precharging|bool) else '<font size=2>' %} {%- set font_end = '</font></b>' %} {{ font_start }} <BR>Precharging: {{ "working" if (precharging|bool) else "idle" }} {{ font_end }}
+            {%- set heating = states('binary_sensor.jk_bms_2_status_heating') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (heating|bool) else '<font size=2>' %} {%- set font_end = '</font></b>' %} {{ font_start }} <BR>Heating: {{ "working" if (heating|bool) else "idle" }} {{ font_end }}
+        - type: markdown
+          content: |-
+            {%- set charging = states('binary_sensor.jk_bms_2_status_charging') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (charging|bool) else '<font size=2>' %} {%- set font_end = '</font></b>' %} {{ font_start }} Charging: {{ "working" if (charging|bool) else "idle" }} {{ font_end }}
+            {%- set discharging = states('binary_sensor.jk_bms_2_status_discharging') %} {%- set font_start = '<b><font size=2 color="#41CD52">' if (discharging|bool) else '<font size=2>' %} {%- set font_end = '</font></b>' %} {{ font_start }} <BR>Discharging: {{ "working" if (discharging|bool) else "idle" }} {{ font_end }}
+            {%- set balancing_direction = states('sensor.jk_bms_2_balancing_direction') | int %} {%- set is_working = "charging" if balancing_direction == 1
+                  else "discharging" if balancing_direction == 2
+                  else "idle" if balancing_direction == 0
+                  else "unknown" %}
+            {%- set font_start = '<b><font size=2 color="#41CD52">' if balancing_direction > 0
+                  else '<b><font size=2 color="#3090C7">' if balancing_direction < 0
+                  else '<font size=2>' %}
+            {%- set font_end = '</font></b>' if balancing_direction != 0 else '</font>' %} {{ font_start }} <br>Balancing: {{ is_working }} {{ font_end }}
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: grid
+        square: false
+        columns: 1
+        cards:
+        - type: markdown
+          content: |-
+            {%- set power_draw = states('sensor.jk_bms_2_battery_power') | float %} {%- set power_charging = states('sensor.jk_bms_2_battery_power_charging') | float %} {%- set power_discharging = states('sensor.jk_bms_2_battery_power_discharging') | float %}
+            {%- set power_label = "(charging)" if power_charging > 0
+                  else "(discharging)" if power_discharging > 0
+                  else "" %}
+
+            {%- set power_value = power_charging if power_charging > 0
+                  else power_discharging if power_discharging > 0
+                  else power_draw %}
+
+            {%- set color = '#41CD52' if power_charging > 0
+                  else '#3090C7' if power_discharging > 0
+                  else '#AAAAAA' %}
+
+            <center> <b><font color="{{ color }}" size="6"> {{ power_value | round(0) }} W {{ power_label }} </font></b> </center>
+      - type: grid
+        square: false
+        columns: 2
+        cards:
+        - type: markdown
+          content: <center> <b><font color="#41CD52" size="6"> {{ states('sensor.jk_bms_2_battery_voltage') | float | round(2) }} V </font></b><br> </center>
+        - type: markdown
+          content: <center> <b><font color="#41CD52" size="6"> {{ states('sensor.jk_bms_2_battery_current') | float | round(1) }} A </font></b><br> </center>
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: grid
+        square: false
+        columns: 2
+        cards:
+        - type: markdown
+          content: |-
+            {%- set ovp   = states('number.jk_bms_2_cell_overvoltage_protection') | float | round(3) %} {%- set slv   = states('number.jk_bms_2_cell_smart_sleep_voltage') | float | round(3) %} {%- set rcv   = states('number.jk_bms_2_cell_request_charge_voltage') | float | round(3) %} {%- set bsv   = states('number.jk_bms_2_cell_balancing_starting_voltage') | float | round(3) %} {%- set soc100= states('number.jk_bms_2_cell_soc100_voltage') | float | round(3) %} {%- set ovpr  = states('number.jk_bms_2_cell_overvoltage_protection_recovery') | float | round(3) %} {%- set rfv   = states('number.jk_bms_2_cell_request_float_voltage') | float | round(3) %} {%- set uvpr  = states('number.jk_bms_2_cell_undervoltage_protection_recovery') | float | round(3) %} {%- set soc0  = states('number.jk_bms_2_cell_soc0_voltage') | float | round(3) %} {%- set uvp   = states('number.jk_bms_2_cell_undervoltage_protection') | float | round(3) %} {%- set poff  = states('number.jk_bms_2_cell_power_off_voltage') | float | round(3) %} {%- set rcvt  = states('number.jk_bms_2_cell_request_charge_voltage_time') %} {%- set rfvt  = states('number.jk_bms_2_cell_request_float_voltage_time') %} {%- set TimeOVPR = states('sensor.jk_bms_2_cell_overvoltage_protection_release_time') %} {%- set TimeUVPR = states('sensor.jk_bms_2_cell_undervoltage_protection_release_time') %}
+            {%- set rcvt = 'N/D' if rcvt == 'unknown' else (rcvt | float | round(1)) %} {%- set rfvt = 'N/D' if rfvt == 'unknown' else (rfvt | float | round(1)) %}
+            <table> <tr><td colspan="2"><b>VOLTAGE SETTINGS</b></td></tr> <tr><td>OVP</td><td>{{ ovp }} V @ {{ TimeOVPR }} s</td></tr> <tr><td>Smart Sleep</td><td>{{ slv }} V</td></tr> <tr><td>RCV</td><td>{{ rcv }} V @ {{ rcvt }} h</td></tr> <tr><td>Bal.Start</td><td>{{ bsv }} V</td></tr> <tr><td>SOC 100 %</td><td>{{ soc100 }} V</td></tr> <tr><td>OVPR</td><td>{{ ovpr }} V</td></tr> <tr><td>RFV</td><td>{{ rfv }} V @ {{ rfvt }} h</td></tr> <tr><td>UVPR</td><td>{{ uvpr }} V</td></tr> <tr><td>SOC 0 %</td><td>{{ soc0 }} V</td></tr> <tr><td>UVP</td><td>{{ uvp }} V @ {{ TimeUVPR }} s</td></tr> <tr><td>Power OFF</td><td>{{ poff }} V</td></tr> </table> <br>
+            <b>TEMPERATURES</b><br> MOS Temp.: <font color="#41CD52">{{ states('sensor.jk_bms_2_temperature_powertube') | float | round(1) }} °C</font><br> Battery T1: <font color="#41CD52">{{ states('sensor.jk_bms_2_temperature_sensor_1') | float | round(1) }} °C</font><br> Battery T2: <font color="#41CD52">{{ states('sensor.jk_bms_2_temperature_sensor_2') | float | round(1) }} °C</font><br> Battery T3: <font color="#41CD52">{{ states('sensor.jk_bms_2_temperature_sensor_3') | float | round(1) }} °C</font><br> Battery T4: <font color="#41CD52">{{ states('sensor.jk_bms_2_temperature_sensor_4') | float | round(1) }} °C</font><br> Battery T5: <font color="#41CD52">{{ states('sensor.jk_bms_2_temperature_sensor_5') | float | round(1) }} °C</font>
+        - type: markdown
+          content: |-
+            {%- set min_idx   = states('sensor.jk_bms_2_cell_voltage_min_cell_number') | int %} {%- set max_idx   = states('sensor.jk_bms_2_cell_voltage_max_cell_number') | int %} {%- set min_idxr  = states('sensor.jk_bms_2_cell_resistance_min_cell_number') | int %} {%- set max_idxr  = states('sensor.jk_bms_2_cell_resistance_max_cell_number') | int %} {%- set delta     = states('sensor.jk_bms_2_cell_delta_voltage') | float | round(4) %}
+            <table> <tr><td colspan="4"><b>CELL INFO</b>&nbsp;&nbsp;(Δ = {{ delta }} V)</td></tr> {% for idx in range(1,17) %}
+              {%- set is_maxv = (idx == max_idx) %}
+              {%- set is_minv = (idx == min_idx) %}
+              {%- set is_maxr = (idx == max_idxr) %}
+              {%- set is_minr = (idx == min_idxr) %}
+              {%- set cell_v = (states('sensor.jk_bms_2_cell_voltage_%02d' % idx) | float | round(3)) %}
+              {%- set cell_r = ((states('sensor.jk_bms_2_cell_resistance_%02d' % idx) | float) * 1000) | round(2) %}
+              {%- set font_v_start = '<font color="#3090C7">' if is_maxv else '<font color="red">' if is_minv else '' %}
+              {%- set font_v_end = '</font>' if (is_maxv or is_minv) else '' %}
+              {%- set font_r_start = '<font color="#3090C7">' if is_minr else '<font color="red">' if is_maxr else '' %}
+              {%- set font_r_end = '</font>' if (is_maxr or is_minr) else '' %}
+              <tr>
+                <td>{{ "%02d" % idx }}.</td>
+                <td width="65px">{{ font_v_start }}{{ "%.3f"|format(cell_v) }} V{{ font_v_end }}</td>
+                <td width="8px" align="center">/</td>
+                <td>{{ font_r_start }}{{ "%.2f"|format(cell_r) }} mΩ{{ font_r_end }}</td>
+              </tr>
+            {% endfor %} </table>
+            <b>NET:</b> {{ states('sensor.jk_bms_2_network_nodes_available') }}
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: custom:stack-in-card
+        margin: false
+        columns: 2
+        mode: horizontal
+        cards:
+        - type: markdown
+          content: '<div> <b>CAPACITY</b><br> Cycle Capacity: <font color="#41CD52" size="2" family="Consolas"> {{ states(''sensor.jk_bms_2_total_charging_cycle_capacity'') | float | round(1) }} Ah </font><br> Rem. Capacity: <font color="#41CD52" size="2" family="Consolas"> {{ states(''sensor.jk_bms_2_battery_capacity_remaining'') | float | round(1) }} Ah </font><br> Total Capacity: <font color="#41CD52" size="2" family="Consolas"> {{ states(''number.jk_bms_2_battery_capacity_total_setting'') | float | round(1) }} Ah </font> </div>'
+        - type: markdown
+          content: '<div> <b>STATUS</b><br> SOC: <font color="#41CD52" family="Consolas"> {{ states(''sensor.jk_bms_2_battery_soc'') | float | round(0) }} % </font><br> SOH: <font color="#41CD52" family="Consolas"> {{ states(''sensor.jk_bms_2_battery_soh_valuation'') | float | round(0) }} % </font><br> Cycle Count: <font color="#41CD52" family="Consolas"> {{ states(''sensor.jk_bms_2_charging_cycles'') | int }} cycles </font><br> Balance Curr: <font color="#41CD52" family="Consolas"> {{ states(''sensor.jk_bms_2_balancing_current'') | float | round(3) }} A </font><br> Balancing Trig.: <font color="#41CD52" family="Consolas"> {{ states(''number.jk_bms_2_cell_balancing_trigger_voltage'') | float | round(3) }} V </font> </div>'
+- title: BMS1 (cells)
+  type: panel
+  cards:
+  - type: custom:layout-card
+    layout_type: custom:grid-layout
+    layout:
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr))
+      grid-gap: 14px
+      padding: 8px
+    cards:
+    - type: vertical-stack
+      view_layout:
+        grid-column: 1 / -1
+      cards:
+      - type: markdown
+        content: '<h3 style=''margin:0 0 6px''>🔋 Banco 1 · hallazgos de la semana (4-7 nov 2026)</h3><ul style=''margin:0;padding-left:18px''><li style=''margin:3px 0''><b>4-nov · SoC a 0 % con ~21 % real.</b> YamBMS fuerza 0 % si una celda baja de 2,80 V (UVP 2,60 + 0,2). Aquí la primera fue la <b>#15</b> (2,791 V).</li><li style=''margin:3px 0''>Primera en bajar de 3,10 V (dos descargas): <b>#12</b>. De 3,00 V: <b>#11</b>.</li><li style=''margin:3px 0''>7-nov · carga al 100 %: primera en superar 3,45 V: <b>#12</b>. Top balance: diferencia de 22 mV → 3 mV.</li><li style=''margin:3px 0''>Resistencias 73-80 mΩ, uniformes.</li></ul><ha-alert alert-type=''warning''><b>#12</b> es la primera en los dos extremos (abajo a 3,10 V y arriba a 3,45 V): patrón típico de algo menos de capacidad. Confirmar en la próxima descarga profunda.</ha-alert><p style=''margin:8px 0 0;font-size:12px;opacity:.75''>Registro permanente: <code>/media/bms_celdas/celdas_eventos.csv</code> y <code>hallazgos.md</code>. ▼/▲ = veces que la celda fue la primera en cruzar un umbral (se actualizan solos).</p>'
+      - type: custom:button-card
+        template: resumen_banco_bms
+        variables:
+          bank: 1
+        triggers_update: all
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_01
+        name: Celda 01
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 1
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_02
+        name: Celda 02
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 2
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_03
+        name: Celda 03
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 3
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_04
+        name: Celda 04
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 4
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_05
+        name: Celda 05
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 5
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_06
+        name: Celda 06
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 6
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_07
+        name: Celda 07
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 7
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_08
+        name: Celda 08
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 8
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_09
+        name: Celda 09
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 9
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_10
+        name: Celda 10
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 10
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_11
+        name: Celda 11
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 11
+          nota: '4-nov: 1ª en bajar de 3,00 V'
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_12
+        name: Celda 12
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 12
+          nota: '4-nov: 1ª en bajar de 3,10 V (2 veces) · 7-nov: 1ª en superar 3,45 V'
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_13
+        name: Celda 13
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 13
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_14
+        name: Celda 14
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 14
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_15
+        name: Celda 15
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 15
+          nota: '4-nov: 1ª en bajar de 2,90 y 2,80 V → disparó SoC 0 %'
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_1_cell_voltage_16
+        name: Celda 16
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 1
+          cell: 16
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+- title: BMS2(cells)
+  type: panel
+  cards:
+  - type: custom:layout-card
+    layout_type: custom:grid-layout
+    layout:
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr))
+      grid-gap: 14px
+      padding: 8px
+    cards:
+    - type: vertical-stack
+      view_layout:
+        grid-column: 1 / -1
+      cards:
+      - type: markdown
+        content: '<h3 style=''margin:0 0 6px''>🔋 Banco 2 · hallazgos de la semana (4-7 nov 2026)</h3><ul style=''margin:0;padding-left:18px''><li style=''margin:3px 0''><b>4-nov · SoC a 0 % con ~24 % real.</b> Primera en bajar de 3,00, 2,90 y 2,80 V: <b>#14</b> (2,772 V).</li><li style=''margin:3px 0''>Primera en bajar de 3,10 V (dos descargas): <b>#15</b>.</li><li style=''margin:3px 0''>7-nov · carga al 100 %: primera en superar 3,45 V: <b>#15</b>. Top balance: diferencia de 21 mV → 5 mV.</li><li style=''margin:3px 0''>Resistencias 71-76 mΩ, uniformes.</li></ul><ha-alert alert-type=''warning''><b>#15</b> es la primera en los dos extremos: patrón típico de algo menos de capacidad. Confirmar en la próxima descarga profunda.</ha-alert><p style=''margin:8px 0 0;font-size:12px;opacity:.75''>Registro permanente: <code>/media/bms_celdas/celdas_eventos.csv</code> y <code>hallazgos.md</code>. ▼/▲ = veces que la celda fue la primera en cruzar un umbral (se actualizan solos).</p>'
+      - type: custom:button-card
+        template: resumen_banco_bms
+        variables:
+          bank: 2
+        triggers_update: all
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_01
+        name: Celda 01
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 1
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_02
+        name: Celda 02
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 2
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_03
+        name: Celda 03
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 3
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_04
+        name: Celda 04
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 4
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_05
+        name: Celda 05
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 5
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_06
+        name: Celda 06
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 6
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_07
+        name: Celda 07
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 7
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_08
+        name: Celda 08
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 8
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_09
+        name: Celda 09
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 9
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_10
+        name: Celda 10
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 10
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_11
+        name: Celda 11
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 11
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_12
+        name: Celda 12
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 12
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_13
+        name: Celda 13
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 13
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_14
+        name: Celda 14
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 14
+          nota: '4-nov: 1ª en bajar de 3,00, 2,90 y 2,80 V → disparó SoC 0 %'
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_15
+        name: Celda 15
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 15
+          nota: '4-nov: 1ª en bajar de 3,10 V (2 veces) · 7-nov: 1ª en superar 3,45 V'
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+    - type: custom:vertical-stack-in-card
+      cards:
+      - type: gauge
+        needle: true
+        max: 3.65
+        min: 3
+        segments:
+        - from: 2
+          color: '#db4437'
+        - from: 2.4
+          color: '#ffa600'
+        - from: 3.1
+          color: '#43a047'
+        - from: 3.35
+          color: '#999999'
+        - from: 3.45
+          color: '#00a6ee'
+        - from: 3.6
+          color: '#ffa600'
+        - from: 3.65
+          color: '#db4437'
+        entity: sensor.jk_bms_2_cell_voltage_16
+        name: Celda 16
+      - type: custom:button-card
+        template: celda_bms
+        variables:
+          bank: 2
+          cell: 16
+          nota: ''
+        triggers_update: all
+      card_mod:
+        style: 'ha-card { border-radius: 16px; overflow: hidden; }'
+- title: 'Celdas: ranking'
+  path: celdas-ranking
+  icon: mdi:sort-ascending
+  type: panel
+  cards:
+  - type: custom:button-card
+    entity: sensor.jk_bms_1_battery_current
+    show_icon: false
+    show_name: false
+    show_state: false
+    tap_action:
+      action: none
+    hold_action:
+      action: none
+    triggers_update:
+    - sensor.jk_bms_1_cell_voltage_01
+    - sensor.jk_bms_1_cell_voltage_02
+    - sensor.jk_bms_1_cell_voltage_03
+    - sensor.jk_bms_1_cell_voltage_04
+    - sensor.jk_bms_1_cell_voltage_05
+    - sensor.jk_bms_1_cell_voltage_06
+    - sensor.jk_bms_1_cell_voltage_07
+    - sensor.jk_bms_1_cell_voltage_08
+    - sensor.jk_bms_1_cell_voltage_09
+    - sensor.jk_bms_1_cell_voltage_10
+    - sensor.jk_bms_1_cell_voltage_11
+    - sensor.jk_bms_1_cell_voltage_12
+    - sensor.jk_bms_1_cell_voltage_13
+    - sensor.jk_bms_1_cell_voltage_14
+    - sensor.jk_bms_1_cell_voltage_15
+    - sensor.jk_bms_1_cell_voltage_16
+    - sensor.jk_bms_2_cell_voltage_01
+    - sensor.jk_bms_2_cell_voltage_02
+    - sensor.jk_bms_2_cell_voltage_03
+    - sensor.jk_bms_2_cell_voltage_04
+    - sensor.jk_bms_2_cell_voltage_05
+    - sensor.jk_bms_2_cell_voltage_06
+    - sensor.jk_bms_2_cell_voltage_07
+    - sensor.jk_bms_2_cell_voltage_08
+    - sensor.jk_bms_2_cell_voltage_09
+    - sensor.jk_bms_2_cell_voltage_10
+    - sensor.jk_bms_2_cell_voltage_11
+    - sensor.jk_bms_2_cell_voltage_12
+    - sensor.jk_bms_2_cell_voltage_13
+    - sensor.jk_bms_2_cell_voltage_14
+    - sensor.jk_bms_2_cell_voltage_15
+    - sensor.jk_bms_2_cell_voltage_16
+    - sensor.jk_bms_1_cell_extra_resistance_01
+    - sensor.jk_bms_1_cell_extra_resistance_02
+    - sensor.jk_bms_1_cell_extra_resistance_03
+    - sensor.jk_bms_1_cell_extra_resistance_04
+    - sensor.jk_bms_1_cell_extra_resistance_05
+    - sensor.jk_bms_1_cell_extra_resistance_06
+    - sensor.jk_bms_1_cell_extra_resistance_07
+    - sensor.jk_bms_1_cell_extra_resistance_08
+    - sensor.jk_bms_1_cell_extra_resistance_09
+    - sensor.jk_bms_1_cell_extra_resistance_10
+    - sensor.jk_bms_1_cell_extra_resistance_11
+    - sensor.jk_bms_1_cell_extra_resistance_12
+    - sensor.jk_bms_1_cell_extra_resistance_13
+    - sensor.jk_bms_1_cell_extra_resistance_14
+    - sensor.jk_bms_1_cell_extra_resistance_15
+    - sensor.jk_bms_1_cell_extra_resistance_16
+    - sensor.jk_bms_2_cell_extra_resistance_01
+    - sensor.jk_bms_2_cell_extra_resistance_02
+    - sensor.jk_bms_2_cell_extra_resistance_03
+    - sensor.jk_bms_2_cell_extra_resistance_04
+    - sensor.jk_bms_2_cell_extra_resistance_05
+    - sensor.jk_bms_2_cell_extra_resistance_06
+    - sensor.jk_bms_2_cell_extra_resistance_07
+    - sensor.jk_bms_2_cell_extra_resistance_08
+    - sensor.jk_bms_2_cell_extra_resistance_09
+    - sensor.jk_bms_2_cell_extra_resistance_10
+    - sensor.jk_bms_2_cell_extra_resistance_11
+    - sensor.jk_bms_2_cell_extra_resistance_12
+    - sensor.jk_bms_2_cell_extra_resistance_13
+    - sensor.jk_bms_2_cell_extra_resistance_14
+    - sensor.jk_bms_2_cell_extra_resistance_15
+    - sensor.jk_bms_2_cell_extra_resistance_16
+    custom_fields:
+      r: |-
+        [[[
+        const now = Date.now();
+        if (this && this.shadowRoot && !this.__miBound) {
+          this.__miBound = true; const root = this.shadowRoot; let down = null;
+          const eidOf = ev => { for (const n of ev.composedPath()) { if (n === root) break; if (n.getAttribute && n.getAttribute('data-eid')) return n.getAttribute('data-eid'); } return null; };
+          root.addEventListener('pointerdown', ev => { down = eidOf(ev); if (down) ev.stopPropagation(); }, true);
+          root.addEventListener('pointerup', ev => { if (down) { ev.stopPropagation(); this.dispatchEvent(new CustomEvent('hass-more-info', {bubbles:true, composed:true, detail:{entityId: down}})); } down = null; }, true);
+          ['click','mousedown','mouseup','touchstart','touchend'].forEach(t => root.addEventListener(t, ev => { if (eidOf(ev) || down) ev.stopPropagation(); }, true));
+        }
+        if (this.__rk && now - this.__rk.t < 8000) return this.__rk.h;
+        const num = id => { const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; };
+        const fx = (v, d) => v.toFixed(d).replace('.', ',');
+        const sg = (v, d) => (v > 0 ? '+' : v < 0 ? '−' : '') + fx(Math.abs(v), d);
+        const rows = [], head = []; let live = 0;
+        for (const b of [1, 2]) {
+          const cells = [];
+          for (let c = 1; c <= 16; c++) { const nn = String(c).padStart(2,'0'), id = `sensor.jk_bms_${b}_cell_voltage_${nn}`, rid = `sensor.jk_bms_${b}_cell_extra_resistance_${nn}`;
+            let r = num(rid), src = 'live';
+            if (r !== null && (states[rid].attributes || {}).unit_of_measurement === 'Ω') r *= 1000;
+            if (r === null) src = 'none'; else live++;
+            const sc = r === null ? null : Math.max(0, Math.min(100, 100 - 200 * Math.max(0, r)));
+            cells.push({b, c, id: src === 'live' ? rid : id, v: num(id), r, sc}); }
+          const vs = cells.filter(x => x.v !== null).map(x => x.v).sort((a, z) => a - z);
+          const med = vs.length ? (vs.length % 2 ? vs[(vs.length-1)/2] : (vs[vs.length/2-1] + vs[vs.length/2]) / 2) : null;
+          for (const x of cells) { x.d = (x.v === null || med === null) ? null : (x.v - med) * 1000; rows.push(x); }
+          const w = cells.filter(x => x.sc !== null).sort((a, z) => a.sc - z.sc || z.r - a.r)[0];
+          head.push(`<div><b>Banco ${b}:</b> ${w ? `peor la celda ${w.c} · ${Math.round(w.sc)} puntos · ${w.sc < 60 ? 'Revisar conexión' : w.sc <= 85 ? 'Vigilar' : 'Bien'} <span style="opacity:.6">(${sg(w.r,2)} mΩ)</span>` : 'N/A'}</div>`);
+        }
+        rows.sort((a, z) => (a.sc === null) - (z.sc === null) || (a.sc ?? 0) - (z.sc ?? 0) || (z.r ?? 0) - (a.r ?? 0));
+        const st = sc => sc === null ? ['N/A', 'var(--disabled-color)'] : sc < 60 ? ['Revisar conexión', '#e5534b'] : sc <= 85 ? ['Vigilar', '#f5a623'] : ['Bien', '#3fb950'];
+        const bar = (sc, c) => `<div style="height:6px;border-radius:3px;background:color-mix(in srgb,var(--primary-text-color) 10%,transparent)">${sc === null ? '' : `<div style="height:100%;width:${Math.max(2, sc)}%;background:${c};border-radius:3px"></div>`}</div>`;
+        const tr = (x, i) => { const [lbl, c] = st(x.sc);
+          return `<div data-eid="${x.id}" style="cursor:pointer;padding:6px 2px;border-top:1px solid color-mix(in srgb,var(--primary-text-color) 8%,transparent);font-size:12px">
+          <div style="display:grid;grid-template-columns:22px 64px minmax(0,1fr) 30px 104px;gap:6px;align-items:center">
+            <span style="opacity:.55;text-align:right">${i + 1}</span><span>B${x.b} · c${String(x.c).padStart(2,'0')}</span>${bar(x.sc, c)}
+            <span style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:${c}">${x.sc === null ? 'N/A' : Math.round(x.sc)}</span>
+            <span style="font-size:11px;font-weight:600;color:${c};white-space:nowrap">${lbl}</span></div>
+          <div style="margin:2px 0 0 92px;font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">${x.r === null ? 'N/A' : sg(x.r,2) + ' mΩ'} <span style="opacity:.7">· ahora ${x.d === null ? 'N/A' : sg(x.d,1) + ' mV'}</span></div></div>`; };
+        const h = `<div style="text-align:left">
+          <div style="font-size:15px;font-weight:700;margin-bottom:6px">Celdas por puntuación, de peor a mejor</div>
+          <div style="font-size:12.5px;line-height:1.6">${head.join('')}</div>
+          <div style="font-size:10.5px;opacity:.6;margin:6px 0 4px">${live < 32 ? `Con datos: ${live} de 32 celdas. El primer valor tarda alrededor de una hora de uso normal tras un reinicio. ` : ''}Resistencia de cada celda comparada con la mediana de su banco. Puntuación = 100 − 200 × mΩ extra · menos de 60 Revisar conexión · 60–85 Vigilar · más de 85 Bien. En cada celda: resistencia extra · «ahora»: desviación instantánea respecto a la mediana del banco.</div>
+          ${rows.map(tr).join('')}</div>`;
+        this.__rk = {t: now, h};
+        return h;
+        ]]]
+    styles:
+      card:
+      - padding: 14px
+      - pointer-events: auto
+      - cursor: default
+      - max-width: 640px
+      - margin: 8px auto
+      - box-sizing: border-box
+      grid:
+      - grid-template-areas: '"r"'
+      - grid-template-columns: minmax(0,1fr)
+      custom_fields:
+        r:
+        - justify-self: stretch
+        - min-width: '0'
+        - white-space: normal
+        - overflow: hidden
+- path: bms0_settings
+  title: BMS1 (SETTINGS)
+  icon: ''
+  cards:
+  - type: custom:stack-in-card
+    keep:
+      margin: false
+      box_shadow: false
+      background: false
+    cards:
+    - type: grid
+      square: false
+      columns: 2
+      cards:
+      - type: markdown
+        content: '{%- set vid = states(''sensor.jk_bms_1_info_vendorid'') %} {%- set swv = states(''sensor.jk_bms_1_info_software_version'') %} {%- set hwv = states(''sensor.jk_bms_1_info_hardware_version'') %} {%- set dna = states(''sensor.jk_bms_1_info_device_name'') %} {%- set uart1 = states(''sensor.jk_bms_1_uart1_protocol_number'') %}  {%- set uart2 = states(''sensor.jk_bms_1_uart2_protocol_number'') %} {%- set cell_number_settings = states(''number.jk_bms_1_cell_count_settings'') %} {%- set cell_number_real = states(''sensor.jk_bms_1_cell_count_real'') %} <table> <tr><td colspan=2><b>BMS INFO:</b></td></tr> <tr><td>VendorID:</td><td>{{vid}}</tr> <tr><td>HARD ver:</td><td>{{hwv}}</tr> <tr><td>SOFT ver:</td><td>{{swv}}</tr>           <tr><td>DEV name:</td><td>{{dna}}</tr>  <tr><td>UART1:</td><td>{{uart1}}</tr>    <tr><td>UART2:</td><td>{{uart2}}</tr>            <tr><td>Cells (sett.):</td><td>{{cell_number_settings}}</tr>                          <tr><td>Cells (real):</td><td>{{cell_number_real}}</tr>                                        </table><br>'
+      - type: markdown
+        content: |-
+          {%- set min_idx = states('sensor.jk_bms_1_cell_voltage_min_cell_number') %}
+          {%- set max_idx = states('sensor.jk_bms_1_cell_voltage_max_cell_number') %}
+          {%- set delta = (states('sensor.jk_bms_1_cell_delta_voltage')|float) %}
+          <table> <tr><td colspan=4><b>NETWORK DEVICES:</b>&nbsp;&nbsp;</td></tr> <tr><td>{%- set network_nodes_available = states('sensor.jk_bms_1_network_nodes_available') %}  </td></tr></table>
+          {{network_nodes_available}}</b>&nbsp;&nbsp;
+  - type: entities
+    entities:
+    - entity: switch.jk_bms_1_charging
+      name: CHARGE
+    - entity: switch.jk_bms_1_discharging
+      name: DISCHARGE
+    - entity: switch.jk_bms_1_balancing
+      name: BALANCING
+    - entity: switch.jk_bms_1_emergency
+      name: EMERGENCY
+    - entity: switch.jk_bms_1_heating
+      name: HEATING
+    - entity: switch.jk_bms_1_disable_temperature_sensors
+      name: DISABLE TEMPERATURE SENSORS
+    - entity: switch.jk_bms_1_display_always_on
+      name: DISPLAY ALWAYS ON
+    - entity: switch.jk_bms_1_smart_sleep_on
+      name: SMART SLEEP ON
+    - entity: switch.jk_bms_1_disable_pcl_module
+      name: DISABLE PCL MODULE
+    - entity: switch.jk_bms_1_timed_stored_data
+      name: TIMED_STORED_DATA
+    - entity: switch.jk_bms_1_charging_float_mode
+      name: CHARGE FLOAT MODE
+    title: Switch (Read Only)
+    show_header_toggle: false
+  - type: vertical-stack
+    cards:
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: grid
+        square: false
+        columns: 1
+        cards:
+        - type: markdown
+          content: |-
+            <center>
+              {%- set alarm_active = states('sensor.jk_bms_1_battery_total_alarms_active')|int %}
+              {%- set alarm_active = 0 %}
+              {%- set alarm_count = states('sensor.jk_bms_1_battery_total_alarms_count')|int %}
+              {%- set alarm_label = '<font size=4>ALARMS BMS_00</font>' if alarm_active==0
+                  else '<b><font size=5 color=red>ALARMS BMS_00</font></b>' %}
+              {{alarm_label}} ({{ alarm_active }}/{{ alarm_count -}})<br></center>
+      - type: grid
+        square: false
+        columns: 1
+        cards:
+        - type: markdown
+          content: |-
+            {%- set alarm_active = states('sensor.jk_bms_1_battery_total_alarms_active')|int %}
+            {%- set alarm_count = states('sensor.jk_bms_1_battery_total_alarms_count')|int %}
+            {%- set alarm_active = 0 %}
+            {%- set alarms_label = '<center>No alarms found. Working well</center>' if (alarm_active==0)
+                else 'ALARMS FOUND:' %}
+            {{ alarms_label }}
+            <center>  {% for state in states -%}
+              {% if state.entity_id.startswith('binary_sensor.jk_bms_1_alarm_') and state.state!="off" %}
+                {% set last_word = state.name.split()[-1] | string %}
+                {% set last_status = state.state %}
+                {%- set font_start = '<font color="#3090C7">' if last_status=="off"
+                    else '<font color="red">' if last_status=="on"
+                    else '<font color="gray">' %}
+                {%- set font_end = '</font>' if last_status
+                    else '' %}
+               {{ font_start }} {{ last_word }} (status: {{last_status}}) {{ font_end -}}<br>
+              {% endif %}
+            {% endfor %} </center>
+    - type: grid
+      square: false
+      columns: 1
+      cards:
+      - type: markdown
+        content: |-
+          <center>
+            {%- set alarm_active = states('sensor.jk_bms_2_battery_total_alarms_active')|int %}
+            {%- set alarm_active = 0 %}
+            {%- set alarm_count = states('sensor.jk_bms_2_battery_total_alarms_count')|int %}
+            {%- set alarm_label = '<font size=4>ALARMS BMS_02</font>' if alarm_active==0
+                else '<b><font size=5 color=red>ALARMS BMS_02</font></b>' %}
+            {{alarm_label}} ({{ alarm_active }}/{{ alarm_count -}})<br></center>
+    - type: grid
+      square: false
+      columns: 1
+      cards:
+      - type: markdown
+        content: |-
+          {%- set alarm_active = states('sensor.jk_bms_2_battery_total_alarms_active')|int %}
+          {%- set alarm_count = states('sensor.jk_bms_2_battery_total_alarms_count')|int %}
+          {%- set alarm_active = 0 %}
+          {%- set alarms_label = '<center>No alarms found. Working well</center>' if (alarm_active==0)
+              else 'ALARMS FOUND:' %}
+          {{ alarms_label }}
+          <center>  {% for state in states -%}
+            {% if state.entity_id.startswith('binary_sensor.jk_bms_2_alarm_') and state.state!="off" %}
+              {% set last_word = state.name.split()[-1] | string %}
+              {% set last_status = state.state %}
+              {%- set font_start = '<font color="#3090C7">' if last_status=="off"
+                  else '<font color="red">' if last_status=="on"
+                  else '<font color="gray">' %}
+              {%- set font_end = '</font>' if last_status
+                  else '' %}
+             {{ font_start }} {{ last_word }} (status: {{last_status}}) {{ font_end -}}<br>
+            {% endif %}
+          {% endfor %} </center>
+  - type: entities
+    entities:
+    - sensor.jk_bms_1_battery_total_alarms_active
+    - sensor.jk_bms_1_battery_total_alarms_count
+    - sensor.jk_bms_2_battery_total_alarms_active
+    - sensor.jk_bms_2_battery_total_alarms_count
+  - square: true
+    type: grid
+    cards:
+    - type: tile
+      entity: binary_sensor.jk_bms_1_alarm_batovp
+    - type: tile
+      entity: binary_sensor.jk_bms_1_alarm_batuvp
+    - type: tile
+      entity: binary_sensor.jk_bms_1_alarm_chocp
+    columns: 3
+- path: bms1_settings
+  title: BMS2 (SETTINGS)
+  icon: ''
+  cards:
+  - type: vertical-stack
+    cards:
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: grid
+        square: false
+        columns: 2
+        cards:
+        - type: markdown
+          content: '{%- set vid = states(''sensor.jk_bms_2_info_vendorid'') %} {%- set swv = states(''sensor.jk_bms_2_info_software_version'') %} {%- set hwv = states(''sensor.jk_bms_2_info_hardware_version'') %} {%- set dna = states(''sensor.jk_bms_2_info_device_name'') %} {%- set uart1 = states(''sensor.jk_bms_2_uart1_protocol_number'') %}  {%- set uart2 = states(''sensor.jk_bms_2_uart2_protocol_number'') %} {%- set cell_number_settings = states(''number.jk_bms_2_cell_count_settings'') %} {%- set cell_number_real = states(''sensor.jk_bms_2_cell_count_real'') %} <table> <tr><td colspan=2><b>BMS INFO:</b></td></tr> <tr><td>VendorID:</td><td>{{vid}}</tr> <tr><td>HARD ver:</td><td>{{hwv}}</tr> <tr><td>SOFT ver:</td><td>{{swv}}</tr>           <tr><td>DEV name:</td><td>{{dna}}</tr>  <tr><td>UART1:</td><td>{{uart1}}</tr>    <tr><td>UART2:</td><td>{{uart2}}</tr>            <tr><td>Cells (sett.):</td><td>{{cell_number_settings}}</tr>                          <tr><td>Cells (real):</td><td>{{cell_number_real}}</tr>                                        </table><br>'
+        - type: markdown
+          content: |-
+            {%- set min_idx = states('sensor.jk_bms_2_cell_voltage_min_cell_number') %}
+            {%- set max_idx = states('sensor.jk_bms_2_cell_voltage_max_cell_number') %}
+            {%- set delta = (states('sensor.jk_bms_2_cell_delta_voltage')|float) %}
+            <table> <tr><td colspan=4><b>NETWORK DEVICES:</b>&nbsp;&nbsp;</td></tr> <tr><td>{%- set network_nodes_available = states('sensor.jk_bms_2_network_nodes_available') %}  </td></tr></table>
+            {{network_nodes_available}}</b>&nbsp;&nbsp;
+  - type: entities
+    entities:
+    - entity: switch.jk_bms_2_charging
+      name: CHARGE
+    - entity: switch.jk_bms_2_discharging
+      name: DISCHARGE
+    - entity: switch.jk_bms_2_balancing
+      name: BALANCING
+    - entity: switch.jk_bms_2_emergency
+      name: EMERGENCY
+    - entity: switch.jk_bms_2_heating
+      name: HEATING
+    - entity: switch.jk_bms_2_disable_temperature_sensors
+      name: DISABLE TEMPERATURE SENSORS
+    - entity: switch.jk_bms_2_display_always_on
+      name: DISPLAY ALWAYS ON
+    - entity: switch.jk_bms_2_smart_sleep_on
+      name: SMART SLEEP ON
+    - entity: switch.jk_bms_2_disable_pcl_module
+      name: DISABLE PCL MODULE
+    - entity: switch.jk_bms_2_timed_stored_data
+      name: TIMED_STORED_DATA
+    - entity: switch.jk_bms_2_charging_float_mode
+      name: CHARGE FLOAT MODE
+    title: Switch (Read Only)
+    show_header_toggle: false
+  - type: vertical-stack
+    cards:
+    - type: custom:stack-in-card
+      keep:
+        margin: false
+        box_shadow: false
+        background: false
+      cards:
+      - type: grid
+        square: false
+        columns: 1
+        cards:
+        - type: markdown
+          content: |-
+            <center>
+              {%- set alarm_active = states('sensor.jk_bms_1_battery_total_alarms_active')|int %}
+              {%- set alarm_active = 0 %}
+              {%- set alarm_count = states('sensor.jk_bms_1_battery_total_alarms_count')|int %}
+              {%- set alarm_label = '<font size=4>ALARMS BMS_00</font>' if alarm_active==0
+                  else '<b><font size=5 color=red>ALARMS BMS_00</font></b>' %}
+              {{alarm_label}} ({{ alarm_active }}/{{ alarm_count -}})<br></center>
+      - type: grid
+        square: false
+        columns: 1
+        cards:
+        - type: markdown
+          content: |-
+            {%- set alarm_active = states('sensor.jk_bms_1_battery_total_alarms_active')|int %}
+            {%- set alarm_count = states('sensor.jk_bms_1_battery_total_alarms_count')|int %}
+            {%- set alarm_active = 0 %}
+            {%- set alarms_label = '<center>No alarms found. Working well</center>' if (alarm_active==0)
+                else 'ALARMS FOUND:' %}
+            {{ alarms_label }}
+            <center>  {% for state in states -%}
+              {% if state.entity_id.startswith('binary_sensor.jk_bms_1_alarm_') and state.state!="off" %}
+                {% set last_word = state.name.split()[-1] | string %}
+                {% set last_status = state.state %}
+                {%- set font_start = '<font color="#3090C7">' if last_status=="off"
+                    else '<font color="red">' if last_status=="on"
+                    else '<font color="gray">' %}
+                {%- set font_end = '</font>' if last_status
+                    else '' %}
+               {{ font_start }} {{ last_word }} (status: {{last_status}}) {{ font_end -}}<br>
+              {% endif %}
+            {% endfor %} </center>
+    - type: grid
+      square: false
+      columns: 1
+      cards:
+      - type: markdown
+        content: |-
+          <center>
+            {%- set alarm_active = states('sensor.jk_bms_2_battery_total_alarms_active')|int %}
+            {%- set alarm_active = 0 %}
+            {%- set alarm_count = states('sensor.jk_bms_2_battery_total_alarms_count')|int %}
+            {%- set alarm_label = '<font size=4>ALARMS BMS_02</font>' if alarm_active==0
+                else '<b><font size=5 color=red>ALARMS BMS_02</font></b>' %}
+            {{alarm_label}} ({{ alarm_active }}/{{ alarm_count -}})<br></center>
+    - type: grid
+      square: false
+      columns: 1
+      cards:
+      - type: markdown
+        content: |-
+          {%- set alarm_active = states('sensor.jk_bms_2_battery_total_alarms_active')|int %}
+          {%- set alarm_count = states('sensor.jk_bms_2_battery_total_alarms_count')|int %}
+          {%- set alarm_active = 0 %}
+          {%- set alarms_label = '<center>No alarms found. Working well</center>' if (alarm_active==0)
+              else 'ALARMS FOUND:' %}
+          {{ alarms_label }}
+          <center>  {% for state in states -%}
+            {% if state.entity_id.startswith('binary_sensor.jk_bms_2_alarm_') and state.state!="off" %}
+              {% set last_word = state.name.split()[-1] | string %}
+              {% set last_status = state.state %}
+              {%- set font_start = '<font color="#3090C7">' if last_status=="off"
+                  else '<font color="red">' if last_status=="on"
+                  else '<font color="gray">' %}
+              {%- set font_end = '</font>' if last_status
+                  else '' %}
+             {{ font_start }} {{ last_word }} (status: {{last_status}}) {{ font_end -}}<br>
+            {% endif %}
+          {% endfor %} </center>
+- title: BMS1 (PROTECTION)
+  path: protection_bms1
+  cards:
+  - type: entities
+    entities:
+    - entity: number.jk_bms_1_mos_overtemperature_protection
+      name: MOS overT
+    - entity: number.jk_bms_1_mos_overtemperature_protection_recovery
+      name: MOS overT recovery
+    - entity: number.jk_bms_1_charging_overtemperature_protection
+      name: charging overT
+    - entity: number.jk_bms_1_discharging_overtemperature_protection
+      name: discharging overT
+    - entity: number.jk_bms_1_charging_overtemperature_protection_recovery
+      name: charging overT recovery
+    - entity: number.jk_bms_1_discharging_overtemperature_protection_recovery
+      name: discharging overT recovery
+    - entity: number.jk_bms_1_charging_lowtemperature_protection_recovery
+      name: charging lowT recovery
+    - entity: number.jk_bms_1_charging_lowtemperature_protection
+      name: charging lowT
+    title: TEMPERATURE
+  - type: entities
+    entities:
+    - entity: number.jk_bms_1_max_charging_current
+      name: MAX current
+    - entity: number.jk_bms_1_charging_overcurrent_protection_delay
+      name: Over current delay
+    - entity: number.jk_bms_1_charging_overcurrent_protection_recovery_delay
+      name: Over current recovery delay
+    - entity: sensor.jk_bms_1_charging_overcurrent_protection_release_time
+      name: Over current release time
+    - entity: sensor.jk_bms_1_charging_short_circuit_protection_release_time
+      name: ShortCircuit release time
+    - entity: number.jk_bms_1_precharging_time_from_discharge
+      name: Precharging time from discharging
+    - entity: number.jk_bms_1_cell_request_charge_voltage_time
+      name: Absortion Time
+    - entity: number.jk_bms_1_cell_request_float_voltage_time
+      name: Float Time
+    title: CHARGING protection
+  - type: entities
+    entities:
+    - entity: number.jk_bms_1_max_discharging_current
+      name: MAX current
+    - entity: number.jk_bms_1_discharging_overcurrent_protection_delay
+      name: Over current delay
+    - entity: number.jk_bms_1_discharging_overcurrent_protection_recovery_delay
+      name: Over current recovery delay
+    - entity: sensor.jk_bms_1_discharging_overcurrent_protection_release_time
+      name: Over current release time
+    - entity: sensor.jk_bms_1_discharging_short_circuit_protection_release_time
+      name: ShortCircuit release time
+    title: DISCHARGING PROTECTION
+  - type: entities
+    entities:
+    - entity: number.jk_bms_1_short_circuit_protection_delay
+      name: Delay
+    - entity: number.jk_bms_1_short_circuit_protection_recovery_delay
+      name: Recovery delay
+    title: SHORT CIRCUIT PROTECTION
+  - type: entities
+    entities:
+    - entity: number.jk_bms_1_max_balancing_current
+      name: MAX current
+    title: BALANCING PROTECTION
+- title: BMS2 (PROTECTION)
+  path: protection_bms2
+  cards:
+  - type: entities
+    entities:
+    - entity: number.jk_bms_2_mos_overtemperature_protection
+      name: MOS overT
+    - entity: number.jk_bms_2_mos_overtemperature_protection_recovery
+      name: MOS overT recovery
+    - entity: number.jk_bms_2_charging_overtemperature_protection
+      name: charging overT
+    - entity: number.jk_bms_2_discharging_overtemperature_protection
+      name: discharging overT
+    - entity: number.jk_bms_2_charging_overtemperature_protection_recovery
+      name: charging overT recovery
+    - entity: number.jk_bms_2_discharging_overtemperature_protection_recovery
+      name: discharging overT recovery
+    - entity: number.jk_bms_2_charging_lowtemperature_protection_recovery
+      name: charging lowT recovery
+    - entity: number.jk_bms_2_charging_lowtemperature_protection
+      name: charging lowT
+    title: TEMPERATURE
+  - type: entities
+    entities:
+    - entity: number.jk_bms_2_max_charging_current
+      name: MAX current
+    - entity: number.jk_bms_2_charging_overcurrent_protection_delay
+      name: Over current delay
+    - entity: number.jk_bms_2_charging_overcurrent_protection_recovery_delay
+      name: Over current recovery delay
+    - entity: sensor.jk_bms_2_charging_overcurrent_protection_release_time
+      name: Over current release time
+    - entity: sensor.jk_bms_2_charging_short_circuit_protection_release_time
+      name: ShortCircuit release time
+    - entity: number.jk_bms_2_precharging_time_from_discharge
+      name: Precharging time from discharging
+    - entity: number.jk_bms_2_cell_request_charge_voltage_time
+      name: Absortion Time
+    - entity: number.jk_bms_2_cell_request_float_voltage_time
+      name: Float Time
+    title: CHARGING protection
+  - type: entities
+    entities:
+    - entity: number.jk_bms_2_max_discharging_current
+      name: MAX current
+    - entity: number.jk_bms_2_discharging_overcurrent_protection_delay
+      name: Over current delay
+    - entity: number.jk_bms_2_discharging_overcurrent_protection_recovery_delay
+      name: Over current recovery delay
+    - entity: sensor.jk_bms_2_discharging_overcurrent_protection_release_time
+      name: Over current release time
+    - entity: sensor.jk_bms_2_discharging_short_circuit_protection_release_time
+      name: ShortCircuit release time
+    title: DISCHARGING PROTECTION
+  - type: entities
+    entities:
+    - entity: number.jk_bms_2_short_circuit_protection_delay
+      name: Delay
+    - entity: number.jk_bms_2_short_circuit_protection_recovery_delay
+      name: Recovery delay
+    title: SHORT CIRCUIT PROTECTION
+  - type: entities
+    entities:
+    - entity: number.jk_bms_2_max_balancing_current
+      name: MAX current
+    title: BALANCING PROTECTION
+button_card_templates:
+  celda_bms:
+    show_name: false
+    show_icon: false
+    show_state: false
+    tap_action:
+      action: more-info
+      entity: '[[[ return ''sensor.jk_bms_''+variables.bank+''_cell_voltage_''+String(variables.cell).padStart(2,''0'') ]]]'
+    custom_fields:
+      panel: |-
+        [[[
+        const b = variables.bank, c = variables.cell, cc = String(c).padStart(2,'0');
+        const P = 'sensor.jk_bms_' + b + '_';
+        const num = (id) => { const s = states[id]; const v = s ? parseFloat(s.state) : NaN; return isNaN(v) ? null : v; };
+        const vs = []; for (let i=1;i<=16;i++){ const v=num(P+'cell_voltage_'+String(i).padStart(2,'0')); if(v!==null) vs.push(v); }
+        const v = num(P+'cell_voltage_'+cc);
+        const rs = []; for (let i=1;i<=16;i++){ const r=num(P+'cell_resistance_'+String(i).padStart(2,'0')); if(r!==null) rs.push(r); }
+        const r = num(P+'cell_resistance_'+cc);
+        const mean = vs.length ? vs.reduce((a,x)=>a+x,0)/vs.length : null;
+        const dev = (v!==null && mean!==null) ? (v-mean)*1000 : null;
+        const rank = v!==null ? vs.filter(x=>x>v).length+1 : null;
+        const vmin = vs.length?Math.min(...vs):null, vmaxv = vs.length?Math.max(...vs):null, spread = vs.length?(vmaxv-vmin)*1000:0;
+        const isMin = v!==null && spread>=3 && v===vmin, isMax = v!==null && spread>=3 && v===vmaxv;
+        const pmin = num('sensor.jk_bms_'+b+'_bms'+b+'_celda_'+cc+'_minima_24h'), pmax = num('sensor.jk_bms_'+b+'_bms'+b+'_celda_'+cc+'_maxima_24h');
+        const nb = num('counter.bms'+b+'_celda_'+cc+'_primera_baja')||0, na = num('counter.bms'+b+'_celda_'+cc+'_primera_alta')||0;
+        const nota = variables.nota || '';
+        const vigilar = nb>0 && na>0;
+        const devCol = dev===null ? 'var(--disabled-text-color)' : Math.abs(dev)<=5 ? '#2ecc71' : Math.abs(dev)<=12 ? '#f5a623' : '#ff4d4f';
+        const half = 15; const w = dev===null?0:Math.min(Math.abs(dev),half)/half*50;
+        const devBar = `<div style="position:relative;height:8px;border-radius:4px;background:var(--divider-color);overflow:hidden">
+           <div style="position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--secondary-text-color);opacity:.6"></div>
+           <div style="position:absolute;top:0;bottom:0;${dev>=0?'left:50%':'right:50%'};width:${w}%;background:${devCol};border-radius:4px;box-shadow:0 0 8px ${devCol}"></div></div>`;
+        const rmin = rs.length?Math.min(...rs):0, rmax = rs.length?Math.max(...rs):1;
+        const rPct = (r===null||rmax===rmin)?50:(r-rmin)/(rmax-rmin)*100;
+        const ring = (pct,col,lab) => { const p = pct===null?0:Math.max(0,Math.min(100,pct)); return `
+           <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+             <div style="width:46px;height:46px;border-radius:50%;background:conic-gradient(${col} ${p*3.6}deg, var(--divider-color) 0);display:grid;place-items:center">
+               <div style="width:36px;height:36px;border-radius:50%;background:var(--card-background-color);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--primary-text-color)">${pct===null?'–':Math.round(pct)+'%'}</div></div>
+             <div style="font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--secondary-text-color)">${lab}</div></div>`; };
+        const chip = (ico,n,col,lab) => `<div title="${lab}" style="display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-weight:700;font-size:13px;
+           background:${n>0?col+'22':'var(--divider-color)'};color:${n>0?col:'var(--secondary-text-color)'};border:1px solid ${n>0?col+'66':'transparent'}">${ico} ${n}</div>`;
+        const tag = isMin ? `<span style="padding:2px 8px;border-radius:999px;background:#ff4d4f22;color:#ff4d4f;font-size:10.5px;font-weight:700">MÍNIMA AHORA</span>`
+                  : isMax ? `<span style="padding:2px 8px;border-radius:999px;background:#3aa0ff22;color:#3aa0ff;font-size:10.5px;font-weight:700">MÁXIMA AHORA</span>` : '';
+        const warn = vigilar ? `<span title="Primera en los dos extremos: posible menos capacidad" style="padding:2px 8px;border-radius:999px;background:#f5a62322;color:#f5a623;font-size:10.5px;font-weight:700">⚠ VIGILAR</span>` : '';
+        return `
+        <div style="display:flex;flex-direction:column;gap:10px;text-align:left;width:100%">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-height:22px">
+            <span style="font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--secondary-text-color)">CELDA ${cc}</span>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">${tag}${warn}</div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--secondary-text-color);margin-bottom:4px">
+              <span>Desviación vs media del banco</span>
+              <span style="font-weight:700;font-variant-numeric:tabular-nums;color:${devCol}">${dev===null?'–':(dev>=0?'+':'')+dev.toFixed(1)+' mV'}</span></div>
+            ${devBar}
+            <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--secondary-text-color);margin-top:3px"><span>−15</span><span>puesto ${rank??'–'}/16</span><span>+15</span></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            ${ring(pmin,'#ff4d4f','Mínima 24h')}
+            ${ring(pmax,'#3aa0ff','Máxima 24h')}
+            <div style="flex:1;min-width:70px">
+              <div style="font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--secondary-text-color)">Resistencia</div>
+              <div style="font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--primary-text-color)">${r===null?'–':(r*1000).toFixed(0)}<span style="font-size:11px;font-weight:600;color:var(--secondary-text-color)"> mΩ</span></div>
+              <div style="height:5px;border-radius:3px;background:var(--divider-color);margin-top:3px;overflow:hidden"><div style="height:100%;width:${Math.max(6,rPct)}%;background:linear-gradient(90deg,#2ecc71,#f5a623);border-radius:3px"></div></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            ${chip('▼',nb,'#ff4d4f','Veces primera en bajar de 3,10/3,00/2,90/2,80 V')}
+            ${chip('▲',na,'#3aa0ff','Veces primera en superar 3,45 V')}
+            <span style="font-size:10.5px;color:var(--secondary-text-color);line-height:1.2">primera en bajar / subir</span>
+          </div>
+          ${nota?`<div style="font-size:11.5px;line-height:1.35;padding:7px 9px;border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);border-left:3px solid #f5a623">${nota}</div>`:''}
+        </div>`;
+        ]]]
+    styles:
+      card:
+      - padding: 4px 16px 16px
+      - border-radius: '0'
+      - box-shadow: none
+      - background: transparent
+      - justify-items: stretch
+      - text-align: left
+      grid:
+      - grid-template-areas: '"panel"'
+      - grid-template-columns: 100%
+      - width: 100%
+      custom_fields:
+        panel:
+        - width: 100%
+        - justify-self: stretch
+        - box-sizing: border-box
+  resumen_banco_bms:
+    show_name: false
+    show_icon: false
+    show_state: false
+    custom_fields:
+      panel: |-
+        [[[
+        const b=variables.bank, P='sensor.jk_bms_'+b+'_';
+        const s=(id)=>states[id]?states[id].state:'–'; const f=(id)=>parseFloat(s(id));
+        const d=f(P+'cell_delta_voltage')*1000, bal=f(P+'balancing_current');
+        const st=s('sensor.yambms_1_charging_status');
+        const box=(lab,val,sub,col)=>`<div style="flex:1;min-width:120px;padding:12px 14px;border-radius:14px;background:var(--secondary-background-color)">
+          <div style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--secondary-text-color)">${lab}</div>
+          <div style="font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;color:${col||'var(--primary-text-color)'}">${val}</div>
+          <div style="font-size:11px;color:var(--secondary-text-color)">${sub}</div></div>`;
+        const dcol = isNaN(d)?null: d<=10?'#2ecc71': d<=25?'#f5a623':'#ff4d4f';
+        return `<div style="display:flex;gap:10px;flex-wrap:wrap;width:100%;text-align:left">
+         ${box('Diferencia entre celdas', isNaN(d)?'–':d.toFixed(0)+' mV', 'máx − mín', dcol)}
+         ${box('Más baja', '#'+parseInt(f(P+'cell_voltage_min_cell_number')), f(P+'cell_voltage_min').toFixed(3)+' V','#ff4d4f')}
+         ${box('Más alta', '#'+parseInt(f(P+'cell_voltage_max_cell_number')), f(P+'cell_voltage_max').toFixed(3)+' V','#3aa0ff')}
+         ${box('Balanceo', isNaN(bal)?'–':Math.abs(bal).toFixed(2)+' A', s('binary_sensor.jk_bms_'+b+'_equalizing')==='on'?'activo':'parado', Math.abs(bal)>0.05?'#f5a623':null)}
+         ${box('SoC banco', s(P+'battery_soc')+' %', 'YamBMS: '+st)}
+        </div>`;
+        ]]]
+    styles:
+      card:
+      - padding: 14px
+      - justify-items: stretch
+      grid:
+      - grid-template-areas: '"panel"'
+      - grid-template-columns: 100%
+      custom_fields:
+        panel:
+        - width: 100%
+        - justify-self: stretch
