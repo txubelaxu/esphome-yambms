@@ -4,6 +4,8 @@
 > This function belongs to the [txubelaxu](https://github.com/txubelaxu/esphome-yambms) fork, and only to the package `bms_combine_JK_RS485_Modbus_bms_full.yaml`.
 
 On two JK-PB (HW 14A, SW 14.26), a change of the battery capacity set the cycle counters of the BMS to zero.
+Its SoC also jumped, from 49% to 71% in one pack and from 51% to 73% in the other, and it is only right again after a full charge.
+No other setting changed.
 So the capacity of the BMS is no longer an entity that can be changed from Home Assistant. YamBMS has its own one for each BMS:
 
 | Entity | Meaning |

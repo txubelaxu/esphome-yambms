@@ -136,11 +136,13 @@ packages:
           bms_id: '1'
           bms_name: 'JK-BMS 1'
           bms_address: '0x01'
-          # La capacidad del JK no se toca nunca más: cambiarla borra sus ciclos. Se ajusta la virtual.
+          # Los JK tienen sus 304 Ah de origen y no se tocan más: cambiarlos borra sus ciclos y falsea
+          # el SOC hasta la siguiente carga completa. Se ajusta la capacidad virtual.
           bms_virtual_capacity: '283'
-          # Lo que contaba el JK el 9-nov-2026, al pasar de 304 a 283 Ah (solo se usa la primera vez)
-          bms_previous_cycle_ah: '68769.5'
-          bms_previous_cycles: '226.2'
+          # Lo que contó el JK antes de sus dos puestas a cero (solo se usa la primera vez):
+          # 9-nov-2026, 304 -> 283 Ah: 68769.5 Ah (226.2 ciclos); 27-dic-2026, 283 -> 304 Ah: 4622.4 Ah (16.3)
+          bms_previous_cycle_ah: '73391.9'
+          bms_previous_cycles: '242.5'
           bms_status_led_id: 'esp_light'
       # BMS 2
       - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
@@ -149,8 +151,9 @@ packages:
           bms_name: 'JK-BMS 2'
           bms_address: '0x02'
           bms_virtual_capacity: '271'
-          bms_previous_cycle_ah: '65054.9'
-          bms_previous_cycles: '214.0'
+          # 9-nov-2026, 304 -> 271 Ah: 65054.9 Ah (214.0 ciclos); 27-dic-2026, 271 -> 304 Ah: 3861.4 Ah (14.2)
+          bms_previous_cycle_ah: '68916.3'
+          bms_previous_cycles: '228.2'
           bms_status_led_id: 'esp_light'
 
       # YamBMS
