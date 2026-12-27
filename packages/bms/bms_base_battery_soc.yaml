@@ -34,9 +34,12 @@ sensor:
           const float delta = 1.0f;
           ${rate_limit_filter}
     lambda: |-
+      // SHOWN SOC
       float soc = id(bms${bms_id}_state_of_charge).state;
       float min_cell_v = id(bms${bms_id}_min_cell_voltage).state;
       float cell_low_v = id(bms${bms_id}_cell_uvp).state + 0.2;
+      // [Etxea] With the voltage of an empty cell set in the BMS, its SoC is already 0% there
+      if (id(yambms${yambms_id}_var_cell_empty_v).count(${bms_id})) cell_low_v = 0;
 
       if (min_cell_v <= cell_low_v) return 0;        // return 0%
       else return soc;                               // return BMS SoC
@@ -58,9 +61,12 @@ sensor:
           const float delta = 1.0f;
           ${rate_limit_filter}
     lambda: |-
+      // SHOWN AH
       float bcr = id(bms${bms_id}_capacity_remaining_ah).state;
       float min_cell_v = id(bms${bms_id}_min_cell_voltage).state;
       float cell_low_v = id(bms${bms_id}_cell_uvp).state + 0.2;
+      // [Etxea] With the voltage of an empty cell set in the BMS, its SoC is already 0% there
+      if (id(yambms${yambms_id}_var_cell_empty_v).count(${bms_id})) cell_low_v = 0;
 
       if (min_cell_v <= cell_low_v) return 0;        // return 0Ah
       else return bcr;                               // return Battery Capacity Remaining

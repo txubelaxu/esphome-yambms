@@ -2,7 +2,8 @@
 """Host tests of bms_virtual_capacity.yaml: compiles its real C++ text."""
 import pathlib, re, subprocess, sys, tempfile, textwrap
 
-src = (pathlib.Path(__file__).resolve().parents[2] / "packages/bms/bms_virtual_capacity.yaml").read_text()
+bms = pathlib.Path(__file__).resolve().parents[2] / "packages/bms"
+src = (bms / "bms_virtual_capacity.yaml").read_text() + "\n" + (bms / "bms_base_battery_soc.yaml").read_text() + "\n"
 
 
 def part(mark):
@@ -29,13 +30,15 @@ struct B { bool state = true; };
 namespace Y {
 S capacity_jk, capacity_remaining_jk, state_of_charge_jk, cycle_capacity_jk, virtual_capacity, battery_capacity, charging_cycles_raw;
 double cycle_ah, cycle_count, cycle_ref;
-std::map<int, float> cell_empty_v; S cell_soc0; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured; T capacity_status; B capacity_learning;
+std::map<int, float> cell_empty_v; S cell_soc0; S cell_uvp, state_of_charge, capacity_remaining_ah; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured; T capacity_status; B capacity_learning;
 float capacity_offset = 0, capacity_result = 0; bool at_empty = false;
 }
 uint32_t now_ms; uint32_t millis() { return now_ms; }
 float f_capacity() { /*CAPACITY*/ }
 float f_remaining() { /*REMAINING*/ }
 float f_soc() { /*SOC*/ }
+float f_shown_soc() { /*SHOWN SOC*/ }
+float f_shown_ah() { /*SHOWN AH*/ }
 template<int N> std::optional<float> f_learn() { /*LEARN*/ }
 template<int N> float f_cycles() { /*CYCLES*/ }
 using namespace Y;
@@ -78,6 +81,11 @@ int main() {
   check("a restart loses nothing", near(run<2>(116), last, 0.01) && near(run<2>(118), last + 2, 0.01));
   double w = cycle_ref; int saves = 0; for (int i = 0; i < 1000; i++) { run<2>(118 + i * 0.1); if (cycle_ref != w) { saves++; w = cycle_ref; } }
   check("100 Ah: 20 writes at most", saves <= 20 && saves >= 18);
+  // What YamBMS shows and sends (the usual rule is 0% at UVP + 0.2 V)
+  cell_uvp.state = 2.6f; min_cell_voltage.state = 2.79f; state_of_charge.state = 7; capacity_remaining_ah.state = 19;
+  check("a BMS without the voltage of an empty cell: 0% at UVP + 0.2 V", f_shown_soc() == 0 && f_shown_ah() == 0);
+  cell_empty_v[1] = 2.64f;
+  check("JK: at 2.79 V and at 2.65 V its SoC, no jump to 0%", f_shown_soc() == 7 && f_shown_ah() == 19 && (min_cell_voltage.state = 2.65f, f_shown_soc() == 7));
   // Real capacity. A bank of `real` Ah, a BMS set to 304 Ah
   capacity_jk.state = 304; virtual_capacity.state = 283; min_temperature.state = 20;
   cell_soc0.state = 2.64f;
@@ -130,7 +138,7 @@ int main() {
   return bad ? 1 : 0;
 }
 '''
-for mark in ("LEARN", "CAPACITY", "REMAINING", "SOC", "CYCLES"):
+for mark in ("SHOWN SOC", "SHOWN AH", "LEARN", "CAPACITY", "REMAINING", "SOC", "CYCLES"):
     code = code.replace(f"/*{mark}*/", part(mark))
 with tempfile.TemporaryDirectory() as tmp:
     out = pathlib.Path(tmp)
