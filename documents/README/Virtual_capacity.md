@@ -19,10 +19,41 @@ virtual capacity. Only the BMS decides that it is at 100%. If both capacities ar
 **Cycles.** YamBMS adds up the Ah of the BMS counter. If that counter starts again from zero, the total goes on after 5 minutes.
 A change of the virtual capacity does not change the past cycles.
 
+## Real capacity, measured
+
+YamBMS measures the capacity of each BMS and uses it, with no more than a full charge and a deep discharge:
+
+1. **Full:** the BMS says 100% with its highest cell at 3.42 V or more, for 1 minute. The count starts.
+2. **Empty:** its lowest cell is down to the `cell soc0 voltage` set in the BMS (plus 0.02 V) for 10 s, without charge and with less than 0.25C, or the BMS itself goes to 0%.
+3. The Ah taken out between both are the real capacity. The virtual capacity takes that value and the SoC is 0%.
+
+Charging a bit in between does not matter. The measurement is discarded, and the capacity stays, if:
+
+- YamBMS and the BMS do not count the same Ah (more than 5% of difference),
+- there is no data for a minute, or YamBMS restarts,
+- more than 5 days go by since the full charge,
+- the BMS is below 10 °C, or the result is below 60% of the capacity set in the BMS,
+- the BMS counter reaches its end: the capacity set in the BMS has to be above the real one.
+
+Even then the SoC goes to 0% when the battery is empty, and to 100% when the BMS is full. It does not go below 1% until a cell is really empty.
+
+| Entity | Meaning |
+|---|---|
+| `capacity learning` | off: the capacity is measured, but the virtual one is not changed |
+| `capacity measured` | the last one |
+| `capacity measurement` | what it is doing, or why it was discarded |
+
+YamBMS stops the discharge at that same `cell soc0 voltage`: when the lowest cell gets there, or the average of the pack.
+It has to be above the `cell undervoltage protection`, so that the BMS does not have to cut off.
+
+YamBMS never starts a deep discharge by itself. The minimum SoC of the inverter has to allow it.
+Tested on a computer only, not yet with a real discharge.
+
 | Variable of the BMS package | Default | Meaning |
 |---|---|---|
 | `bms_virtual_capacity` | `0` | initial virtual capacity (Ah) |
 | `bms_previous_cycle_ah` | `0` | Ah of the counter before a past reset |
 | `bms_previous_cycles` | `0` | cycles before a past reset |
+| `bms_capacity_max_days` | `5` | days from the full charge to the empty battery |
 
 These values are only used the first time. After that, the ones saved in the ESP32 are used. If its flash is erased, it starts again from them.

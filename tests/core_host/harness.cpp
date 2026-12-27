@@ -1,3 +1,4 @@
+#include <map>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -19,6 +20,7 @@ struct Eoc { void execute(); } script_eoc;
 struct TopBalance { bool state{false}; void turn_off(); } switch_top_balance;
 static Num top_balance_time{60}, top_balance_residual_current{2}, top_balance_stable_time{10}, top_balance_cell_v{3.48f}, float_voltage{53.6f}, charger_offset_v{0.3f};
 static float var_tb_lowest_max_cell = 0, var_tb_highest_current = 1000, var_auto_float = 0, var_auto_cvl = 0, var_auto_custom_cvl = 0, var_cell_nominal_v = 3.2f;
+static std::map<int, float> var_cell_empty_v;
 static uint32_t var_tb_full_bitmask = 0, var_tb_ms_last = 0, var_tb_ms_held = 0, var_tb_ms_unstable = 0, var_tb_ms_low_current = 0;
 static bool var_tb_start = false;
 static Num absorption_time{0};
@@ -28,7 +30,7 @@ static int var_bms_counter = 2, var_to_combine_bms_counter = 2;
 static std::string var_tb_status = "Off";
 struct Clock { bool is_valid() const { return true; } time_t timestamp; Clock utcnow() { return *this; } } my_time{1766570000};
 static Bin switch_float, switch_force_bulk, switch_eoc_timer, switch_charging, charging_allowed, discharging_allowed, equalizing, requested_force_charge;
-static Num bulk_voltage, rebulk_voltage, cell_count, max_cell_voltage, total_voltage, current, battery_capacity, battery_soc, rebulk_soc, rebulk_days, requested_discharge_voltage, requested_charge_voltage, requested_charge_current, requested_discharge_current;
+static Num bulk_voltage, rebulk_voltage, cell_count, max_cell_voltage, min_cell_voltage, total_voltage, current, battery_capacity, battery_soc, rebulk_soc, rebulk_days, requested_discharge_voltage, requested_charge_voltage, requested_charge_current, requested_discharge_current;
 static float var_cell_min_charge_v = 3.37f, var_cell_max_charge_v = 3.65f;
 static bool var_eoc = false, var_force_float = false, var_rebulk_days_active = false, var_bms_charging_logic = false;
 static time_t var_eoc_timestamp = 0;
@@ -329,6 +331,14 @@ int main() {
   for (int i = 0; i < 100; i++) { const bool on = at(last ? 44.5f : 46.5f); changes += on != last; last = on; }
   check("empty battery that recovers to 46.5 V: no on and off", changes == 0);
   check("allowed again above 48 V", !at(47.9f) && at(48.1f));
+  // JK : the voltage of an empty cell set in each BMS, here 2.64 V
+  var_cell_empty_v[1] = 2.60f; var_cell_empty_v[2] = 2.64f; requested_discharge_voltage.state = 42.24f;
+  auto cell = [&](float v, float lowest) { min_cell_voltage.state = lowest; return at(v); };
+  check("cut-off of the JK: allowed at 43 V with its lowest cell at 2.65 V", cell(53, 3.3f) && cell(43, 2.65f));
+  check("stopped by the lowest cell, before the average", !cell(43, 2.64f));
+  check("and by the average", cell(53, 3.3f) && !cell(42.2f, 2.65f));
+  check("not allowed again until the lowest cell is above it too", !cell(49, 2.80f) && cell(49, 3.05f));
+  var_cell_empty_v.clear(); min_cell_voltage.state = NAN;
   discharging_allowed.state = false;
   check("never allowed if the BMS does not allow it", !at(53));
 

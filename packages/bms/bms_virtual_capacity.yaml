@@ -42,6 +42,38 @@ globals:
     type: double
     restore_value: true
     initial_value: '0'
+  # Measurement of the real capacity
+  - id: bms${bms_id}_capacity_offset     # (Ah) correction of the SoC, set when the battery is empty
+    type: float
+    restore_value: true
+    initial_value: '0'
+  - id: bms${bms_id}_capacity_result     # (Ah) last capacity measured
+    type: float
+    restore_value: true
+    initial_value: '0'
+  - id: bms${bms_id}_at_empty
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+
+switch:
+  - platform: template
+    name: "capacity learning"
+    id: bms${bms_id}_capacity_learning
+    device_id: bms_${bms_id}
+    icon: mdi:battery-sync
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+
+text_sensor:
+  - platform: template
+    name: "capacity measurement"
+    id: bms${bms_id}_capacity_status
+    device_id: bms_${bms_id}
+    icon: mdi:battery-clock
+    update_interval: never
+    entity_category: diagnostic
 
 number:
   # Same name as the setting of the BMS that it replaces : nothing is written to the BMS
@@ -61,6 +93,117 @@ number:
     entity_category: config
 
 sensor:
+  - platform: template
+    name: "capacity measured"
+    id: bms${bms_id}_capacity_measured
+    device_id: bms_${bms_id}
+    update_interval: never
+    unit_of_measurement: Ah
+    icon: mdi:battery-check
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+  # Real capacity : the Ah taken out from a full charge until the lowest cell is empty
+  - platform: template
+    id: bms${bms_id}_capacity_learn
+    internal: true
+    update_interval: 1s
+    lambda: |-
+      // LEARN
+      static bool first = true;
+      static bool armed = false;        // A full charge has been seen, and everything since then
+      static bool finished = false;     // This empty battery has already been used
+      static float last_out_ah = 0;     // Ah taken out for the BMS, before it goes to 0% by itself
+      static double net_ah = 0;         // Ah taken out since then, counted here
+      static uint32_t ms_last = millis(), ms_full = 0, full_for = 0, empty_for = 0;
+      auto status = [&](const char *text)
+      {
+        if (id(bms${bms_id}_capacity_status).state != text) id(bms${bms_id}_capacity_status).publish_state(text);
+      };
+      if (first)
+      {
+        first = false;
+        status("Waiting: full charge");
+        if (id(bms${bms_id}_capacity_result) > 0) id(bms${bms_id}_capacity_measured).publish_state(id(bms${bms_id}_capacity_result));
+      }
+      // The voltage of an empty cell is the one set in the BMS, also for the cut-off of YamBMS
+      const float empty_v = id(bms${bms_id}_cell_soc0).state;
+      if (empty_v > 0) id(yambms${yambms_id}_var_cell_empty_v)[${bms_id}] = empty_v;
+      const float bms_capacity = id(bms${bms_id}_capacity_jk).state;
+      const float remaining = id(bms${bms_id}_capacity_remaining_jk).state;
+      const float soc = id(bms${bms_id}_state_of_charge_jk).state;
+      const float current = id(bms${bms_id}_current).state;
+      const float min_cell_v = id(bms${bms_id}_min_cell_voltage).state;
+      const float max_cell_v = id(bms${bms_id}_max_cell_voltage).state;
+      const uint32_t ms_now = millis();
+      const uint32_t elapsed = ms_now - ms_last;
+      if (armed && elapsed > 60000)
+      {
+        armed = false;
+        status("Discarded: no data for a minute");
+      }
+      if (!(bms_capacity > 0) || std::isnan(remaining) || std::isnan(soc) || std::isnan(current) || !(empty_v > 1) || !(min_cell_v > 1) || !(max_cell_v > 1)) return {};
+      ms_last = ms_now;
+      const float out_ah = bms_capacity - remaining;
+      const bool bms_empty = soc <= 0 && remaining < 1 && min_cell_v <= empty_v + 0.1f;
+      if (!bms_empty) last_out_ah = out_ah;
+
+      // FULL : the BMS says 100%, with the voltage of a full charge
+      full_for = (soc >= 100 && out_ah < 1 && max_cell_v >= 3.42f) ? full_for + std::min(elapsed, (uint32_t) 5000) : 0;
+      if (full_for >= 60000)
+      {
+        armed = true;
+        net_ah = 0;
+        ms_full = ms_now;
+        if (id(bms${bms_id}_capacity_offset) != 0) id(bms${bms_id}_capacity_offset) = 0;
+        status("Measuring");
+      }
+      else if (armed)
+      {
+        net_ah -= current * elapsed / 3600000.0;
+        if (ms_now - ms_full > ${bms_capacity_max_days | default('5')} * 86400000UL)
+        {
+          armed = false;  // The small errors of the counters add up
+          status("Waiting: full charge (the last one is too old)");
+        }
+      }
+
+      // EMPTY : the lowest cell, without charge and without a load that pulls it down
+      if (min_cell_v > 3.1f) id(bms${bms_id}_at_empty) = finished = false;
+      const bool empty = bms_empty || (min_cell_v <= empty_v + 0.02f && current <= 0 && current >= -0.25f * bms_capacity);
+      empty_for = empty ? empty_for + std::min(elapsed, (uint32_t) 5000) : 0;
+      // Measured or not, the battery is empty : 0%
+      auto set_empty = [&]()
+      {
+        const float virtual_capacity = id(bms${bms_id}_virtual_capacity).state;
+        const float offset = ((virtual_capacity > 0) ? virtual_capacity : bms_capacity) - out_ah;
+        // The last Ah below 0% are not to be charged twice. In steps, to spare the flash.
+        if (!id(bms${bms_id}_at_empty) || offset < id(bms${bms_id}_capacity_offset) - 2) id(bms${bms_id}_capacity_offset) = offset;
+        id(bms${bms_id}_at_empty) = true;
+      };
+      if (id(bms${bms_id}_at_empty)) set_empty();
+      if (empty_for < 10000 || finished) return {};
+      finished = true;
+      if (armed)
+      {
+        if (last_out_ah > bms_capacity - 1) status("Discarded: the BMS counter reached its end");
+        else if (std::abs(net_ah - last_out_ah) > 0.05 * last_out_ah) status("Discarded: YamBMS and the BMS do not count the same");
+        else if (id(bms${bms_id}_min_temperature).state < 10) status("Discarded: too cold");
+        else if (last_out_ah < 0.6f * bms_capacity) status("Discarded: too low");
+        else
+        {
+          const float result = roundf(last_out_ah);
+          id(bms${bms_id}_capacity_result) = result;
+          id(bms${bms_id}_capacity_measured).publish_state(result);
+          const bool adapt = id(bms${bms_id}_capacity_learning).state;
+          if (adapt) id(bms${bms_id}_virtual_capacity).make_call().set_value(result).perform();
+          status(adapt ? "Done: capacity adapted" : "Done: capacity not changed");
+        }
+        armed = false;
+      }
+      set_empty();
+      return {};
+
   # Capacity set in the BMS, only to look at it
   - platform: template
     name: "capacity set in the BMS"
@@ -94,8 +237,10 @@ sensor:
       const float remaining = id(bms${bms_id}_capacity_remaining_jk).state;
       const float virtual_capacity = id(bms${bms_id}_virtual_capacity).state;
       if (std::isnan(remaining) || !(bms_capacity > 0)) return NAN;
-      if (!(virtual_capacity > 0) || virtual_capacity == bms_capacity) return remaining;
-      return std::min(std::max(virtual_capacity - (bms_capacity - remaining), 0.0f), virtual_capacity);
+      const float capacity = (virtual_capacity > 0) ? virtual_capacity : bms_capacity;
+      const float offset = id(bms${bms_id}_capacity_offset);
+      if (capacity == bms_capacity && offset == 0) return remaining;
+      return std::min(std::max(capacity - (bms_capacity - remaining) - offset, 0.0f), capacity);
 
   - platform: template
     id: bms${bms_id}_state_of_charge
@@ -108,9 +253,12 @@ sensor:
       const float remaining = id(bms${bms_id}_capacity_remaining_jk).state;
       const float virtual_capacity = id(bms${bms_id}_virtual_capacity).state;
       if (std::isnan(soc) || std::isnan(remaining) || !(bms_capacity > 0)) return NAN;
-      if (!(virtual_capacity > 0) || virtual_capacity == bms_capacity) return soc;
+      const float capacity = (virtual_capacity > 0) ? virtual_capacity : bms_capacity;
+      const float offset = id(bms${bms_id}_capacity_offset);
+      if (capacity == bms_capacity && offset == 0) return soc;
       if (soc >= 100) return 100;  // Only the BMS decides that it is full
-      return std::min(std::max(roundf((virtual_capacity - (bms_capacity - remaining)) / virtual_capacity * 100), 0.0f), 99.0f);
+      // 0% only if a cell is really empty
+      return std::min(std::max(roundf((capacity - (bms_capacity - remaining) - offset) / capacity * 100), id(bms${bms_id}_at_empty) ? 0.0f : 1.0f), 99.0f);
 
   - platform: template
     id: bms${bms_id}_charging_cycles_raw

@@ -247,7 +247,7 @@ even before STEP 2 has published `NaN`.
    with a hysteresis in between.
 5. **Requested charge voltage (CVL)**: bulk, float or nominal voltage depending on the
    instruction, plus the charger offset and the Auto CVL, Auto Float and custom corrections.
-6. **Requested discharge voltage (DVL)**: `(UVP + 0.2 V) × cell count`.
+6. **Requested discharge voltage (DVL)**: `(UVP + 0.2 V) × cell count`. [Etxea] With `bms_combine_JK_RS485_Modbus_bms_full.yaml`: `cell soc0 voltage` of the JK `× cell count`, and the lowest cell also stops the discharge at that voltage.
 7. **Requested charge current (CCL)** and **discharge current (DCL)**, see below.
 8. **Initialized?** See below.
 
