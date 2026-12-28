@@ -43,6 +43,7 @@ substitutions:
   # [Etxea] Top Balance (LFP values)
   yambms_top_balance_hold_v: '3.44'       # (V/cell) the time counts while the highest cell of every BMS is above. A little below the balancing start voltage of the BMS.
   yambms_top_balance_max_cell_v: '3.55'   # (V/cell) a cell at this voltage for `yambms_stop_cell_delay` stops the Top Balance. Keep it below the OVP of the BMS.
+  yambms_top_balance_spread_v: '0.010'    # (V) cells are together with a spread below this value, or below the voltage that starts the balancer of the BMS if it is higher
   yambms_top_balance_average: '30'        # (min) average of the current that tells if the battery is really being charged
   # Custom CCL/DCL Derating Reason
   yambms_custom_ccl_derating_reason: 'Custom CCL Derating'
@@ -79,7 +80,7 @@ globals:
     type: float
     restore_value: no
     initial_value: '0.0'
-  - id: yambms${yambms_id}_var_tb_round_unbalance  # Highest (cell spread - balance trigger voltage) of a BMS, in V
+  - id: yambms${yambms_id}_var_tb_round_unbalance  # Highest (cell spread - limit) of a BMS, in V
     type: float
     restore_value: no
     initial_value: '1.0'
@@ -1209,15 +1210,15 @@ interval:
               // Once every BMS has its highest cell above the hold voltage, its current below the
               // residual current (with more, cell voltages are not reliable) and has reached 100%
               // SoC, it is completed when one of these is true :
-              // - during the last "stable" minutes, the cell spread of every BMS was below the
-              //   voltage that starts its balancer (1 minute average, the readings jump 1-2 mV)
+              // - during the last "stable" minutes, the cell spread of every BMS was below
+              //   `yambms_top_balance_spread_v` (1 minute average, the readings jump 1-2 mV)
               // - all that lasted the "Top Balance Time" : a BMS can go on for hours
               if (id(yambms${yambms_id}_switch_top_balance).state)
               {
                 const uint32_t ms_now = millis();
                 static float net_ah = 0, limit_ah = 0;  // Charge since the start, and the most that can fit
                 static float average_a = 0;
-                static float unbalance = 1;  // Average of the cell spread above the balancer trigger
+                static float unbalance = 1;  // Average of the cell spread above its limit
                 const float capacity_ah = id(yambms${yambms_id}_battery_capacity).state;
                 if (id(yambms${yambms_id}_var_tb_start))
                 {
@@ -2105,7 +2106,7 @@ number:
     max_value: 60
     restore_value: true
     mode: "${yambms_input_number_mode}"
-    initial_value: 10
+    initial_value: 5
     unit_of_measurement: min
     icon: mdi:timer-check-outline
     optimistic: true

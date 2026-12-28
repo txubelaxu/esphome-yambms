@@ -43,7 +43,7 @@ Turn on the `Top Balance` switch and allow the charge in your inverter. YamBMS r
 The time counts only while every BMS has its highest cell at 3.44 V or more and its current at or below the residual current (peaks shorter than 10 s are accepted).
 It is completed when every BMS has reached 100% SoC and one of these comes first:
 
-- `Top Balance Stable Time` with the cell spread of every BMS below the voltage that starts its balancer (`balance trigger voltage`, 1 minute average)
+- `Top Balance Stable Time` with the cell spread of every BMS below 10 mV (`yambms_top_balance_spread_v`, 1 minute average), or below the voltage that starts its balancer if it is higher
 - `Top Balance Time` in total
 
 There is no time limit: it goes on while energy goes into the battery, however slowly. It ends without being completed if:
@@ -59,8 +59,8 @@ The switch is always off after a restart.
 |---|---|
 | `Top Balance Cell Voltage` | 3.50 V |
 | `Top Balance Time` | 60 min |
-| `Top Balance Stable Time` | 10 min |
-| `Top Balance Residual Current` | 2 A per BMS (also used by the absorption) |
+| `Top Balance Stable Time` | 5 min |
+| `Top Balance Residual Current` | 2 A per BMS (also used by the absorption). Up to 2% of the capacity of a BMS is reasonable |
 | `Top Balance Status` | what it is waiting for, or why it ended |
 
 ## Cell voltage limits

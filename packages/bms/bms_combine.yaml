@@ -236,12 +236,13 @@ interval:
               // current (either way) of a BMS, and the BMS that have reached 100% SoC
               id(yambms${yambms_id}_var_tb_round_max_cell) = std::min(id(yambms${yambms_id}_var_tb_round_max_cell), (float) id(bms${bms_id}_max_cell_voltage).state);
               id(yambms${yambms_id}_var_tb_round_current) = std::max(id(yambms${yambms_id}_var_tb_round_current), (float) fabs(id(bms${bms_id}_current).state));
-              // How far its cell spread is above the voltage that starts its balancer. Without that
-              // setting, whether it is balancing
+              // How far its cell spread is above the limit : closer than the voltage that starts its
+              // balancer they can not get
               {
                 const float trigger_v = id(bms${bms_id}_balance_trigger_voltage).state;
                 const float spread_v = id(bms${bms_id}_max_cell_voltage).state - id(bms${bms_id}_min_cell_voltage).state;
-                const float over_v = (trigger_v > 0) ? spread_v - trigger_v : (id(bms${bms_id}_equalizing).state ? 0.005f : -0.005f);
+                const float limit_v = ${yambms_top_balance_spread_v};
+                const float over_v = spread_v - ((trigger_v > limit_v) ? trigger_v : limit_v);
                 id(yambms${yambms_id}_var_tb_round_unbalance) = std::max(id(yambms${yambms_id}_var_tb_round_unbalance), over_v);
               }
               if (id(bms${bms_id}_battery_soc).state >= 100)

@@ -169,10 +169,11 @@ int main() {
   check("combined: 98% until the end of charge, then 100%", almost == 98 && f_combined(100, 280, 100, 280) == 100);
   C::var_shunt_use = true; C::var_shunt_total_soc = 0; check("combined: with a shunt, its own SoC", f_combined(1, 1, 1, 1) == 0); C::var_shunt_use = false;
   // Cell spread and balancer trigger of each BMS
-  check("unbalance: both banks closer than their own trigger", f_unbalance({{3.502f, 3.500f, .004f, 1}, {3.504f, 3.500f, .005f, 1}}) < 0);
-  check("unbalance: 4.5 mV is enough for a trigger of 5 mV, not of 4 mV", f_unbalance({{3.5045f, 3.500f, .005f, 0}, {3.501f, 3.500f, .004f, 0}}) < 0 && f_unbalance({{3.5045f, 3.500f, .004f, 0}, {3.501f, 3.500f, .005f, 0}}) > 0);
+  check("unbalance: 9 mV in both banks, with triggers of 4 and 5 mV", f_unbalance({{3.509f, 3.500f, .004f, 1}, {3.509f, 3.500f, .005f, 1}}) < 0);
+  check("unbalance: 11 mV in one of them is too much", f_unbalance({{3.511f, 3.500f, .004f, 0}, {3.501f, 3.500f, .005f, 0}}) > 0 && f_unbalance({{3.501f, 3.500f, .004f, 0}, {3.511f, 3.500f, .005f, 0}}) > 0);
   check("unbalance: banks at different voltages do not matter", f_unbalance({{3.480f, 3.478f, .005f, 0}, {3.502f, 3.500f, .005f, 0}}) < 0);
-  check("unbalance: without that setting, whether it is balancing", f_unbalance({{3.52f, 3.50f, 0, 0}}) < 0 && f_unbalance({{3.52f, 3.50f, NAN, 1}}) > 0);
+  check("unbalance: a balancer that starts at 30 mV can not get closer", f_unbalance({{3.525f, 3.50f, .030f, 0}}) < 0 && f_unbalance({{3.535f, 3.50f, .030f, 0}}) > 0);
+  check("unbalance: a BMS without that setting", f_unbalance({{3.505f, 3.50f, NAN, 1}}) < 0 && f_unbalance({{3.52f, 3.50f, 0, 0}}) > 0);
   // How old the SoC is
   auto wait = [&](float hours) { for (int i = 0; i < hours * 60; i++) { now_ms += 60000; f_age(); } };
   hours_since_full = -1; wait(5);
@@ -198,7 +199,8 @@ int main() {
 for mark in ("AGE", "UNCERTAINTY", "CONNECTIONS", "SHOWN SOC", "SHOWN AH", "LEARN", "CAPACITY", "REMAINING", "SOC", "CYCLES"):
     code = code.replace(f"/*{mark}*/", part(mark))
 code = code.replace("/*COMBINE*/", between("bms/bms_combine.yaml", "if (id(bms${bms_id}_battery_soc).state <= 0)", "// TOTAL SoC"))
-code = code.replace("/*UNBALANCE*/", between("bms/bms_combine.yaml", "// How far its cell spread", "if (id(bms${bms_id}_battery_soc).state >= 100)"))
+limit = re.search(r"yambms_top_balance_spread_v: '([\d.]+)'", (bms.parent / "yambms/yambms_core.yaml").read_text())[1]
+code = code.replace("/*UNBALANCE*/", between("bms/bms_combine.yaml", "// How far its cell spread", "if (id(bms${bms_id}_battery_soc).state >= 100)").replace("${yambms_top_balance_spread_v}", limit + "f"))
 code = code.replace("/*COMBINED*/", between("yambms/yambms_core.yaml", "// MEAN Battery SOC (Shunt/BMS)", "// MEAN Battery SOH"))
 with tempfile.TemporaryDirectory() as tmp:
     out = pathlib.Path(tmp)
