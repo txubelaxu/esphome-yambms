@@ -24,6 +24,8 @@ def between(path, start, end):
 
 
 code = r'''
+#include <array>
+#include <initializer_list>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -58,6 +60,12 @@ float f_combined(float soc1, float ah1, float soc2, float ah2) {
   C::var_bms_empty = false; C::var_total_battery_capacity = 560; C::var_total_battery_capacity_remaining = ah1 + ah2; float soc = NAN;
   for (float s : {soc1, soc2}) { C::battery_soc.state = s; /*COMBINE*/ }
   /*COMBINED*/ return soc;
+}
+namespace C { S balance_trigger_voltage, max_cell_voltage, min_cell_voltage, equalizing; float var_tb_round_unbalance; }
+float f_unbalance(std::initializer_list<std::array<float, 4>> all) {  // {max cell, min cell, trigger, balancing}
+  C::var_tb_round_unbalance = -1;
+  for (auto &b : all) { C::max_cell_voltage.state = b[0]; C::min_cell_voltage.state = b[1]; C::balance_trigger_voltage.state = b[2]; C::equalizing.state = b[3]; /*UNBALANCE*/ }
+  return C::var_tb_round_unbalance;
 }
 using namespace Y;
 int bad = 0;
@@ -160,6 +168,11 @@ int main() {
   C::var_eoc = false; const float almost = f_combined(100, 280, 100, 280); C::var_eoc = true;
   check("combined: 98% until the end of charge, then 100%", almost == 98 && f_combined(100, 280, 100, 280) == 100);
   C::var_shunt_use = true; C::var_shunt_total_soc = 0; check("combined: with a shunt, its own SoC", f_combined(1, 1, 1, 1) == 0); C::var_shunt_use = false;
+  // Cell spread and balancer trigger of each BMS
+  check("unbalance: both banks closer than their own trigger", f_unbalance({{3.502f, 3.500f, .004f, 1}, {3.504f, 3.500f, .005f, 1}}) < 0);
+  check("unbalance: 4.5 mV is enough for a trigger of 5 mV, not of 4 mV", f_unbalance({{3.5045f, 3.500f, .005f, 0}, {3.501f, 3.500f, .004f, 0}}) < 0 && f_unbalance({{3.5045f, 3.500f, .004f, 0}, {3.501f, 3.500f, .005f, 0}}) > 0);
+  check("unbalance: banks at different voltages do not matter", f_unbalance({{3.480f, 3.478f, .005f, 0}, {3.502f, 3.500f, .005f, 0}}) < 0);
+  check("unbalance: without that setting, whether it is balancing", f_unbalance({{3.52f, 3.50f, 0, 0}}) < 0 && f_unbalance({{3.52f, 3.50f, NAN, 1}}) > 0);
   // How old the SoC is
   auto wait = [&](float hours) { for (int i = 0; i < hours * 60; i++) { now_ms += 60000; f_age(); } };
   hours_since_full = -1; wait(5);
@@ -185,6 +198,7 @@ int main() {
 for mark in ("AGE", "UNCERTAINTY", "CONNECTIONS", "SHOWN SOC", "SHOWN AH", "LEARN", "CAPACITY", "REMAINING", "SOC", "CYCLES"):
     code = code.replace(f"/*{mark}*/", part(mark))
 code = code.replace("/*COMBINE*/", between("bms/bms_combine.yaml", "if (id(bms${bms_id}_battery_soc).state <= 0)", "// TOTAL SoC"))
+code = code.replace("/*UNBALANCE*/", between("bms/bms_combine.yaml", "// How far its cell spread", "if (id(bms${bms_id}_battery_soc).state >= 100)"))
 code = code.replace("/*COMBINED*/", between("yambms/yambms_core.yaml", "// MEAN Battery SOC (Shunt/BMS)", "// MEAN Battery SOH"))
 with tempfile.TemporaryDirectory() as tmp:
     out = pathlib.Path(tmp)
