@@ -135,6 +135,8 @@ int main() {
   check("and it goes up from there", near(f_remaining(), 60, 2.5) && f_soc() == roundf(f_remaining() / 283 * 100));
   fill(L);
   check("full: 100%, the correction is over and the measurement starts", f_soc() == 100 && capacity_offset == 0 && capacity_status.state == "Measuring");
+  for (int i = 0; i < 80; i++) { now_ms += 1000; capacity_remaining_jk.state -= 0.01f; current.state = -36; L(); }
+  check("still 100% while the first 0.8 Ah go out: the gross count has them too", near(discharged_gross.state, discharged_bms.state, 0.1) && discharged_gross.state >= 0.5f); fill(L);
   go(L, -40, 3); go(L, 25, 1); check("Ah taken out since full, by both counts: 120 out, 25 in", near(discharged_gross.state, 120, 0.6) && near(discharged_bms.state, 95, 0.6) && near(discharged_yambms.state, 95, 0.6)); check("a partial charge in between does not matter", capacity_status.state == "Measuring");
   go(L, -40, 4.0);
   check("283 Ah was wrong, the bank gives 262: at the end the SoC is 1% or more until a cell is empty", f_soc() >= 1);
