@@ -238,7 +238,7 @@ even before STEP 2 has published `NaN`.
 
 1. **Charging logic**: updates `Charging Status` (`Init`, `Wait`, `Bulk`, `Cut-Off`, `EOC`,
    `Float`...). See [Charging_logic.md](Charging_logic.md).
-2. **Charging instruction**: `Bulk` for `Bulk`, `Cut-Off` and `Balancing`, `Float` for `Float`,
+2. **Charging instruction**: `Bulk` for `Bulk` and `Cut-Off`, `Float` for `Float`,
    `Stop` for `Init`, `Wait` and `EOC`. A `Bulk` instruction also clears `var_eoc`, so the SoC is
    capped at 98 % again.
 3. **Discharging instruction**: on if discharging is allowed and the voltage is above the

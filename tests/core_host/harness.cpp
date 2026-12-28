@@ -150,12 +150,16 @@ int main() {
   var_tb_full_bitmask = 3; run(1);
   check("the last bank reaches 100%: completed, Float at 53.9 V, full charge recorded", !on() && var_tb_status == "Completed" && instruction == "Float" && near(cvl, 53.9f) && var_eoc);
 
+  switch_top_balance.state = false; var_eoc = false; var_charge_status = "Bulk"; equalizing.state = true; bool always = true;
+  for (int i = 0; i < 60; i++) { run(1); always &= var_charge_status != "Balancing"; }
+  check("usual charge while the cells are balanced: never a status of its own", always); equalizing.state = false;
+
   start(); run(1); var_tb_full_bitmask = 3; run(590);
   const bool before = on();
   run(15);
   check("no transfer between cells for 10 minutes: completed without waiting for the hour", before && !on() && var_tb_status == "Completed");
   start(); run(1); var_tb_full_bitmask = 3; equalizing.state = true; run(1200);
-  const bool busy = on() && var_charge_status == "Balancing";
+  const bool busy = on() && var_charge_status == "Bulk" && instruction == "Bulk";
   equalizing.state = false; run(590);
   const bool waits = on();
   run(15);

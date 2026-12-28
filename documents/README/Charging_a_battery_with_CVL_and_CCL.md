@@ -27,7 +27,7 @@ Controlling charge through the valve alone (CCL) offers authority over flow, but
 
 YamBMS controls charging through both levers available on the CAN/RS485 bus — voltage (the pressure the inverter pushes at, CVL) and current (the flow admitted into the battery, CCL/DCL) — and layers several automatic protections on top of the staged charging logic.
 
-### Charging logic (Bulk / Balancing / Cut-Off / EOC or Float)
+### Charging logic (Bulk / Cut-Off / EOC or Float)
 
 The foundation is a staged charge profile driven by cell-level measurements, with chemistry-aware thresholds set at startup (for LFP: 3.37 V = fully charged at rest, 3.65 V = max cell voltage).
 
