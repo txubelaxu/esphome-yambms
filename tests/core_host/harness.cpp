@@ -150,10 +150,6 @@ int main() {
   var_tb_full_bitmask = 3; run(1);
   check("the last bank reaches 100%: completed, Float at 53.9 V, full charge recorded", !on() && var_tb_status == "Completed" && instruction == "Float" && near(cvl, 53.9f) && var_eoc);
 
-  switch_top_balance.state = false; var_eoc = false; var_charge_status = "Bulk"; equalizing.state = true; bool always = true;
-  for (int i = 0; i < 60; i++) { run(1); always &= var_charge_status != "Balancing"; }
-  check("usual charge while the cells are balanced: never a status of its own", always); equalizing.state = false;
-
   start(); run(1); var_tb_full_bitmask = 3; run(590);
   const bool before = on();
   run(15);
@@ -230,6 +226,8 @@ int main() {
   // Absorption of every bank in a usual charge
   switch_force_bulk.state = false; absorption_time.state = 15; switch_top_balance.state = false;
   auto fresh = [&] { banks(3.33f, 20, 3.33f, 20); battery_soc.state = 90; var_eoc = false; var_charge_status = "Bulk"; run(20); };
+  fresh(); equalizing.state = true; run(30);
+  check("usual charge while the cells are balanced: still Bulk", var_charge_status == "Bulk" && instruction == "Bulk"); equalizing.state = false;
   fresh(); banks(3.452f, 1.1f, 3.45f, 5.1f); run(1800);
   check("usual charge, 5 A still go into the second bank: it is not ended", var_charge_status == "Cut-Off" && !var_eoc && near(cvl, 55.5f));
   var_abs_full_bitmask = 3; banks(3.452f, .5f, 3.451f, 1.5f); run(800);
