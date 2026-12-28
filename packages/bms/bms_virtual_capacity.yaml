@@ -193,7 +193,7 @@ sensor:
       {
         armed = true;
         id(bms${bms_id}_hours_since_full) = 0;
-        net_ah = gross_ah = 0;
+        net_ah = gross_ah = out_ah;  // The BMS stays at 100% while the first Ah go out
         ms_full = ms_now;
         if (id(bms${bms_id}_capacity_offset) != 0) id(bms${bms_id}_capacity_offset) = 0;
         status("Measuring");
