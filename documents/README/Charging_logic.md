@@ -46,7 +46,10 @@ In `Wait` the `Charging Instruction` is `Stop`, and the cut-off timer and the EO
 When charging is allowed again:
 
 - a battery that was in `Float` or `EOC` goes back there, unless a rebulk rule applies (`Rebulk voltage`, `Rebulk SoC`, `Rebulk days`, `Force Bulk` or `Request Force Charge`), in which case a new `Bulk` starts;
-- any other status (`Init`, `Bulk`, `Cut-Off`, `Balancing`) goes to `Bulk`.
+- any other status (`Init`, `Bulk`, `Cut-Off`) goes to `Bulk`.
+
+The balancing of the cells is part of the `Bulk` phase, not a status of its own: the
+`Equalizing state` sensor tells when a BMS is balancing.
 
 ## Bulk to Float with Auto Float
 

@@ -1110,7 +1110,7 @@ interval:
               // +-----------------------------------------------+
               // A battery that was in Float or EOC goes back there, and the rebulk rules
               // below decide whether a new Bulk is needed. Any other status (Init, Bulk,
-              // Cut-Off, Balancing) goes to Bulk through the Init / Wait rule.
+              // Cut-Off) goes to Bulk through the Init / Wait rule.
               if ((id(yambms${yambms_id}_var_charge_status) == "Wait") &&
                   ((id(yambms${yambms_id}_var_charge_status_before_wait) == "Float") ||
                    (id(yambms${yambms_id}_var_charge_status_before_wait) == "EOC")))
@@ -1255,7 +1255,7 @@ interval:
                 const bool stable = held && (ms_now - id(yambms${yambms_id}_var_tb_ms_unstable) >= id(yambms${yambms_id}_top_balance_stable_time).state * 60000.0f);
                 const bool full = __builtin_popcount(id(yambms${yambms_id}_var_tb_full_bitmask)) >= bms_total;
 
-                id(yambms${yambms_id}_var_charge_status) = transfer ? "Balancing" : "Bulk";
+                id(yambms${yambms_id}_var_charge_status) = "Bulk";  // The balancing is part of it
                 if (top_balance_too_high)
                 {
                   // The voltage goes down at once. Not recorded as a full charge.
@@ -1430,10 +1430,8 @@ interval:
                   ESP_LOGD("yambms_debug", "Entering the Bulk phase...");
                   // Stop timer
                   id(yambms${yambms_id}_script_stop_timers).execute();
-                  // Balancing : the BMS is equalizing the cells
-                  if (id(yambms${yambms_id}_equalizing).state) id(yambms${yambms_id}_var_charge_status) = "Balancing";
-                  // Bulk
-                  else id(yambms${yambms_id}_var_charge_status) = "Bulk";
+                  // [Etxea] The balancing is part of the Bulk phase : see the `Equalizing state` sensor
+                  id(yambms${yambms_id}_var_charge_status) = "Bulk";
                 }
 
                 // Cut-Off phase
