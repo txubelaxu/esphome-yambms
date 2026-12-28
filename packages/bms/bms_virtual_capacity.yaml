@@ -55,6 +55,19 @@ globals:
     type: float
     restore_value: true
     initial_value: '-1'
+  # The count since the last full charge, saved in steps of 2 Ah to spare the flash : a restart goes on with it
+  - id: bms${bms_id}_since_full_out      # (Ah) out for the BMS when it was saved, -1 : not measuring
+    type: float
+    restore_value: true
+    initial_value: '-1'
+  - id: bms${bms_id}_since_full_net
+    type: float
+    restore_value: true
+    initial_value: '0'
+  - id: bms${bms_id}_since_full_gross
+    type: float
+    restore_value: true
+    initial_value: '0'
   - id: bms${bms_id}_at_empty
     type: bool
     restore_value: false
@@ -187,6 +200,22 @@ sensor:
       const bool bms_empty = soc <= 0 && remaining < 1 && min_cell_v <= empty_v + 0.1f;
       if (!bms_empty) last_out_ah = out_ah;
 
+      // RESTART : go on with the saved count, plus what the BMS has counted in the meantime
+      static bool resume = true;
+      if (resume)
+      {
+        resume = false;
+        const float missed_ah = out_ah - id(bms${bms_id}_since_full_out);
+        if (id(bms${bms_id}_since_full_out) >= 0 && std::abs(missed_ah) < 10)
+        {
+          armed = true;
+          net_ah = id(bms${bms_id}_since_full_net) + missed_ah;
+          gross_ah = id(bms${bms_id}_since_full_gross) + std::max(missed_ah, 0.0f);
+          ms_full = ms_now - (uint32_t) (std::min(std::max(id(bms${bms_id}_hours_since_full), 0.0f), 1000.0f) * 3600000.0f);
+          status("Measuring");
+        }
+      }
+
       // FULL : the BMS says 100%, with the voltage of a full charge
       full_for = (soc >= 100 && out_ah < 1 && max_cell_v >= 3.42f) ? full_for + std::min(elapsed, (uint32_t) 5000) : 0;
       if (full_for >= 60000)
@@ -207,6 +236,17 @@ sensor:
           armed = false;  // The small errors of the counters add up
           status("Waiting: full charge (the last one is too old)");
         }
+      }
+
+      if (!armed)
+      {
+        if (id(bms${bms_id}_since_full_out) >= 0) id(bms${bms_id}_since_full_out) = -1;
+      }
+      else if (id(bms${bms_id}_since_full_out) < 0 || std::abs(net_ah - id(bms${bms_id}_since_full_net)) >= 2 || std::abs(gross_ah - id(bms${bms_id}_since_full_gross)) >= 2)
+      {
+        id(bms${bms_id}_since_full_out) = out_ah;
+        id(bms${bms_id}_since_full_net) = net_ah;
+        id(bms${bms_id}_since_full_gross) = gross_ah;
       }
 
       // Shown in steps, not to fill the database. They stay at the last value when the measurement ends.
