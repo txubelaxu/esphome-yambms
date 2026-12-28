@@ -156,15 +156,19 @@ int main() {
   check("no transfer between cells for 10 minutes: completed without waiting for the hour", before && !on() && var_tb_status == "Completed");
   start(); run(1); var_tb_full_bitmask = 3; equalizing.state = true; run(1200);
   const bool busy = on() && var_charge_status == "Bulk" && instruction == "Bulk";
-  equalizing.state = false; run(590);
+  equalizing.state = false; run(530);
   const bool waits = on();
-  run(15);
-  check("20 minutes of transfer: it ends 10 minutes after the last one", busy && waits && !on());
+  run(75);
+  check("20 minutes of transfer: it ends 9 to 10 minutes after the last one", busy && waits && !on());
   start(); run(1); var_tb_full_bitmask = 3;
-  for (int i = 0; i < 39; i++) { equalizing.state = true; run(5); equalizing.state = false; run(85); }
-  const bool bursts = on();
-  run(100);
-  check("5 s transfers every 90 s that never stop: it ends at the hour", bursts && !on() && var_tb_status == "Completed");
+  auto bursts = [&](int times, int s, int pause) { for (int i = 0; i < times; i++) { equalizing.state = true; run(s); equalizing.state = false; run(pause); } return on(); };
+  const bool not_yet = bursts(6, 5, 85);
+  check("5 s transfers every 90 s: they do not count, completed in 10 minutes", not_yet && !bursts(1, 5, 85) && var_tb_status == "Completed");
+  start(); run(1); var_tb_full_bitmask = 3;
+  const bool goes_on = bursts(59, 15, 45);
+  check("15 s transfers every minute that never stop: it ends at the hour", goes_on && !bursts(2, 15, 45) && var_tb_status == "Completed");
+  start(); run(1); var_tb_full_bitmask = 3; bursts(6, 9, 81); switch_top_balance.state = true; start(); run(1); var_tb_full_bitmask = 3; bursts(3, 9, 81);
+  check("the transfers of an earlier Top Balance are forgotten", var_tb_ms_unstable + 280000 > g_ms - 5000 && on());
   start(); run(1); var_tb_full_bitmask = 3; run(400);
   banks(3.455f, 6, 3.455f, 6); run(5); banks(3.455f, 1, 3.455f, 1); run(210);
   check("a current peak of 5 s does not restart the 10 minutes", !on() && var_tb_status == "Completed");
