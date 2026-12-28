@@ -41,7 +41,7 @@ namespace Y {
 S capacity_jk, capacity_remaining_jk, state_of_charge_jk, cycle_capacity_jk, virtual_capacity, battery_capacity, charging_cycles_raw;
 double cycle_ah, cycle_count, cycle_ref;
 std::map<int, float> cell_empty_v; S cell_soc0; S cell_uvp, state_of_charge, capacity_remaining_ah; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured, discharged_bms, discharged_yambms, discharged_gross; T capacity_status; B capacity_learning;
-float capacity_offset = 0, capacity_result = 0, hours_since_full = -1; bool at_empty = false;
+float capacity_offset = 0, capacity_result = 0, hours_since_full = -1, since_full_out = -1, since_full_net = 0, since_full_gross = 0; bool at_empty = false;
 S x01; S *cell_extra_01 = &x01; S x02; S *cell_extra_02 = &x02; S x03; S *cell_extra_03 = &x03; S x04; S *cell_extra_04 = &x04; S x05; S *cell_extra_05 = &x05; S x06; S *cell_extra_06 = &x06; S x07; S *cell_extra_07 = &x07; S x08; S *cell_extra_08 = &x08; S x09; S *cell_extra_09 = &x09; S x10; S *cell_extra_10 = &x10; S x11; S *cell_extra_11 = &x11; S x12; S *cell_extra_12 = &x12; S x13; S *cell_extra_13 = &x13; S x14; S *cell_extra_14 = &x14; S x15; S *cell_extra_15 = &x15; S x16; S *cell_extra_16 = &x16; T cell_connections;
 }
 uint32_t now_ms; uint32_t millis() { return now_ms; }
@@ -162,7 +162,24 @@ int main() {
   check("the BMS goes to 0% by itself: measured with the Ah before that", near(virtual_capacity.state, 256, 1.1) && f_soc() == 0 && near(f_remaining(), 0) && cell_empty_v[1] == 2.64f);
   virtual_capacity.state = v;
   auto L2 = [] { f_learn<2>(); }; real = 265; fill(L); go(L, -40, 3); go(L2, -40, 3.6);
-  check("a restart in the middle: no measurement, but 0% at the end", virtual_capacity.state == v && f_soc() == 0);
+  check("a restart in the middle: measured all the same, and 0% at the end", near(capacity_measured.state, 262, 1.1) && f_soc() == 0);
+  // A restart does not lose the count since the last full charge
+  error = 0; min_temperature.state = 20; real = 265; capacity_jk.state = 304; hours_since_full = 0;
+  auto L3 = [] { f_learn<3>(); }; auto L4 = [] { f_learn<4>(); }; auto L5 = [] { f_learn<5>(); }; auto L6 = [] { f_learn<6>(); };
+  auto blank = [] { discharged_bms.state = discharged_yambms.state = discharged_gross.state = NAN; };
+  fill(L3); go(L3, -40, 2); go(L3, 20, 0.5); go(L3, -40, 0.03);
+  blank(); now_ms = 5000; go(L4, -40, 0.001);
+  check("restart: the counts go on where they were", capacity_status.state == "Measuring" && near(discharged_gross.state, 81.2, 1.1) && near(discharged_yambms.state, 71.2, 0.6) && near(discharged_bms.state, 71.2, 0.6));
+  capacity_remaining_jk.state -= 5; left -= 5; blank(); go(L5, -40, 0.001);
+  check("5 Ah out while it was off: counted", near(discharged_yambms.state, 76.3, 0.8) && near(discharged_gross.state, 86.3, 1.3));
+  for (int i = 0; i < 6 * 3600 && !at_empty; i++) go(L5, -40, 1 / 3600.0f);
+  check("and the capacity is measured with two restarts in between", near(capacity_measured.state, 262, 1.1) && capacity_status.state == "Done: capacity adapted"); go(L5, 0, 0.001);
+  check("once measured, a restart does not measure it again", since_full_out == -1);
+  fill(L5); go(L5, -40, 1); capacity_remaining_jk.state -= 30; blank(); go(L6, -40, 0.01);
+  check("30 Ah without data: not measured, it waits for a full charge", capacity_status.state == "Waiting: full charge" && std::isnan(discharged_gross.state) && since_full_out == -1);
+  fill(L6); int writes = 0; float seen = since_full_gross;
+  for (int i = 0; i < 3600; i++) { go(L6, -40, 1 / 3600.0f); if (since_full_gross != seen) { writes++; seen = since_full_gross; } }
+  check("40 Ah: 20 writes at most", writes >= 18 && writes <= 21);
   // SoC of the whole battery
   check("combined: 2 Ah left in 560, no BMS empty: 1%, not 0%", f_combined(1, 1, 1, 1) == 1 && f_combined(1, 0, 1, 0) == 1);
   check("combined: 0% when a BMS is empty", f_combined(1, 2, 0, 0) == 0);
