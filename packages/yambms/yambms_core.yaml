@@ -79,6 +79,14 @@ globals:
     type: float
     restore_value: no
     initial_value: '0.0'
+  - id: yambms${yambms_id}_var_tb_round_unbalance  # Highest (cell spread - balance trigger voltage) of a BMS, in V
+    type: float
+    restore_value: no
+    initial_value: '1.0'
+  - id: yambms${yambms_id}_var_tb_unbalance
+    type: float
+    restore_value: no
+    initial_value: '1.0'
   - id: yambms${yambms_id}_var_tb_lowest_max_cell
     type: float
     restore_value: no
@@ -975,7 +983,9 @@ interval:
             // [Etxea] Top Balance : keep the values of this round
             id(yambms${yambms_id}_var_tb_lowest_max_cell) = id(yambms${yambms_id}_var_tb_round_max_cell);
             id(yambms${yambms_id}_var_tb_highest_current) = id(yambms${yambms_id}_var_tb_round_current);
+            id(yambms${yambms_id}_var_tb_unbalance) = id(yambms${yambms_id}_var_tb_round_unbalance);
             id(yambms${yambms_id}_var_tb_round_max_cell) = 5.0;
+            id(yambms${yambms_id}_var_tb_round_unbalance) = -1.0;
             id(yambms${yambms_id}_var_tb_round_current) = 0.0;
             id(yambms${yambms_id}_var_errors_bitmask) = 0;
             id(yambms${yambms_id}_var_errors_bitmask_counter) = 0;
@@ -1199,15 +1209,15 @@ interval:
               // Once every BMS has its highest cell above the hold voltage, its current below the
               // residual current (with more, cell voltages are not reliable) and has reached 100%
               // SoC, it is completed when one of these is true :
-              // - the BMS have moved charge between cells for less than 10% of the last "stable"
-              //   minutes : short transfers no longer change anything
+              // - during the last "stable" minutes, the cell spread of every BMS was below the
+              //   voltage that starts its balancer (1 minute average, the readings jump 1-2 mV)
               // - all that lasted the "Top Balance Time" : a BMS can go on for hours
               if (id(yambms${yambms_id}_switch_top_balance).state)
               {
                 const uint32_t ms_now = millis();
                 static float net_ah = 0, limit_ah = 0;  // Charge since the start, and the most that can fit
                 static float average_a = 0;
-                static uint32_t ms_transfer = 0;        // Transfers between cells in the stable time
+                static float unbalance = 1;  // Average of the cell spread above the balancer trigger
                 const float capacity_ah = id(yambms${yambms_id}_battery_capacity).state;
                 if (id(yambms${yambms_id}_var_tb_start))
                 {
@@ -1217,7 +1227,7 @@ interval:
                   id(yambms${yambms_id}_var_tb_start) = false;
                   id(yambms${yambms_id}_var_tb_ms_last) = ms_now;
                   id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
-                  ms_transfer = 0;
+                  unbalance = std::min(id(yambms${yambms_id}_var_tb_unbalance), 0.02f);
                   id(yambms${yambms_id}_var_tb_ms_low_current) = ms_now - 10000;
                   id(yambms${yambms_id}_var_tb_ms_held) = 0;
                   id(yambms${yambms_id}_var_tb_full_bitmask) = 0;
@@ -1250,17 +1260,13 @@ interval:
                 // up, or 10% when all of them are. More than that is not a charge.
                 net_ah += now_a * elapsed / 3600000.0f;
                 if (max_cell_v >= (float) ${yambms_top_balance_hold_v}) limit_ah = std::min(limit_ah, net_ah + (held ? 0.1f : 0.2f) * capacity_ah);
-                const bool transfer = id(yambms${yambms_id}_equalizing).state;
-                const float stable_ms = id(yambms${yambms_id}_top_balance_stable_time).state * 60000.0f;
-                if (transfer) ms_transfer += elapsed;
-                if (!held || !low_current || ms_transfer > 0.1f * stable_ms)
-                {
-                  id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
-                  ms_transfer = 0;
-                }
+                // Limited to 20 mV, so the average does not remember for long a large spread
+                const float spread_v = std::min(id(yambms${yambms_id}_var_tb_unbalance), 0.02f);
+                unbalance += (spread_v - unbalance) * (1 - expf(-(float) elapsed / 60000.0f));
+                if (!held || !low_current || !(unbalance < 0)) id(yambms${yambms_id}_var_tb_ms_unstable) = ms_now;
 
                 const bool time_done = id(yambms${yambms_id}_var_tb_ms_held) >= id(yambms${yambms_id}_top_balance_time).state * 60000.0f;
-                const bool stable = held && (ms_now - id(yambms${yambms_id}_var_tb_ms_unstable) >= stable_ms);
+                const bool stable = held && (ms_now - id(yambms${yambms_id}_var_tb_ms_unstable) >= id(yambms${yambms_id}_top_balance_stable_time).state * 60000.0f);
                 const bool full = __builtin_popcount(id(yambms${yambms_id}_var_tb_full_bitmask)) >= bms_total;
 
                 id(yambms${yambms_id}_var_charge_status) = "Bulk";  // The balancing is part of it
