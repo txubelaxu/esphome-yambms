@@ -1610,6 +1610,14 @@ interval:
 
             requested_charge_voltage += id(yambms${yambms_id}_var_auto_cvl) +
                                         id(yambms${yambms_id}_var_auto_custom_cvl);
+            // [Etxea] Too cold or too hot to charge (CCL 0 A) : the voltage of Stop too. Venus OS takes this
+            // battery for a BYD, and with a CCL of 0 A it goes on with up to 40 A and 55 V.
+            // Only for the temperature : a BMS that asks for 0 A because it is full keeps its voltage.
+            {
+              const float max_ccl = id(yambms${yambms_id}_max_charge_current).state;
+              if (max_ccl > 0 && roundf((max_ccl + id(yambms${yambms_id}_var_auto_temperature_ccl)) / comm_interfaces_count) <= 0)
+                requested_charge_voltage = std::min(requested_charge_voltage, id(yambms${yambms_id}_var_cell_nominal_v) * ${yambms_cell_count});
+            }
             // [Etxea] Limit of the battery voltage, whatever the settings are
             if (${yambms_max_charge_cell_v} > 0)
               requested_charge_voltage = std::min(requested_charge_voltage, (float) ${yambms_max_charge_cell_v} * ${yambms_cell_count});

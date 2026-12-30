@@ -114,6 +114,7 @@ Example:
 
 - The code contains a clamp that ensures the logic can only lower the current limit, never increase it beyond configured limits settings.
 - If the `Temperature-based Current Limitation` switch is turned OFF, the Delta is immediately reset to 0 to prevent temperature based current restrictions.
+- When the temperature leaves no charge current at all (`CCL` = `0 A`), the charge voltage goes down to the one of `Stop` (`3.2 V` per cell for LFP, plus the charger offset). Venus OS (Victron) can show YamBMS as a `BYD B-Box Pro`, and for that battery [it replaces a `CCL` of `0 A` with `40 A` and up to `55 V`](https://github.com/victronenergy/dbus-systemcalc-py/blob/2.267/delegates/dvcc.py).
 - If any critical sensor (temperature or capacity) returns NaN (Not a Number), the system defaults the Delta to 0 to prevent unpredictable behavior.
 
 ## Configuration
