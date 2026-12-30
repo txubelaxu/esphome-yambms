@@ -37,6 +37,7 @@
 #
 # rc48: lectura corta de los JK, cuenta atrás de su corte por exceso de corriente (con bajada de la
 # descarga), vigilancia de sus ajustes y medida de conexiones guardada (documents/README/JK_watch.md).
+# rc54: los 7 últimos cambios de Sleeper (alarmas de los interruptores del JK como «contactor»).
 # rc53: caja negra de los JK y su panel en el propio ESP32, en /jk (mismo documento).
 # Rollback de firmware: rc48 (tag `etxea-1.8.2-rc48`).
 
@@ -65,7 +66,7 @@ substitutions:
   hostname: 'yambms'
   name: ''
   yambms_id: '1'
-  yambms_build: '-rc53'   # versión de prueba que se ve en Home Assistant (igual que el tag)
+  yambms_build: '-rc54'   # versión de prueba que se ve en Home Assistant (igual que el tag)
   yambms_name: 'YamBMS 1'
   yambms_update_interval: '1s'
   yambms_input_number_mode: 'slider'
@@ -119,7 +120,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc53
+    ref: etxea-1.8.2-rc54
     refresh: 0min
     files:
 
