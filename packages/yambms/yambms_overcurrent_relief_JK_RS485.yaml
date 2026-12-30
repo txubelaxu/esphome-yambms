@@ -1,0 +1,49 @@
+# Updated : 2026.12.30
+# Version : 1.0.0
+# GitHub  : https://github.com/txubelaxu/esphome-yambms
+
+# YamBMS ( Yet another multi-BMS Merging Solution )
+
+# This YAML is free software: you can redistribute it and/or
+# modify it under the terms of the GNU General Public License
+# as published by the Free Software Foundation, either version 3
+# of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
+
+# [Etxea] Cells with a bad connection (or with more internal resistance than the others)
+#
+
+# [Etxea] Less discharge when a JK-PB is about to cut off for overcurrent
+# See documents/README/JK_watch.md
+#
+# Load this package once. It needs bms_combine_JK_RS485_Modbus_sniffer.yaml and uses the custom DCL
+# function of YamBMS, so it cannot be used together with another custom DCL.
+
+substitutions:
+  yambms_custom_dcl_derating_reason: 'JK Overcurrent Derating'
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          // OVERCURRENT RELIEF
+          const float normal = id(yambms${yambms_id}_max_discharge_current).state;
+          const float limit = id(${sniffer_id}).limit_discharge(-id(yambms${yambms_id}_current).state, normal);
+          static bool reducing = false;
+          if (std::isnan(normal)) {
+            id(yambms${yambms_id}_var_auto_custom_dcl) = 0.0f;
+            return;
+          }
+          if (reducing != (limit < normal)) {
+            reducing = limit < normal;
+            if (reducing) ESP_LOGW("yambms_relief", "Discharge limited to %.0f A, a BMS is over its limit", limit);
+            else ESP_LOGI("yambms_relief", "Discharge no longer limited");
+          }
+          id(yambms${yambms_id}_var_auto_custom_dcl) = std::min(0.0f, limit - normal);

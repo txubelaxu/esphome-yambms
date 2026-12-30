@@ -4,7 +4,7 @@
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `yambms-capacidad-virtual`, tag `etxea-1.8.2-rc44`.
+# Rama del fork: txubelaxu/esphome-yambms `yambms-vigilancia-jk`, tag `etxea-1.8.2-rc48`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
@@ -35,7 +35,9 @@
 # carga entre 2 y 50 °C (vuelve a 5 y 45 °C). Absorción, Top Balance y límites por celda:
 # documents/README/Full_charge_of_every_BMS.md
 #
-# Rollback de firmware: rc43 (tag `etxea-1.8.2-rc43`).
+# rc48: lectura corta de los JK, cuenta atrás de su corte por exceso de corriente (con bajada de la
+# descarga), vigilancia de sus ajustes y medida de conexiones guardada (documents/README/JK_watch.md).
+# Rollback de firmware: rc44 (tag `etxea-1.8.2-rc44`).
 
 wifi:
   ssid: !secret wifi_ssid
@@ -62,7 +64,7 @@ substitutions:
   hostname: 'yambms'
   name: ''
   yambms_id: '1'
-  yambms_build: '-rc44'   # versión de prueba que se ve en Home Assistant (igual que el tag)
+  yambms_build: '-rc48'   # versión de prueba que se ve en Home Assistant (igual que el tag)
   yambms_name: 'YamBMS 1'
   yambms_update_interval: '1s'
   yambms_input_number_mode: 'slider'
@@ -116,7 +118,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc44
+    ref: etxea-1.8.2-rc48
     refresh: 0min
     files:
 
@@ -132,6 +134,7 @@ packages:
           sniffer_settings_interval: '30s'   # ajustes; tras una orden se releen enseguida
           sniffer_poll_interval: '100ms'     # mínimo entre dos preguntas
           sniffer_bms_poll_gap: '500ms'      # mínimo entre dos preguntas al mismo BMS
+          sniffer_live_interval: '500ms'     # lectura corta de corriente, tensión, SOC y alarmas
       # BMS 1
       - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
         vars:
@@ -149,6 +152,16 @@ packages:
       - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'   # celdas con mala conexión
         vars:
           bms_id: '1'
+          bms_measure_connections_name: 'medir de nuevo las conexiones'
+      - path: 'packages/bms/bms_watch_JK_RS485.yaml'   # corte por corriente y cambios de ajustes
+        vars:
+          bms_id: '1'
+          # Home Assistant usa estos nombres en sus avisos
+          bms_overcurrent_time_left_name: 'tiempo hasta el corte por corriente'
+          bms_overcurrent_warning_name: 'aviso de corte por corriente'
+          bms_settings_changed_name: 'ajustes cambiados'
+          bms_settings_different_name: 'ajustes distintos del banco 1'
+          bms_accept_settings_name: 'dar por buenos los ajustes'
       # BMS 2
       - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
         vars:
@@ -163,9 +176,21 @@ packages:
       - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'   # celdas con mala conexión
         vars:
           bms_id: '2'
+          bms_measure_connections_name: 'medir de nuevo las conexiones'
+      - path: 'packages/bms/bms_watch_JK_RS485.yaml'   # corte por corriente y cambios de ajustes
+        vars:
+          bms_id: '2'
+          # Home Assistant usa estos nombres en sus avisos
+          bms_overcurrent_time_left_name: 'tiempo hasta el corte por corriente'
+          bms_overcurrent_warning_name: 'aviso de corte por corriente'
+          bms_settings_changed_name: 'ajustes cambiados'
+          bms_settings_different_name: 'ajustes distintos del banco 1'
+          bms_accept_settings_name: 'dar por buenos los ajustes'
 
       # YamBMS
       - path: 'packages/yambms/yambms.yaml'
+      # Si un JK pasa de su límite 5 s, menos descarga para que la calle ponga el resto
+      - path: 'packages/yambms/yambms_overcurrent_relief_JK_RS485.yaml'
 
       # CAN bus al Victron
       - path: 'packages/yambms/yambms_canbus.yaml'

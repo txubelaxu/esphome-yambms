@@ -16,6 +16,8 @@
 > Fork: with BMS in parallel, see [Full charge of every BMS](Full_charge_of_every_BMS.md) (absorption, Top Balance and cell voltage limits).
 >
 > Fork: [Virtual capacity and continuous cycles](Virtual_capacity.md) of each JK-PB.
+>
+> Fork: [Watch of the JK-PB](JK_watch.md): fast current, cut-off countdown and settings.
 
 ## Charging Logic Diagram
 

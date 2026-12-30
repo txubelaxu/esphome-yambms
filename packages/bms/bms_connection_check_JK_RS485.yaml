@@ -1,5 +1,5 @@
-# Updated : 2026.12.27
-# Version : 1.1.1
+# Updated : 2026.12.30
+# Version : 1.2.0
 # GitHub  : https://github.com/Sleeper85/esphome-yambms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -22,7 +22,17 @@
 # How much more resistance each cell shows than the median cell of its bank, measured by the
 # jk_rs485_bms component from how the voltages move when the current changes. Load this package
 # once per BMS, after bms_combine_JK_RS485_Modbus_bms_*.yaml, with its `bms_id`.
-# The first values take about an hour of normal use after a restart.
+# The first values take about an hour of normal use. They are saved every 6 hours and before an
+# update. Press the button after repairing a connection.
+
+button:
+  - platform: template
+    device_id: bms_${bms_id}
+    name: ${bms_measure_connections_name | default('measure the connections again')}
+    icon: "mdi:connection"
+    entity_category: config
+    on_press:
+      - lambda: id(jk_rs485_bms${bms_id}).reset_cell_extra_resistance();
 
 sensor:
   - platform: jk_rs485_bms

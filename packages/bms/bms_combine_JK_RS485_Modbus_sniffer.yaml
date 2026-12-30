@@ -1,5 +1,5 @@
-# Updated : 2026.11.19
-# Version : 1.3.7
+# Updated : 2026.12.30
+# Version : 1.3.8
 # GitHub  : https://github.com/txubelaxu/esphome-jk-bms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -36,7 +36,7 @@ logger:
 # +--------------------------------------+
 
 external_components:
-  - source: github://txubelaxu/esphome-jk-bms@153fe2c54716ec595c909f87b05641f9c1baed12  # [Etxea] own fork, branch jk-resistencia-celdas
+  - source: github://txubelaxu/esphome-jk-bms@2bceefa2e67ae4f7117da5454e70d50df29960f2  # [Etxea] own fork, branch jk-vigilancia-tiempos
     refresh: 60min
     components: [ jk_rs485_sniffer , jk_rs485_bms ]
   # - source:
@@ -53,6 +53,8 @@ jk_rs485_sniffer:
     poll_interval: ${sniffer_poll_interval | default('750ms')}
     bms_poll_gap: ${sniffer_bms_poll_gap | default('2500ms')}
     silence_after_answer: ${sniffer_silence_after_answer | default('100ms')}
+    # Short reads of current, voltage, SOC and alarms between the complete answers ('500ms' for example). 0s: disabled
+    live_interval: ${sniffer_live_interval | default('0s')}
 
 # +--------------------------------------+
 # | Component entities                   |
@@ -128,6 +130,25 @@ sensor:
     accuracy_decimals: 0
     update_interval: 60s
     lambda: return id(${sniffer_id}).get_polls_unanswered();
+  # Only with sniffer_live_interval
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Short reads received"
+    icon: "mdi:message-flash-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_live_received();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Short reads unanswered"
+    icon: "mdi:message-question-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_live_unanswered();
 
 text_sensor:
   - platform: template
