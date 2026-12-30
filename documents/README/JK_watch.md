@@ -7,7 +7,24 @@
 
 `sniffer_live_interval: '500ms'` in the vars of `bms_combine_JK_RS485_Modbus_sniffer.yaml` reads the current, voltage, SoC and alarms of each BMS between the complete answers. On two JK-PB (HW 14A, SW 14.26) they arrive every 0.4 s instead of 1.1 s. It is disabled by default. Nothing is written to the BMS.
 
-Home Assistant gets more data too: keep an eye on the size of its database.
+YamBMS uses every reading for its calculations. Home Assistant gets fewer, so that its server and its database do not suffer. With `bms_combine_JK_RS485_Modbus_bms_full.yaml`:
+
+| Values of each BMS | Sent to Home Assistant |
+|---|---|
+| `battery current`, `battery voltage`, `battery power` | once per second at most, or at once after a jump of 5 A, 0.2 V or 250 W |
+| `cell voltage min cell number`, `cell voltage max cell number` | every 5 s at most |
+
+To change it, add these vars to that package, in ms. With `'0'` every new value is sent:
+
+```yaml
+          bms_ha_interval: '0'               # current, voltage and power, 1000 by default
+          bms_ha_cell_number_interval: '0'   # numbers of the cells, 5000 by default
+```
+
+`packages/yambms/yambms_ha_limit.yaml` is optional and does the same with `Min Voltage Cell` and `Max Voltage Cell` of YamBMS. Load it once, after `yambms.yaml`. The inverter still gets every value.
+
+> [!TIP]
+> Avoid a `history_stats` sensor per cell on the numbers of the cells: each one searches the history again every time that the number changes. 64 of them were enough to saturate a Home Assistant server.
 
 ## Countdown to the overcurrent cut-off
 
