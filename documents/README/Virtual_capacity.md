@@ -30,10 +30,14 @@ YamBMS measures the capacity of each BMS and uses it, with no more than a full c
 Charging a bit in between does not matter. The measurement is discarded, and the capacity stays, if:
 
 - YamBMS and the BMS do not count the same Ah (more than 5% of difference),
-- there is no data for a minute, or YamBMS restarts,
+- there is no data for a minute,
 - more than 5 days go by since the full charge,
 - the BMS is below 10 °C, or the result is below 60% of the capacity set in the BMS,
 - the BMS counter reaches its end: the capacity set in the BMS has to be above the real one.
+
+**A restart does not stop the measurement.** The count is saved in the ESP32 every 2 Ah, to spare the flash, and the counter
+of the BMS gives what went out since then. It is discarded only if both differ by 10 Ah or more.
+Tested on 2026-12-30 with a 14 s restart: 60.30 → 60.36 Ah and 49.10 → 49.26 Ah.
 
 Even then the SoC goes to 0% when the battery is empty, and to 100% when the BMS is full. It does not go below 1% until a cell is really empty.
 
@@ -50,7 +54,7 @@ YamBMS stops the discharge at that same `cell soc0 voltage`: when the lowest cel
 It has to be above the `cell undervoltage protection`, so that the BMS does not have to cut off.
 
 YamBMS never starts a deep discharge by itself. The minimum SoC of the inverter has to allow it.
-Tested on a computer only, not yet with a real discharge.
+Tested with a real deep discharge of two JK-PB with 304 Ah cells: 285 and 277 Ah, counted by each BMS.
 
 | Variable of the BMS package | Default | Meaning |
 |---|---|---|
