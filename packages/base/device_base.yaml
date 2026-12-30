@@ -56,6 +56,22 @@ substitutions:
       return x;
     }
     return {};
+  # [Etxea] Only for what is sent to Home Assistant, in a copy of the sensor. Declare `every` (ms) and `big` first.
+  # A new value waits until `every` has passed, except a jump of `big` or more, or when data are lost or come back.
+  # The same value is repeated once a minute only. Capture-free as well.
+  ha_limit_filter: |-
+    static float last = NAN;
+    static uint32_t last_ms = 0;
+    const uint32_t now = millis();
+    const bool changed = !std::isnan(x) && x != last;
+    if (std::isnan(x) != std::isnan(last) || (changed && (now - last_ms >= every || fabsf(x - last) >= big)) ||
+        now - last_ms >= 60000)
+    {
+      last = x;
+      last_ms = now;
+      return x;
+    }
+    return {};
   # The ID of the LED on your board used for this component
   board_status_led_id: "esp_light"
   # ID for this component instance for fault registry

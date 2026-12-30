@@ -224,13 +224,9 @@ sensor:
       device_id: bms_${bms_id}
       name: "cell voltage max"
     cell_voltage_min_cell_number:
-      id: bms${bms_id}_min_voltage_cell
-      device_id: bms_${bms_id}
-      name: "cell voltage min cell number"
+      id: bms${bms_id}_min_voltage_cell   # [Etxea] internal, its copy goes to Home Assistant
     cell_voltage_max_cell_number:
-      id: bms${bms_id}_max_voltage_cell
-      device_id: bms_${bms_id}
-      name: "cell voltage max cell number"
+      id: bms${bms_id}_max_voltage_cell   # [Etxea] internal, its copy goes to Home Assistant
     cell_delta_voltage:
       device_id: bms_${bms_id}
       name: "cell delta voltage"
@@ -427,17 +423,11 @@ sensor:
     #   device_id: bms_${bms_id}
     #   name: "cell resistance 24"
     battery_voltage:
-      id: bms${bms_id}_total_voltage
-      device_id: bms_${bms_id}
-      name: "battery voltage"
+      id: bms${bms_id}_total_voltage   # [Etxea] internal, its copy goes to Home Assistant
     battery_current:
-      id: bms${bms_id}_current
-      device_id: bms_${bms_id}
-      name: "battery current"
+      id: bms${bms_id}_current   # [Etxea] internal, its copy goes to Home Assistant
     battery_power:
-      id: bms${bms_id}_power
-      device_id: bms_${bms_id}
-      name: "battery power"
+      id: bms${bms_id}_power   # [Etxea] internal, its copy goes to Home Assistant
     battery_power_charging:
       id: bms${bms_id}_charging_power
       device_id: bms_${bms_id}
@@ -550,6 +540,54 @@ sensor:
     cell_overvoltage_protection_release_time:
       device_id: bms_${bms_id}
       name: "cell overvoltage protection release time"
+
+  # [Etxea] What Home Assistant gets of the fastest values. The sensors above keep every reading for the
+  # calculations of YamBMS: nothing here changes them. See `ha_limit_filter` below
+  - platform: copy
+    source_id: bms${bms_id}_total_voltage
+    device_id: bms_${bms_id}
+    name: "battery voltage"
+    filters:
+      - lambda: |-
+          const uint32_t every = ${bms_ha_interval | default('1000')};
+          const float big = 0.2f;
+          ${ha_limit_filter}
+  - platform: copy
+    source_id: bms${bms_id}_current
+    device_id: bms_${bms_id}
+    name: "battery current"
+    filters:
+      - lambda: |-
+          const uint32_t every = ${bms_ha_interval | default('1000')};
+          const float big = 5.0f;
+          ${ha_limit_filter}
+  - platform: copy
+    source_id: bms${bms_id}_power
+    device_id: bms_${bms_id}
+    name: "battery power"
+    filters:
+      - lambda: |-
+          const uint32_t every = ${bms_ha_interval | default('1000')};
+          const float big = 250.0f;
+          ${ha_limit_filter}
+  - platform: copy
+    source_id: bms${bms_id}_min_voltage_cell
+    device_id: bms_${bms_id}
+    name: "cell voltage min cell number"
+    filters:
+      - lambda: |-
+          const uint32_t every = ${bms_ha_cell_number_interval | default('5000')};
+          const float big = INFINITY;
+          ${ha_limit_filter}
+  - platform: copy
+    source_id: bms${bms_id}_max_voltage_cell
+    device_id: bms_${bms_id}
+    name: "cell voltage max cell number"
+    filters:
+      - lambda: |-
+          const uint32_t every = ${bms_ha_cell_number_interval | default('5000')};
+          const float big = INFINITY;
+          ${ha_limit_filter}
 
 text_sensor:
   - platform: jk_rs485_bms
