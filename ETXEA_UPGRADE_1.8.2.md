@@ -28,7 +28,7 @@ según DVCC y la casa sigue alimentada por la red a través del Multi.
 Copiar `secrets.yaml` real (wifi_ssid, wifi_password, domain) junto al YAML y:
 
 ```
-esphome run YamBMS_Etxea_v1.8.2.yaml --device 172.26.1.77
+esphome run YamBMS_Etxea_v1.8.2.yaml --device <ESP32 IP>
 ```
 
 OTA: tarda ~1 min; el ESP reinicia. Los BMS no se tocan (sus ajustes viven en los JK).
@@ -60,7 +60,7 @@ El YAML está en esta misma rama. Es del 18-ago y necesita ESPHome **2026.7.4** 
 y dejar el firmware compilado ANTES de flashear la 1.8.2.
 
 ```
-esphome run YamBMS_Etxea_CANDIDATE_v1.7.1.yaml --device 172.26.1.77
+esphome run YamBMS_Etxea_CANDIDATE_v1.7.1.yaml --device <ESP32 IP>
 ```
 
 Si la OTA no arranca (no vuelve a la red en 2-3 min): cable USB y el mismo comando con

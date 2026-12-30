@@ -25,6 +25,9 @@ export GIT_CONFIG_COUNT=$((n + 1)) "GIT_CONFIG_KEY_$n=url.file://$work/pkg.inste
 for name in $(grep -rhoE '!secret \w+' --include='*.yaml' . | cut -d' ' -f2 | sort -u); do
   case $name in
     domain) echo "$name: .local" ;;
+    *_static_ip) echo "$name: 192.0.2.10" ;;
+    *_gateway) echo "$name: 192.0.2.1" ;;
+    *_subnet) echo "$name: 255.255.255.0" ;;
     *) echo "$name: test-value" ;;
   esac
 done > secrets.yaml
