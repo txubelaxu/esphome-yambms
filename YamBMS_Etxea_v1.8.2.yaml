@@ -37,7 +37,8 @@
 #
 # rc48: lectura corta de los JK, cuenta atrás de su corte por exceso de corriente (con bajada de la
 # descarga), vigilancia de sus ajustes y medida de conexiones guardada (documents/README/JK_watch.md).
-# Rollback de firmware: rc44 (tag `etxea-1.8.2-rc44`).
+# rc53: caja negra de los JK y su panel en el propio ESP32, en /jk (mismo documento).
+# Rollback de firmware: rc48 (tag `etxea-1.8.2-rc48`).
 
 wifi:
   ssid: !secret wifi_ssid
@@ -64,7 +65,7 @@ substitutions:
   hostname: 'yambms'
   name: ''
   yambms_id: '1'
-  yambms_build: '-rc48'   # versión de prueba que se ve en Home Assistant (igual que el tag)
+  yambms_build: '-rc53'   # versión de prueba que se ve en Home Assistant (igual que el tag)
   yambms_name: 'YamBMS 1'
   yambms_update_interval: '1s'
   yambms_input_number_mode: 'slider'
@@ -118,7 +119,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc48
+    ref: etxea-1.8.2-rc53
     refresh: 0min
     files:
 
@@ -162,6 +163,12 @@ packages:
           bms_settings_changed_name: 'ajustes cambiados'
           bms_settings_different_name: 'ajustes distintos del banco 1'
           bms_accept_settings_name: 'dar por buenos los ajustes'
+      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'   # caja negra: el último minuto, si pasa algo
+        vars:
+          bms_id: '1'
+          bms_last_incident_name: 'último incidente'
+          bms_log_incidents_name: 'ver los incidentes en el registro'
+          bms_record_incident_name: 'grabar un incidente ahora'
       # BMS 2
       - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
         vars:
@@ -186,11 +193,20 @@ packages:
           bms_settings_changed_name: 'ajustes cambiados'
           bms_settings_different_name: 'ajustes distintos del banco 1'
           bms_accept_settings_name: 'dar por buenos los ajustes'
+      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'   # caja negra: el último minuto, si pasa algo
+        vars:
+          bms_id: '2'
+          bms_last_incident_name: 'último incidente'
+          bms_log_incidents_name: 'ver los incidentes en el registro'
+          bms_record_incident_name: 'grabar un incidente ahora'
 
       # YamBMS
       - path: 'packages/yambms/yambms.yaml'
       # Si un JK pasa de su límite 5 s, menos descarga para que la calle ponga el resto
       - path: 'packages/yambms/yambms_overcurrent_relief_JK_RS485.yaml'
+
+      # Página de solo lectura con los JK: http://<dirección del ESP32>/jk
+      - path: 'packages/yambms/yambms_panel_JK_RS485.yaml'
 
       # CAN bus al Victron
       - path: 'packages/yambms/yambms_canbus.yaml'

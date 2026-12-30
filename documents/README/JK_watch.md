@@ -1,4 +1,4 @@
-# Watch of the JK-PB: fast current, cut-off countdown and settings
+# Watch of the JK-PB: fast current, cut-off countdown, settings, incidents and panel
 
 > [!NOTE]
 > These functions belong to the [txubelaxu](https://github.com/txubelaxu/esphome-yambms) fork and need its component [esphome-jk-bms](https://github.com/txubelaxu/esphome-jk-bms). They only work with JK-PB over RS485 and the ESP as MASTER (mode 2).
@@ -25,7 +25,7 @@ With `yambms_overcurrent_relief_JK_RS485.yaml`, YamBMS also asks the inverter fo
 > [!WARNING]
 > - It only helps if something else can supply the rest, such as the grid. In a power cut only the warning is left.
 > - The grid then supplies more power: check the input current limit of the inverter.
-> - Tested in simulation, not yet with a real overcurrent.
+> - Tested in simulation, not yet with a real overcurrent. What it relies on has been seen in a real peak: the inverter went down to the discharge limit in about 7 s and the grid supplied the rest.
 
 ## Settings
 
@@ -36,6 +36,19 @@ With `yambms_overcurrent_relief_JK_RS485.yaml`, YamBMS also asks the inverter fo
 | `accept the settings` | button: the present ones are right |
 
 The settings are saved in the ESP the first time they are read. A value counts once it is read twice in a row. The charge and float times are only read every 5 minutes.
+
+## Recorder of incidents
+
+Like the black box of a plane. With `bms_incidents_JK_RS485.yaml` the ESP32 keeps the last minute of each BMS, and saves it when there is a new alarm, charge or discharge goes off, a BMS stops answering or an overcurrent lasts too long. The last 3 of each BMS survive a restart. `last incident` says what happened, and a button writes every reading in the log. [Details](https://github.com/txubelaxu/esphome-jk-bms/blob/main/components/jk_rs485_bms/README.md#recorder-of-incidents)
+
+Tried with incidents asked for by hand, not yet with a real cut-off.
+
+## Panel in the ESP32
+
+With `yambms_panel_JK_RS485.yaml`, `http://<address of the ESP32>/jk` shows all the JK-PB live: every cell with its extra resistance, charts, the countdown and the recorded incidents. It is read only and needs neither Home Assistant nor Internet. [Details](https://github.com/txubelaxu/esphome-jk-bms/blob/main/components/jk_rs485_web/README.md)
+
+> [!WARNING]
+> It has no password of its own: whoever is in your network can see it. With `yambms_web_server.yaml` it uses its password.
 
 ## How to load it
 
@@ -48,6 +61,10 @@ The settings are saved in the ESP the first time they are read. A value counts o
       - path: 'packages/bms/bms_watch_JK_RS485.yaml'
         vars:
           bms_id: '1'
+      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'
+        vars:
+          bms_id: '1'
       # ... and once, after YamBMS:
+      - path: 'packages/yambms/yambms_panel_JK_RS485.yaml'
       - path: 'packages/yambms/yambms_overcurrent_relief_JK_RS485.yaml'
 ```
