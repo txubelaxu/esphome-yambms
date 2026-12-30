@@ -362,7 +362,8 @@ int main() {
   check("no alarm is 0", jk_alarms(0) == 0);
   check("cell OVP and UVP", jk_alarms(0x10) == 0x02 && jk_alarms(0x800) == 0x04);
   check("charging too cold: low temperature charge alarm", jk_alarms(0x200) == 0x40);
-  check("discharge that does not turn on: internal alarm", jk_alarms(0x100000) == 0x800);
+  check("discharge that does not turn on, faults of the switches: contactor alarm", jk_alarms(0x100000) == 0x200 && jk_alarms(0x10000) == 0x200 && jk_alarms(0x20000) == 0x200);
+  check("PLC module: internal alarm", jk_alarms(0x800000) == 0x800);
   check("second level alarms: SCP release, OCP II and III, discharge too cold", jk_bits(1u << 24) == 0x400 &&
         jk_bits(1u << 25) == 0x80 && jk_bits(1u << 26) == 0x80 && jk_bits(1u << 27) == 0x10 && jk_bits(1u << 28) == 0);
   check("cell OVP is kept together with OCP III", jk_bits(1u << 26 | 0x11) == 0x882);
