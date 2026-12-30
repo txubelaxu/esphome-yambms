@@ -30,6 +30,8 @@ static int var_bms_counter = 2, var_to_combine_bms_counter = 2;
 static std::string var_tb_status = "Off";
 struct Clock { bool is_valid() const { return true; } time_t timestamp; Clock utcnow() { return *this; } } my_time{1766570000};
 static Bin switch_float, switch_force_bulk, switch_eoc_timer, switch_charging, charging_allowed, discharging_allowed, equalizing, requested_force_charge;
+static Num max_charge_current{160};
+static float var_auto_temperature_ccl = 0;
 static Num bulk_voltage, rebulk_voltage, cell_count, max_cell_voltage, min_cell_voltage, total_voltage, current, battery_capacity, battery_soc, rebulk_soc, rebulk_days, requested_discharge_voltage, requested_charge_voltage, requested_charge_current, requested_discharge_current;
 static float var_cell_min_charge_v = 3.37f, var_cell_max_charge_v = 3.65f;
 static bool var_eoc = false, var_force_float = false, var_rebulk_days_active = false, var_bms_charging_logic = false;
@@ -55,6 +57,7 @@ static void step() {
   instruction = charging_instruction;
   {
     float requested_charge_voltage;
+    const int comm_interfaces_count = 1;
     /*CVL*/
     cvl = requested_charge_voltage;
   }
@@ -367,5 +370,22 @@ int main() {
   check("second level alarms: SCP release, OCP II and III, discharge too cold", jk_bits(1u << 24) == 0x400 &&
         jk_bits(1u << 25) == 0x80 && jk_bits(1u << 26) == 0x80 && jk_bits(1u << 27) == 0x10 && jk_bits(1u << 28) == 0);
   check("cell OVP is kept together with OCP III", jk_bits(1u << 26 | 0x11) == 0x882);
+  // Too cold or too hot to charge: the voltage of Stop, for the inverters that do not follow a CCL of 0 A
+  {
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
+    const auto volts = [&](const char *status, float derating) { var_charge_status = status; var_auto_temperature_ccl = derating; run(1); return cvl; };
+    switch_top_balance.state = false; charging_allowed.state = switch_charging.state = switch_float.state = true;
+    max_charge_current.state = 160; battery(3.30f, 0, 50);
+    const float bulk = volts("Bulk", 0);
+    check("cold: normal voltage while some current is allowed", bulk > 55 && near(volts("Bulk", -100), bulk) && near(volts("Bulk", -159), bulk));
+    check("cold: 51.5 V in Bulk when no current is allowed", near(volts("Bulk", -160), 51.5f) && instruction == "Bulk");
+    check("cold: the same if it is rounded to 0 A", near(volts("Bulk", -159.6f), 51.5f));
+    check("cold: the voltage comes back with the temperature", near(volts("Bulk", -150), bulk));
+    var_auto_custom_cvl = -5; check("cold: a lower voltage is kept", near(volts("Bulk", -160), bulk - 5)); var_auto_custom_cvl = 0;
+    max_charge_current.state = 0;
+    check("a full BMS with a limit of 0 A keeps its voltage", near(volts("Bulk", 0), bulk));
+    max_charge_current.state = NAN; check("nothing changes without data", near(volts("Bulk", 0), bulk));
+    max_charge_current.state = 160; var_auto_temperature_ccl = 0;
+  }
   return failures;
 }
