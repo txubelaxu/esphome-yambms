@@ -4,6 +4,8 @@ Newest first. The changes of YamBMS itself are in [its changelog](documents/READ
 
 ## v1.8.2-jk.3
 
+With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphome-jk-bms/blob/main/CHANGELOG.md).
+
 **New**
 - **[Internal resistance of each bank](documents/README/JK_watch.md#internal-resistance-of-each-bank)**, in mΩ, measured by the ESP32 in normal use.
 - **[Optional functions](README.md#optional-functions)** with one line each in `substitutions`, for all the BMSs at once. Without the line, they are off. The packages that did it one by one still work.
