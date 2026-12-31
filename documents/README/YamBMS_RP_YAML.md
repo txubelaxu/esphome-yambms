@@ -89,7 +89,7 @@ You can import multiple remote packages (3 in this example) without having to re
 
 ```YAML
   remote_packages:
-    url: https://github.com/Sleeper85/esphome-yambms
+    url: https://github.com/txubelaxu/esphome-yambms
     ref: main
     refresh: 0s
     files:
@@ -469,7 +469,7 @@ You can keep the default configuration and adapt the `canbus` node on which the 
 
 ```YAML
   canbus:
-    url: https://github.com/Sleeper85/esphome-yambms
+    url: https://github.com/txubelaxu/esphome-yambms
     ref: main
     refresh: 0s
     files:
@@ -514,7 +514,7 @@ You can keep the default configuration and adapt the `uart` port on which the co
 
 ```YAML
   rs485_1:
-    url: https://github.com/Sleeper85/esphome-yambms
+    url: https://github.com/txubelaxu/esphome-yambms
     ref: main
     refresh: 0s
     files:
@@ -544,7 +544,7 @@ The `debug` package will add useful information to refer to if problems occur.
 
 ```YAML
   debug:
-    url: https://github.com/Sleeper85/esphome-yambms
+    url: https://github.com/txubelaxu/esphome-yambms
     ref: main
     refresh: 0s
     files:

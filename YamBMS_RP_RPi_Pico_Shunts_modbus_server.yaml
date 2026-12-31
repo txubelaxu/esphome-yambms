@@ -54,11 +54,11 @@ substitutions:
 # | Packages                             |
 # +--------------------------------------+
 
-# PLEASE READ : https://github.com/Sleeper85/esphome-yambms/blob/main/documents/README/YamBMS_RP_YAML.md
+# PLEASE READ : https://github.com/txubelaxu/esphome-yambms/blob/main/documents/README/YamBMS_RP_YAML.md
 
 packages:
   remote_packages:
-    url: https://github.com/Sleeper85/esphome-yambms
+    url: https://github.com/txubelaxu/esphome-yambms
     ref: main
     refresh: 60min
     files:

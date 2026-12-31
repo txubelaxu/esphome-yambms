@@ -158,7 +158,7 @@ substitutions:
   # | Advanced options                     |
   # +--------------------------------------+
   # Increase the `loop_task_stack_size` value for a large number of BMS
-  # See https://github.com/Sleeper85/esphome-yambms/blob/main/documents/README/LOOP_TASK_STACK.md before changing
+  # See https://github.com/txubelaxu/esphome-yambms/blob/main/documents/README/LOOP_TASK_STACK.md before changing
   loop_task_stack_size: "8192" # 8192 / 16384 / 32768 bytes
 
 
@@ -167,12 +167,12 @@ substitutions:
 # | Packages                             |
 # +--------------------------------------+
 
-# PLEASE READ : https://github.com/Sleeper85/esphome-yambms/blob/main/documents/README/YamBMS_RP_YAML.md
+# PLEASE READ : https://github.com/txubelaxu/esphome-yambms/blob/main/documents/README/YamBMS_RP_YAML.md
 
 packages:
   remote_packages:
-    url: https://github.com/Sleeper85/esphome-yambms
-    ref: dev
+    url: https://github.com/txubelaxu/esphome-yambms
+    ref: main
     refresh: 0s
     files:
 

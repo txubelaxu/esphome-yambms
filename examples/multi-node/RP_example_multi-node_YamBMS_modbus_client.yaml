@@ -26,7 +26,7 @@
 packages:
 
   yambms_modbus_client:
-    url: https://github.com/Sleeper85/esphome-yambms
+    url: https://github.com/txubelaxu/esphome-yambms
     ref: main
     refresh: 0s
     files:

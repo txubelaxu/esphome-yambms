@@ -159,7 +159,7 @@ substitutions:
   # | Advanced options                     |
   # +--------------------------------------+
   # Increase the `loop_task_stack_size` value for a large number of BMS / entities
-  # See https://github.com/Sleeper85/esphome-yambms/blob/main/documents/README/LOOP_TASK_STACK.md before changing
+  # See https://github.com/txubelaxu/esphome-yambms/blob/main/documents/README/LOOP_TASK_STACK.md before changing
   loop_task_stack_size: "8192" # 8192 / 16384 / 32768 bytes
   # +--------------------------------------+
   # | UART expander WK2168                 |
@@ -179,7 +179,7 @@ substitutions:
 # | Packages                             |
 # +--------------------------------------+
 
-# PLEASE READ : https://github.com/Sleeper85/esphome-yambms/blob/main/documents/README/YamBMS_LP_YAML.md
+# PLEASE READ : https://github.com/txubelaxu/esphome-yambms/blob/main/documents/README/YamBMS_LP_YAML.md
 
 packages:
 

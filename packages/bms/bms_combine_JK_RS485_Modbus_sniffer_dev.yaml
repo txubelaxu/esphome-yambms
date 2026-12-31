@@ -1,5 +1,5 @@
-# Updated : 2026.11.19
-# Version : 1.3.6
+# Updated : 2026.12.31
+# Version : 1.3.8
 # GitHub  : https://github.com/txubelaxu/esphome-jk-bms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -36,9 +36,9 @@ logger:
 # +--------------------------------------+
 
 external_components:
-  - source: github://Sleeper85/esphome-jk-rs485-bms@dev
+  - source: github://txubelaxu/esphome-jk-bms@main  # [Etxea] own fork, last changes
     refresh: 0s
-    components: [ jk_rs485_sniffer , jk_rs485_bms ]
+    components: [ jk_rs485_sniffer , jk_rs485_bms , jk_rs485_web ]
   # - source:
   #     type: local
   #     path: ../esphome-jk-rs485-bms/components
@@ -47,6 +47,14 @@ jk_rs485_sniffer:
   - id: ${sniffer_id}
     rx_timeout: 500ms
     uart_id: ${sniffer_uart_id}
+    # [Etxea] Polling times, set from the vars of the main config
+    cell_info_interval: ${sniffer_cell_info_interval | default('5s')}
+    settings_interval: ${sniffer_settings_interval | default('10s')}
+    poll_interval: ${sniffer_poll_interval | default('750ms')}
+    bms_poll_gap: ${sniffer_bms_poll_gap | default('2500ms')}
+    silence_after_answer: ${sniffer_silence_after_answer | default('100ms')}
+    # Short reads of current, voltage, SOC and alarms between the complete answers ('500ms' for example). 0s: disabled
+    live_interval: ${sniffer_live_interval | default('0s')}
 
 # +--------------------------------------+
 # | Component entities                   |
@@ -64,3 +72,89 @@ switch:
       - lambda: id(${sniffer_id}).set_broadcast_changes_to_all_bms(true);
     turn_off_action:
       - lambda: id(${sniffer_id}).set_broadcast_changes_to_all_bms(false);
+
+# [Etxea] Result of the setting changes sent to the BMSs (since the last restart)
+sensor:
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Writes verified"
+    icon: "mdi:check-circle-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(${sniffer_id}).get_writes_verified();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Writes sent again"
+    icon: "mdi:refresh"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(${sniffer_id}).get_writes_retried();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Writes failed"
+    icon: "mdi:alert-circle-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(${sniffer_id}).get_writes_failed();
+  # [Etxea] Quality of the RS485 bus (since the last restart)
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Frames received"
+    icon: "mdi:message-check-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_frames_received();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Frames damaged"
+    icon: "mdi:message-off-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_frames_damaged();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Requests unanswered"
+    icon: "mdi:message-question-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_polls_unanswered();
+  # Only with sniffer_live_interval
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Short reads received"
+    icon: "mdi:message-flash-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_live_received();
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Short reads unanswered"
+    icon: "mdi:message-question-outline"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(${sniffer_id}).get_live_unanswered();
+
+text_sensor:
+  - platform: template
+    device_id: sniffer_${sniffer_uart_id}
+    name: "Last failed write"
+    icon: "mdi:message-alert-outline"
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: return id(${sniffer_id}).get_last_failed_write();

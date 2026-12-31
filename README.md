@@ -36,8 +36,7 @@
 
 ### Start
 
-> [!IMPORTANT]
-> The `YamBMS_RP_*.yaml` files and the examples download the packages of the original project. To use this fork, change `url` and `ref`:
+All the examples load the packages of this fork, and the ones for JK over RS485 load its component, [esphome-jk-bms](https://github.com/txubelaxu/esphome-jk-bms). Bluetooth and UART use the one of [syssi](https://github.com/syssi/esphome-jk-bms). They follow `main`. To stay in a version that does not change:
 
 ```yaml
 packages:
