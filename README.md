@@ -15,8 +15,20 @@
 
 ## What this fork adds
 
+### An oscilloscope for your battery, and its internal resistance
+
+<img src="HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/analytics.png" width="820" alt="Analytics in Home Assistant: oscilloscope, internal resistance, current share and weakest cell, with sample data">
+
+- **[Oscilloscope](HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/#analytics)** in Home Assistant: current, voltage and cells of the last 2 or 15 minutes, with [fast readings](documents/README/JK_watch.md#short-reads). Every 0.4 s in the ESP32, and up to once per second in Home Assistant. You see what the battery does when the oven or the heat pump starts.
+- **[Internal resistance of each bank](documents/README/JK_watch.md#internal-resistance-of-each-bank)**, in mΩ, measured in normal use each time that the current jumps. If it rises over the months at the same temperature, the bank is ageing or a connection is getting loose.
+- **Weakest cell and current share**: which cell is always the first to go down or up, and whether each bank gives its part.
+
+The BMS does not give this resistance. The ESP32 calculates it, and nothing is written to the BMS.
+
+### And also
+
 **Find problems before they stop you**
-- [Badly connected cells](packages/bms/bms_connection_check_JK_RS485.yaml): the extra resistance of each connection, measured in normal use, and the resistance of the whole bank.
+- [Badly connected cells](packages/bms/bms_connection_check_JK_RS485.yaml): the extra resistance of each connection, measured in normal use.
 - [Recorder of incidents](documents/README/JK_watch.md#recorder-of-incidents): the last minute of each BMS, saved in the ESP32 when something happens.
 - [Changed settings](documents/README/JK_watch.md#settings): a warning if someone changes a BMS from outside, or if two BMSs are not the same.
 - [Countdown](documents/README/JK_watch.md#countdown-to-the-overcurrent-cut-off) to the overcurrent cut-off.
@@ -45,24 +57,25 @@ packages:
     ref: v1.8.2-jk.2
 ```
 
-**Two JK-PB and a Victron?** Take [YamBMS_JK-PB_x2_Victron.yaml](YamBMS_JK-PB_x2_Victron.yaml): it is short, has the functions of this fork, and marks with `<--` the lines to look at.
+**Two JK-PB and a Victron?** Take [YamBMS_JK-PB_x2_Victron.yaml](YamBMS_JK-PB_x2_Victron.yaml): it is short, has the functions of this fork, and marks with `<--` the lines to look at. For the rest, start from [YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml](YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml).
 
-For the rest, start from [YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml](YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml) and add to `files` what you want:
+### Optional functions
+
+Each one is a line in `substitutions`, for all the BMSs at once. **Without the line, it is off**: it is not compiled and has no entities. They are for JK-PB over RS485.
 
 ```yaml
-      # Once per BMS, after the BMS
-      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'
-        vars:
-          bms_id: '1'
-      - path: 'packages/bms/bms_watch_JK_RS485.yaml'
-        vars:
-          bms_id: '1'
-      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'
-        vars:
-          bms_id: '1'
-      # Only once, after yambms.yaml
-      - path: 'packages/yambms/yambms_panel_JK_RS485.yaml'
+substitutions:
+  function_connections: 'yes'        # internal resistance of each bank, and badly connected cells
+  function_watch: 'yes'              # countdown to the overcurrent cut-off, and settings changed elsewhere
+  function_incidents: 'yes'          # the last minute, saved when something happens
+  function_panel: 'yes'              # page at http://<address of the ESP32>/jk, without password
+  function_overcurrent_relief: 'no'  # less discharge before a JK cuts off. The grid has to be able to give the rest
+  sniffer_live_interval: '500ms'     # fast readings, for the oscilloscope and the internal resistance. '0s': none
 ```
+
+They take little: with all of them, two JK-PB and an ESP32-S3, half of the memory is free.
+
+If you already load `bms_watch_JK_RS485.yaml` and the other packages one by one, they go on working. Do not use both ways for the same function.
 
 The real capacity needs `bms_combine_JK_RS485_Modbus_bms_full.yaml`. A complete example, with comments in Spanish: [YamBMS_Etxea_v1.8.2.yaml](YamBMS_Etxea_v1.8.2.yaml). Its values are the ones of one installation, not defaults.
 
@@ -71,6 +84,7 @@ The real capacity needs `bms_combine_JK_RS485_Modbus_bms_full.yaml`. A complete 
 | | |
 |---|---|
 | Every day | two JK-PB2A16S20P (HW 14A, SW 14.26), an ESP32-S3 and Victron MultiPlus-II over CAN |
+| New | the internal resistance: tested with 16 hours of real data, and running in one installation since 31 December 2026 |
 | Only in simulation | the discharge reduction before an overcurrent cut-off |
 | Not tested here | JK-B, other BMSs and other inverters |
 

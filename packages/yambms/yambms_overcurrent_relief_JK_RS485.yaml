@@ -23,7 +23,7 @@
 # [Etxea] Less discharge when a JK-PB is about to cut off for overcurrent
 # See documents/README/JK_watch.md
 #
-# Load this package once. It needs bms_combine_JK_RS485_Modbus_sniffer.yaml and uses the custom DCL
+# `function_overcurrent_relief: 'yes'` in `substitutions` loads it. Or load it yourself once. It needs bms_combine_JK_RS485_Modbus_sniffer.yaml and uses the custom DCL
 # function of YamBMS, so it cannot be used together with another custom DCL.
 
 substitutions:

@@ -18,6 +18,7 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
 
 packages:
+  bms_functions: !include bms_functions_JK_RS485.yaml  # [Etxea] optional, all off by default
   bms_sensors: !include bms_sensors_JK_RS485_Modbus_bms_standard.yaml
   bms_combine: !include
     file: bms_combine.yaml

@@ -20,7 +20,7 @@
 # [Etxea] Recorder of incidents of a JK-PB: its last minute, saved in the ESP32 when something happens
 # See documents/README/JK_watch.md
 #
-# Load this package once per BMS, after bms_combine_JK_RS485_Modbus_bms_*.yaml, with its `bms_id`.
+# `function_incidents: 'yes'` in `substitutions` loads it for every BMS. Or load it yourself once per BMS, after bms_combine_JK_RS485_Modbus_bms_*.yaml, with its `bms_id`.
 # The names of the entities can be changed with the vars below.
 
 text_sensor:

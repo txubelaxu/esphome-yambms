@@ -64,6 +64,14 @@ api:
   reboot_timeout: 0s
 
 substitutions:
+  # ---------- FUNCIONES OPTATIVAS: 'yes' la compila; 'no', o sin la línea, no está en el ESP32 ----------
+  function_connections: 'yes'         # resistencia de cada banco y celdas mal conectadas
+  function_watch: 'yes'               # cuenta atrás del corte por corriente y vigilancia de ajustes
+  function_incidents: 'yes'           # caja negra: el último minuto, si pasa algo
+  function_panel: 'yes'               # página http://<dirección del ESP32>/jk
+  function_overcurrent_relief: 'yes'  # menos descarga si un JK pasa de su límite 5 s, y la calle pone el resto
+  sniffer_live_interval: '500ms'      # lecturas rápidas de corriente, tensión, SOC y alarmas; '0s' las quita
+  # --------------------------------------------------------------------------------------------------
   friendly_name : 'YamBMS'
   hostname: 'yambms'
   name: ''
@@ -138,7 +146,6 @@ packages:
           sniffer_settings_interval: '30s'   # ajustes; tras una orden se releen enseguida
           sniffer_poll_interval: '100ms'     # mínimo entre dos preguntas
           sniffer_bms_poll_gap: '500ms'      # mínimo entre dos preguntas al mismo BMS
-          sniffer_live_interval: '500ms'     # lectura corta de corriente, tensión, SOC y alarmas
       # BMS 1
       - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
         vars:
@@ -153,22 +160,13 @@ packages:
           bms_previous_cycle_ah: '73391.9'
           bms_previous_cycles: '242.5'
           bms_status_led_id: 'esp_light'
-      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'   # celdas con mala conexión
-        vars:
-          bms_id: '1'
+          # Nombres de las funciones optativas: Home Assistant los usa en sus avisos
           bms_measure_connections_name: 'medir de nuevo las conexiones'
-      - path: 'packages/bms/bms_watch_JK_RS485.yaml'   # corte por corriente y cambios de ajustes
-        vars:
-          bms_id: '1'
-          # Home Assistant usa estos nombres en sus avisos
           bms_overcurrent_time_left_name: 'tiempo hasta el corte por corriente'
           bms_overcurrent_warning_name: 'aviso de corte por corriente'
           bms_settings_changed_name: 'ajustes cambiados'
           bms_settings_different_name: 'ajustes distintos del banco 1'
           bms_accept_settings_name: 'dar por buenos los ajustes'
-      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'   # caja negra: el último minuto, si pasa algo
-        vars:
-          bms_id: '1'
           bms_last_incident_name: 'último incidente'
           bms_log_incidents_name: 'ver los incidentes en el registro'
           bms_record_incident_name: 'grabar un incidente ahora'
@@ -183,35 +181,22 @@ packages:
           bms_previous_cycle_ah: '68916.3'
           bms_previous_cycles: '228.2'
           bms_status_led_id: 'esp_light'
-      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'   # celdas con mala conexión
-        vars:
-          bms_id: '2'
+          # Nombres de las funciones optativas: Home Assistant los usa en sus avisos
           bms_measure_connections_name: 'medir de nuevo las conexiones'
-      - path: 'packages/bms/bms_watch_JK_RS485.yaml'   # corte por corriente y cambios de ajustes
-        vars:
-          bms_id: '2'
-          # Home Assistant usa estos nombres en sus avisos
           bms_overcurrent_time_left_name: 'tiempo hasta el corte por corriente'
           bms_overcurrent_warning_name: 'aviso de corte por corriente'
           bms_settings_changed_name: 'ajustes cambiados'
           bms_settings_different_name: 'ajustes distintos del banco 1'
           bms_accept_settings_name: 'dar por buenos los ajustes'
-      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'   # caja negra: el último minuto, si pasa algo
-        vars:
-          bms_id: '2'
           bms_last_incident_name: 'último incidente'
           bms_log_incidents_name: 'ver los incidentes en el registro'
           bms_record_incident_name: 'grabar un incidente ahora'
 
       # YamBMS
       - path: 'packages/yambms/yambms.yaml'
-      # Si un JK pasa de su límite 5 s, menos descarga para que la calle ponga el resto
-      - path: 'packages/yambms/yambms_overcurrent_relief_JK_RS485.yaml'
 
       # Números de celda a Home Assistant: como mucho cada 5 s
       - path: 'packages/yambms/yambms_ha_limit.yaml'
-      # Página de solo lectura con los JK: http://<dirección del ESP32>/jk
-      - path: 'packages/yambms/yambms_panel_JK_RS485.yaml'
 
       # CAN bus al Victron
       - path: 'packages/yambms/yambms_canbus.yaml'

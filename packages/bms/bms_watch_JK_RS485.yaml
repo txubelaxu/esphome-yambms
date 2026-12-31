@@ -23,7 +23,7 @@
 # [Etxea] Countdown to the overcurrent cut-off of a JK-PB and watch of its settings
 # See documents/README/JK_watch.md
 #
-# Load this package once per BMS, after bms_combine_JK_RS485_Modbus_bms_*.yaml, with its `bms_id`.
+# `function_watch: 'yes'` in `substitutions` loads it for every BMS. Or load it yourself once per BMS, after bms_combine_JK_RS485_Modbus_bms_*.yaml, with its `bms_id`.
 # The names of the entities can be changed with the vars below.
 
 sensor:

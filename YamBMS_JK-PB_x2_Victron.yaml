@@ -37,6 +37,16 @@ substitutions:
   yambms_update_interval: '1s'
   yambms_input_number_mode: 'box'
 
+  # ---------- OPTIONAL functions of this fork, only for JK-PB. 'yes' to have it ----------
+  # With 'no', or without the line, it is not compiled and it takes nothing from the ESP32
+  function_connections: 'yes'        # internal resistance of each bank, and badly connected cells
+  function_watch: 'yes'              # countdown to the overcurrent cut-off, and settings changed elsewhere
+  function_incidents: 'yes'          # the last minute, saved when something happens
+  function_panel: 'yes'              # page at http://<address of the ESP32>/jk, without password
+  function_overcurrent_relief: 'no'  # less discharge before a JK cuts off. The grid has to be able to give the rest
+  sniffer_live_interval: '500ms'     # '500ms': fast readings, for the oscilloscope and the internal resistance. '0s': none
+  # ----------------------------------------------------------------------------------------
+
   # Battery
   yambms_battery_chemistry: '1'      # 1: LFP
   yambms_cell_count: '16'
@@ -102,15 +112,6 @@ packages:
           bms_id: '1'
           bms_name: 'JK-BMS 1'
           bms_address: '0x01'
-      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'   # badly connected cells
-        vars:
-          bms_id: '1'
-      - path: 'packages/bms/bms_watch_JK_RS485.yaml'              # countdown to the cut-off and changed settings
-        vars:
-          bms_id: '1'
-      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'          # the last minute, saved when something happens
-        vars:
-          bms_id: '1'
 
       # BMS 2. For a third one, copy this part and change the 2 to 3
       - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
@@ -118,19 +119,9 @@ packages:
           bms_id: '2'
           bms_name: 'JK-BMS 2'
           bms_address: '0x02'
-      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'
-        vars:
-          bms_id: '2'
-      - path: 'packages/bms/bms_watch_JK_RS485.yaml'
-        vars:
-          bms_id: '2'
-      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'
-        vars:
-          bms_id: '2'
 
-      # YamBMS, and the page http://<address of the ESP32>/jk
+      # YamBMS
       - path: 'packages/yambms/yambms.yaml'
-      - path: 'packages/yambms/yambms_panel_JK_RS485.yaml'
 
       # CAN bus to the Cerbo GX
       - path: 'packages/yambms/yambms_canbus.yaml'

@@ -149,6 +149,15 @@ substitutions:
   # | BMS Settings                         |
   # +--------------------------------------+
   bms_update_interval: '3s'    # frequency at which BMS data is refreshed, going below '3s' can cause problems
+  # ---------- OPTIONAL functions of this fork, only for JK-PB. 'yes' to have it ----------
+  # With 'no', or without the line, it is not compiled and it takes nothing from the ESP32
+  function_connections: 'no'         # internal resistance of each bank, and badly connected cells
+  function_watch: 'no'               # countdown to the overcurrent cut-off, and settings changed elsewhere
+  function_incidents: 'no'           # the last minute, saved when something happens
+  function_panel: 'no'               # page at http://<address of the ESP32>/jk, without password
+  function_overcurrent_relief: 'no'  # less discharge before a JK cuts off. The grid has to be able to give the rest
+  sniffer_live_interval: '0s'        # '500ms': fast readings, for the oscilloscope and the internal resistance. '0s': none
+  # ----------------------------------------------------------------------------------------
   # +--------------------------------------+
   # | Health & LED Assignment Logs         |
   # +--------------------------------------+

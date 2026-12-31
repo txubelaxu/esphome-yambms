@@ -71,8 +71,8 @@ Your own helpers and template sensors (create them, or point the dashboard to yo
 | `sensor.contracted_power_current_period` | contracted power for the current tariff period |
 | `sensor.solar_forecast_deviation_today` | solar forecast deviation today |
 
-The *Analytics* view uses the `battery resistance` of each JK, from
-[`bms_connection_check_JK_RS485.yaml`](../../packages/bms/bms_connection_check_JK_RS485.yaml), and these.
+The *Analytics* view uses the `battery resistance` of each JK, which needs `function_connections: 'yes'` and
+`sniffer_live_interval: '500ms'` ([optional functions](../../README.md#optional-functions)), and these.
 [`yambms_analytics.yaml`](yambms_analytics.yaml) creates them: copy it to the `packages` folder of Home Assistant.
 
 | Entity | Meaning |

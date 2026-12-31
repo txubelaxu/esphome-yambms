@@ -22,6 +22,8 @@ substitutions:
   sniffer_name: "JK sniffer"
 
 packages:
+  # [Etxea] optional, off by default: page at http://<address of the ESP32>/jk
+  panel: !include "${ {'yes': '../yambms/yambms_panel_JK_RS485.yaml', 'true': '../yambms/yambms_panel_JK_RS485.yaml', 'no': '../base/nothing.yaml', 'false': '../base/nothing.yaml'}[function_panel | default('no') | string | lower] }"
   modbus_sniffer: !include bms_base_sniffer_sub_device.yaml
   sniffer_uart: !include
     file: ../board/board_options_itf_${sniffer_uart_id}.yaml

@@ -20,7 +20,7 @@
 # [Etxea] Read only page of the JK-PB, served by the ESP32: http://<address of the ESP32>/jk
 # See documents/README/JK_watch.md
 #
-# Load this package once. It needs bms_combine_JK_RS485_Modbus_sniffer.yaml.
+# `function_panel: 'yes'` in `substitutions` loads it. Or load it yourself once. It needs bms_combine_JK_RS485_Modbus_sniffer.yaml.
 # It has no password, unless yambms_web_server.yaml is loaded too: then it uses the same one.
 
 jk_rs485_web:
