@@ -474,6 +474,15 @@ globals:
     type: time_t
     restore_value: true
     initial_value: ''
+  # [Etxea] A charge by days was stopped for a cell voltage : no other try for 20 hours
+  - id: yambms${yambms_id}_var_rebulk_days_tried
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: yambms${yambms_id}_var_rebulk_days_try_ms
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
   - id: yambms${yambms_id}_var_rebulk_days_active
     type: bool
     restore_value: no
@@ -1078,6 +1087,9 @@ interval:
               float cell_bulk_v = (id(yambms${yambms_id}_bulk_voltage).state / id(yambms${yambms_id}_cell_count).state);
               float cell_rebulk_v = (id(yambms${yambms_id}_rebulk_voltage).state / id(yambms${yambms_id}_cell_count).state);
               float max_cell_v = id(yambms${yambms_id}_max_cell_voltage).state;
+              // [Etxea] The rebulk rules below write "Bulk" over "Cut-Off" on every pass of a charge that they
+              // started, and the Cut-Off logic puts it back further down : this is the phase of the last pass
+              const bool was_cutoff = (id(yambms${yambms_id}_var_charge_status) == "Cut-Off");
 
               // +-----------------------------------------------+
               // | Rebulk after N days since last full charge    |
@@ -1089,8 +1101,10 @@ interval:
               }
               else if (!id(yambms${yambms_id}_var_rebulk_days_active))     // Function enabled
               {
-                if (rebulk_days > 0)
+                // [Etxea] Not again for 20 hours after a try that was stopped (see `rebulk_days_stopped`)
+                if (rebulk_days > 0 && !(id(yambms${yambms_id}_var_rebulk_days_tried) && (millis() - id(yambms${yambms_id}_var_rebulk_days_try_ms) < 72000000UL)))
                 {
+                  id(yambms${yambms_id}_var_rebulk_days_tried) = false;
                   time_t last_eoc = id(yambms${yambms_id}_var_eoc_timestamp);
                   if (last_eoc > 0)
                   {
@@ -1194,6 +1208,16 @@ interval:
               static uint32_t ms_below_top_balance = ms_cell;
               const bool top_balance_too_high = too_high(${yambms_top_balance_max_cell_v}, ms_below_top_balance);
               static bool cell_stop = false;
+              // [Etxea] A charge by days that is stopped for a cell is the try of the day. Without this the
+              // rule above starts it again as soon as the cell is lower, over and over, and it never ends.
+              auto rebulk_days_stopped = [&]()
+              {
+                if (!id(yambms${yambms_id}_var_rebulk_days_active)) return;
+                id(yambms${yambms_id}_var_rebulk_days_active) = false;
+                id(yambms${yambms_id}_var_rebulk_days_tried) = true;
+                id(yambms${yambms_id}_var_rebulk_days_try_ms) = millis();
+                ESP_LOGW("yambms", "Full charge by days stopped : next try tomorrow");
+              };
               const float stop_v = ${yambms_stop_charge_cell_v};
               if (stop_v > 0 && too_high(stop_v, ms_below_stop))
               {
@@ -1275,6 +1299,7 @@ interval:
                 {
                   // The voltage goes down at once. Not recorded as a full charge.
                   id(yambms${yambms_id}_var_tb_status) = "Stopped: cell voltage too high";
+                  rebulk_days_stopped();
                   id(yambms${yambms_id}_switch_force_bulk).turn_off();
                   id(yambms${yambms_id}_switch_top_balance).turn_off();
                   id(yambms${yambms_id}_var_charge_status) = "Float";
@@ -1310,6 +1335,7 @@ interval:
               {
                 id(yambms${yambms_id}_var_abs_ms_held) = id(yambms${yambms_id}_var_abs_ms_wait) = id(yambms${yambms_id}_var_abs_full_bitmask) = 0;
                 id(yambms${yambms_id}_script_stop_timers).execute();
+                rebulk_days_stopped();
                 id(yambms${yambms_id}_switch_force_bulk).turn_off();
                 id(yambms${yambms_id}_var_charge_status) = "Float";
               }
@@ -1420,7 +1446,7 @@ interval:
                       (id(yambms${yambms_id}_var_tb_lowest_max_cell) >= (float) ${yambms_top_balance_hold_v}) &&
                       (id(yambms${yambms_id}_var_tb_highest_current) <= id(yambms${yambms_id}_top_balance_residual_current).state))
                     id(yambms${yambms_id}_var_abs_ms_held) += abs_elapsed;
-                  if (id(yambms${yambms_id}_var_charge_status) == "Cut-Off") id(yambms${yambms_id}_var_abs_ms_wait) += abs_elapsed;
+                  if (was_cutoff) id(yambms${yambms_id}_var_abs_ms_wait) += abs_elapsed;
                 }
                 const bool every_bms_full = __builtin_popcount(id(yambms${yambms_id}_var_abs_full_bitmask)) >= id(yambms${yambms_id}_var_bms_counter);
                 // Saved at most once per hour, not to wear the flash. The BMS do not have to be at 100% at the
@@ -1466,8 +1492,11 @@ interval:
                       id(yambms${yambms_id}_script_eoc_timer).execute();
                   }
                   // End Of Charge
-                  // Equalizing, or [Etxea] a BMS is not absorbed yet
-                  if (id(yambms${yambms_id}_equalizing).state || absorbing)
+                  // Equalizing, or [Etxea] a BMS is not absorbed yet. With the absorption enabled it is the one
+                  // that holds the charge, with its 60 minutes at most : the balancer of a JK goes on and off
+                  // for hours, and without the EOC timer the charge would not end. A long balance is for the
+                  // Top Balance.
+                  if ((id(yambms${yambms_id}_equalizing).state && absorption_ms <= 0) || absorbing)
                   {
                     // Stop cut-off timer
                     if (id(yambms${yambms_id}_script_cutoff_timer).is_running())
@@ -1594,7 +1623,8 @@ interval:
             {
               requested_charge_voltage = id(yambms${yambms_id}_bulk_voltage).state;
               // [Etxea] Top Balance : its own voltage, whatever the Bulk V. is
-              if (id(yambms${yambms_id}_switch_top_balance).state)
+              // Not with a BMS missing : its cells are not watched
+              if (id(yambms${yambms_id}_switch_top_balance).state && (id(yambms${yambms_id}_var_to_combine_bms_counter) >= id(yambms${yambms_id}_var_bms_counter)))
                 requested_charge_voltage = id(yambms${yambms_id}_top_balance_cell_v).state * ${yambms_cell_count};
             }
             // Float
@@ -1615,6 +1645,9 @@ interval:
             // Only for the temperature : a BMS that asks for 0 A because it is full keeps its voltage.
             {
               const float max_ccl = id(yambms${yambms_id}_max_charge_current).state;
+              // A fixed voltage, not the one of the battery : a limit that followed the battery would let the charge go on.
+              // With "feed-in of DC excess" enabled in a Victron ESS, a limit below the battery voltage may be
+              // taken as energy to give away : not tried.
               if (max_ccl > 0 && roundf((max_ccl + id(yambms${yambms_id}_var_auto_temperature_ccl)) / comm_interfaces_count) <= 0)
                 requested_charge_voltage = std::min(requested_charge_voltage, id(yambms${yambms_id}_var_cell_nominal_v) * ${yambms_cell_count});
             }

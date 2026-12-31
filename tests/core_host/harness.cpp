@@ -44,14 +44,16 @@ static Num max_charge_current{160};
 static float var_auto_temperature_ccl = 0;
 static Num bulk_voltage, rebulk_voltage, cell_count, max_cell_voltage, min_cell_voltage, total_voltage, current, battery_capacity, battery_soc, rebulk_soc, rebulk_days, requested_discharge_voltage, requested_charge_voltage, requested_charge_current, requested_discharge_current;
 static float var_cell_min_charge_v = 3.37f, var_cell_max_charge_v = 3.65f;
-static bool var_eoc = false, var_force_float = false, var_rebulk_days_active = false, var_bms_charging_logic = false;
+static bool var_eoc = false, var_force_float = false, var_rebulk_days_active = false, var_bms_charging_logic = false, var_rebulk_days_tried = false;
+static uint32_t var_rebulk_days_try_ms = 0;
 static time_t var_eoc_timestamp = 0;
 static std::string var_charge_status = "Init", var_charge_status_before_wait = "Init";
 static Bin switch_rotation, switch_auto_soc_limit;
 static bool var_rotation_ready = false, var_auto_soc_target_reached = false;
 static time_t var_rotation_first = 0, var_rotation_tb_last = 0;
 static Num rotation_top_balance_days{90}, charge_target_soc, days_to_top_balance, auto_soc_limit{80}, auto_soc_hysteresis{5}, auto_soc_ccl{1};
-static bool var_rotation_asked = false, var_rotation_balancing = false;
+static bool var_rotation_asked = false, var_rotation_balancing = false, var_rotation_forced = false;
+static Num days_to_full_charge;
 static Text charge_mode, rotation_status, auto_soc_limit_status;
 static Mode auto_soc_limit_mode;
 static int var_charge_current_step = 1, var_auto_ccl_functions_count = 9;
@@ -492,7 +494,7 @@ int main() {
   check("rotation: no Cut-Off in a usual charge", var_charge_status == "Float");
   switch_force_bulk.state = true; var_charge_status = "Cut-Off"; rotation();
   check("rotation: Force Bulk is respected", var_charge_status == "Cut-Off" && charge_target_soc.state == 100);
-  switch_force_bulk.state = false;
+  switch_force_bulk.state = false; var_charge_status = "Float"; rotation();
   my_time.valid = false; rotation();
   check("rotation: without a clock the days to the Top Balance are unknown", std::isnan(days_to_top_balance.state));
   my_time.valid = true; rotation();
@@ -506,6 +508,108 @@ int main() {
   check("rotation: off, the usual full charge", day_soc >= 99.9f && rotation_status.state == "Full charge" && charge_mode.state == "MAN" && charge_target_soc.state == 100);
   switch_auto_soc_limit.state = true; auto_soc_limit.state = 80; rotation();
   check("rotation: off, with a limit set by hand", charge_mode.state == "MAN" && charge_target_soc.state == 80 && rotation_status.state == "Normal: up to 80%");
+
+  // What the reviews of 31 December 2026 found, each one with the real code
+  auto setup = [] {
+    absorption_time.state = 30; top_balance_cell_v.state = 3.5f; top_balance_stable_time.state = 5; top_balance_residual_current.state = 2;
+    bulk_voltage.state = 55.2f; rebulk_voltage.state = 52.8f; rebulk_soc.state = 85; rebulk_days.state = 10; battery_capacity.state = 554;
+    switch_float.state = switch_charging.state = charging_allowed.state = discharging_allowed.state = true;
+    switch_force_bulk.state = switch_top_balance.state = switch_eoc_timer.state = requested_force_charge.state = equalizing.state = false;
+    var_bms_counter = var_to_combine_bms_counter = 2; var_tb_status = "Off"; var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp; restart();
+    var_eoc = false; switch_rotation.state = switch_auto_soc_limit.state = true; auto_soc_limit.state = 95; rotation_top_balance_days.state = 0;
+    var_rotation_forced = var_rotation_asked = var_rebulk_days_tried = var_auto_soc_target_reached = false; var_tb_unbalance = -0.005f; tb_starts = 0;
+    var_abs_ms_held = var_abs_ms_wait = var_abs_full_bitmask = 0; battery(3.30f, -20, 60); run(3); rotation(); };
+  auto tick = [](int s) { step(); soc_limit(); var_charge_current_step = 1; if (s % 10 == 0) rotation(); my_time.timestamp++; };
+  // Minutes at the top until the end of the charge, with these BMS full (bits) and the balancer of a BMS on or off
+  auto top_minutes = [&](int full_bits, bool balancer) {
+    battery(3.35f, 70, 90); var_tb_lowest_max_cell = 3.35f; var_tb_highest_current = 35; for (int s = 0; s < 30; s++) tick(s);
+    battery(3.452f, 2, 99); var_tb_lowest_max_cell = 3.451f; var_tb_highest_current = 1; equalizing.state = balancer;
+    for (int s = 0; s < 4 * 3600; s++) { var_abs_full_bitmask = full_bits; tick(s); if (var_eoc) return s / 60; }
+    return -1; };
+
+  setup(); var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400; rotation(); run(2);
+  { const bool due = var_rebulk_days_active; const int m = top_minutes(1, false);
+    printf("      full charge by days with a BMS that does not reach 100%%: over after %d min\n", m);
+    check("by days: a BMS that does not reach 100% ends the charge after 60 minutes", due && m >= 60 && m <= 63 && !var_rebulk_days_active);
+    for (int s = 0; s < 600; s++) tick(s);
+    check("by days: and no other try that day", !var_rebulk_days_active && var_charge_status == "Float" && charge_target_soc.state == 95); }
+  setup(); var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400; rotation(); run(2);
+  { const int m = top_minutes(3, true);
+    check("by days: the balancer of a BMS does not hold the end of the charge, the absorption does", m >= 30 && m <= 33); }
+  setup(); absorption_time.state = 0;
+  check("without the absorption the balancer holds it, as before", top_minutes(3, true) == -1);
+
+  setup(); var_all_full_timestamp = var_eoc_timestamp = 0; var_rotation_first = 0; one_day(0.012f);
+  { const float first_day = day_soc; const bool recorded = var_eoc_timestamp > 0; one_day(0.012f);
+    check("new installation: the first charge is a full one, the next ones are not", first_day >= 99.9f && recorded && day_soc < 98 && !var_rebulk_days_active); }
+
+  setup(); one_day(0.012f);
+  { const float usual = day_soc; const time_t before = var_eoc_timestamp; switch_force_bulk.state = true; one_day(0.012f);
+    check("Force Bulk: a full charge with its absorption, recorded", usual < 98 && day_soc >= 99.9f && var_eoc_timestamp != before && !switch_force_bulk.state && !var_rotation_forced && charge_mode.state == "AUTO"); }
+
+  setup(); var_eoc_timestamp = var_all_full_timestamp = my_time.timestamp + 5 * 86400; rotation();
+  check("a date in the future is brought back to now", var_eoc_timestamp <= my_time.timestamp && var_all_full_timestamp <= my_time.timestamp);
+
+  // Days to the next full charge
+  setup(); rotation();
+  check("days to the full charge: 10 after one today", days_to_full_charge.state == 10);
+  var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 4 * 86400; rotation();
+  check("days to the full charge: 6 four days later", days_to_full_charge.state == 6);
+  var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400; rotation(); run(2); rotation();
+  check("days to the full charge: 0 when it is due", days_to_full_charge.state == 0 && var_rebulk_days_active);
+  my_time.valid = false; rotation(); check("days to the full charge: unknown without a clock", std::isnan(days_to_full_charge.state)); my_time.valid = true;
+  rebulk_days.state = 0; rotation(); check("days to the full charge: unknown with Rebulk Days at 0", std::isnan(days_to_full_charge.state));
+
+  // First start with the absorption disabled
+  setup(); var_rotation_ready = false; absorption_time.state = 0; rotation();
+  check("first start: the absorption is enabled if it was not", absorption_time.state == 30);
+  var_rotation_ready = false; absorption_time.state = 45; rotation();
+  check("first start: an absorption already set is kept", absorption_time.state == 45);
+
+  // The Top Balance of the rotation: only at the end of a full charge that is done, and with every BMS
+  auto top = [&](float held_min, int full_bits, int combined) {
+    setup(); rotation_top_balance_days.state = 90; var_rotation_first = my_time.timestamp - 100 * 86400; var_rotation_tb_last = 0;
+    var_rebulk_days_active = true; var_charge_status = "Cut-Off"; var_tb_lowest_max_cell = 3.451f; var_tb_highest_current = 1;
+    var_eoc_timestamp = my_time.timestamp - 11 * 86400; var_abs_ms_held = held_min * 60000; var_abs_full_bitmask = full_bits; var_to_combine_bms_counter = combined; rotation(); return tb_starts; };
+  check("Top Balance due: not after 5 minutes of a 30 minute absorption", top(6, 3, 2) == 0);
+  check("Top Balance due: not while a BMS has not reached 100%", top(31, 1, 2) == 0);
+  check("Top Balance due: not with a BMS missing", top(31, 3, 1) == 0);
+  { const int started = top(31, 3, 2);
+    check("Top Balance due: started when the absorption is done", started == 1);
+    check("Top Balance due: and the full charge is recorded then, whatever happens to it", !var_rebulk_days_active && var_eoc_timestamp == my_time.timestamp); }
+  switch_top_balance.state = false; var_tb_status = "Stopped: battery discharging"; var_charge_status = "Float"; rotation(); rotation();
+  check("Top Balance stopped: a usual charge the next day, not another full one", !var_rebulk_days_active && charge_target_soc.state == 95 && rotation_status.state == "Normal: up to 95%");
+  // Uneven cells: 30 days at least, also from the first start
+  setup(); rotation_top_balance_days.state = 365; var_rotation_tb_last = 0; var_rotation_first = my_time.timestamp - 5 * 86400;
+  var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400; one_day(0.03f);
+  check("uneven cells 5 days after the first start: no Top Balance yet", tb_starts == 0 && day_soc >= 99.9f);
+
+  // Top Balance with a BMS missing: the voltage of Bulk, not its own
+  setup(); switch_top_balance.turn_on(); battery(3.40f, 30, 97); run(3); const float tb_v = cvl;
+  var_to_combine_bms_counter = 1; run(3);
+  check("Top Balance with a BMS missing: the usual voltage", tb_v > 56 && cvl < 55.6f && cvl > 55);
+  switch_top_balance.turn_off(); var_to_combine_bms_counter = 2;
+
+  // SoC limit reached before, and a rebulk above "limit - hysteresis"
+  setup(); var_charge_status = "Bulk"; var_auto_soc_target_reached = true; battery(3.40f, 40, 96); rotation();
+  check("limit reached before: a charge started above it does not go on", var_charge_status == "Float");
+  var_charge_status = "Bulk"; battery(3.29f, 40, 96); rotation();
+  check("but with a low voltage the SoC is wrong, and it charges", var_charge_status == "Bulk");
+#if LIMITS
+  // A cell at the stop voltage in a full charge by days: the try of the day, not a loop
+  setup(); var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400; rotation(); run(2);
+  { int stops = 0, up = 0; float soc = 96; std::string last = "";
+    for (int s = 0; s < 3 * 3600; s++) {
+      const bool bulk = cvl >= 54.5f; const float amps = bulk ? 6 : 0;
+      up = bulk ? up + 1 : 0; const float cell = bulk ? std::min(3.44f + up * 0.001f, 3.57f) : 3.38f;
+      battery(cell, amps, floorf(soc)); var_tb_lowest_max_cell = 3.445f; var_tb_highest_current = amps / 2;
+      tick(s);
+      if (instruction != last) { if (instruction == "Float" && last == "Bulk") stops++; last = instruction; } }
+    printf("      runner cell in a full charge by days: %d stop(s) in 3 hours\n", stops);
+    check("by days: a cell at the stop voltage ends the try of the day", stops == 1 && !var_rebulk_days_active && var_rebulk_days_tried);
+    g_ms += 21 * 3600 * 1000u; my_time.timestamp += 21 * 3600; battery(3.30f, -20, 80); run(2);
+    check("by days: and it is tried again the next day", var_rebulk_days_active); }
+#endif
 
   return failures;
 }
