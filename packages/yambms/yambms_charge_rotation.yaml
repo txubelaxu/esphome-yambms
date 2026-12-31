@@ -30,7 +30,7 @@ substitutions:
   # Only for the first start. Then the numbers of Home Assistant are used
   yambms_rotation_soc: '95'                      # (%) usual charge, 95 at most
   yambms_rotation_full_days: '10'                # (days) from one full charge of every BMS to the next
-  yambms_rotation_top_balance_days: '90'         # (days) from one Top Balance to the next
+  yambms_rotation_top_balance_days: '365'        # (days) from one Top Balance to the next
   # The Top Balance comes sooner if the cells end a full charge with a spread this much (V) above the
   # one that the Top Balance accepts, but not before these days
   yambms_rotation_uneven_v: '0.010'

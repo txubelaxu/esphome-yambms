@@ -38,7 +38,7 @@
 # rc48: lectura corta de los JK, cuenta atrás de su corte por exceso de corriente (con bajada de la
 # descarga), vigilancia de sus ajustes y medida de conexiones guardada (documents/README/JK_watch.md).
 # rc56: resistencia de cada banco medida por el ESP32, y baja la tensión de carga si hace demasiado frío o calor para cargar.
-# rc57: rotación automática de la carga: 95 % a diario, completa cada 10 días y Top Balance cada 90.
+# rc57: rotación automática de la carga: 95 % a diario, completa cada 10 días y Top Balance si las celdas se desigualan.
 # rc55: menos cambios enviados a Home Assistant (corriente, tensión y potencia de cada JK, y números de celda).
 # rc54: los 7 últimos cambios de Sleeper (alarmas de los interruptores del JK como «contactor»).
 # rc53: caja negra de los JK y su panel en el propio ESP32, en /jk (mismo documento).
@@ -71,7 +71,7 @@ substitutions:
   function_incidents: 'yes'           # caja negra: el último minuto, si pasa algo
   function_panel: 'yes'               # página http://<dirección del ESP32>/jk
   function_overcurrent_relief: 'yes'  # menos descarga si un JK pasa de su límite 5 s, y la calle pone el resto
-  function_charge_rotation: 'yes'     # carga normal al 95 %, completa cada 10 días y Top Balance cada 90
+  function_charge_rotation: 'yes'     # carga normal al 95 %, completa cada 10 días y Top Balance si hace falta
   sniffer_live_interval: '500ms'      # lecturas rápidas de corriente, tensión, SOC y alarmas; '0s' las quita
   # --------------------------------------------------------------------------------------------------
   friendly_name : 'YamBMS'

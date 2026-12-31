@@ -44,7 +44,7 @@ substitutions:
   function_incidents: 'yes'          # the last minute, saved when something happens
   function_panel: 'yes'              # page at http://<address of the ESP32>/jk, without password
   function_overcurrent_relief: 'no'  # less discharge before a JK cuts off. The grid has to be able to give the rest
-  function_charge_rotation: 'no'     # 95% every day, 100% every 10 days and a Top Balance every 90. See documents/README/Charge_rotation.md
+  function_charge_rotation: 'no'     # 95% every day, 100% every 10 days and a Top Balance if the cells need it. See documents/README/Charge_rotation.md
   sniffer_live_interval: '500ms'     # '500ms': fast readings, for the oscilloscope and the internal resistance. '0s': none
   # ----------------------------------------------------------------------------------------
 

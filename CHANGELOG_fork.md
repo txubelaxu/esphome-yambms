@@ -9,7 +9,7 @@ With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphom
 **New**
 - **[Internal resistance of each bank](documents/README/JK_watch.md#internal-resistance-of-each-bank)**, in mΩ, measured by the ESP32 in normal use.
 - **[Optional functions](README.md#optional-functions)** with one line each in `substitutions`, for all the BMSs at once. Without the line, they are off. The packages that did it one by one still work.
-- **[Charge rotation](documents/README/Charge_rotation.md)**, optional: 95% in the usual charges, 100% every 10 days and a Top Balance every 90. Only tested in simulation.
+- **[Charge rotation](documents/README/Charge_rotation.md)**, optional: 95% in the usual charges, 100% every 10 days and a Top Balance when the cells are uneven, or once a year. Only tested in simulation.
 - **[YamBMS_JK-PB_x2_Victron.yaml](YamBMS_JK-PB_x2_Victron.yaml)**: a short configuration for two JK-PB and a Victron, with `<--` in the lines to look at.
 - **[Energy dashboard](HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/)** for Home Assistant, with new views: *Analytics* (oscilloscope, internal resistance, current share and weakest cell) and *Savings*. It also has the taxes of the electricity bill.
 - Two more dashboards: the [cells from the worst connection to the best](HomeAssistant_Dashboards/JK_cells_ranking.yaml), and [the BMSs side by side](HomeAssistant_Dashboards/JK_bms_summary.yaml).

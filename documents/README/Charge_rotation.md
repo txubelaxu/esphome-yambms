@@ -9,9 +9,9 @@ An LFP battery does not need to be full every day, and the hours at the top age 
 |---|---|---|
 | Normal | 95% (`Auto SoC Limit`), then Float | always |
 | Full | 100%, the usual Bulk voltage | `Rebulk Days` (10) after the last time that every BMS was full. If there is no charger that day, it stays pending |
-| Top Balance | 100%, `Top Balance Cell Voltage` | at the end of a full charge, `Top Balance Days` (90) after the last one |
+| Top Balance | 100%, `Top Balance Cell Voltage` | at the end of a full charge, if the cells are uneven or `Top Balance Days` (365) after the last one |
 
-The Top Balance comes sooner, but not before 30 days, if the cells end a full charge 10 mV above the spread that the [Top Balance](Full_charge_of_every_BMS.md#top-balance) accepts. If it cannot be completed, it is tried again in the next full charge. One started by hand counts too.
+Uneven means that the cells end a full charge 10 mV above the spread that the [Top Balance](Full_charge_of_every_BMS.md#top-balance) accepts: 20 mV or more with its default. There are at least 30 days from one to the next (`yambms_rotation_uneven_v`, `yambms_rotation_top_balance_min_days`). If it cannot be completed, it is tried again in the next full charge. One started by hand counts too.
 
 Use it with the [absorption](Full_charge_of_every_BMS.md#absorption), so that a full charge is not over until every BMS is full.
 
