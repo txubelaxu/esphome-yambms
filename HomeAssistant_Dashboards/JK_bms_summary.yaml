@@ -2,7 +2,7 @@
 #
 # Needs button-card (HACS).
 #
-# From https://github.com/txubelaxu/esphome-jk-bms (Apache-2.0).
+# Originally from https://github.com/txubelaxu/esphome-jk-bms (Apache-2.0), same author; here under GPL-3.0.
 #
 # To use it: edit a dashboard, add a "Manual" card and paste this file.
 # Change only the lines marked with <--. "id" is the start of the entity names:
@@ -40,7 +40,7 @@ custom_fields:
       const extremes = list => { const v = list.filter(x => x !== null); return v.length > 1 && Math.max(...v) > Math.min(...v) ? [Math.max(...v), Math.min(...v)] : [NaN, NaN]; };
       const bank = b => {
         const s = k => num(`sensor.${b.id}_${k}`);
-        const on = (k, name) => { const e = states[`binary_sensor.${b.id}_status_${k}`]; const ok = e && e.state === 'on'; return `<span style="white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${ok ? 'var(--success-color)' : 'var(--divider-color)'}"></span>${name} ${e && ['on', 'off'].includes(e.state) ? e.state : 'N/A'}</span>`; };
+        const on = (k, name) => { const e = states[`binary_sensor.${b.id}_status_${k}`] ?? (k === 'balancing' ? states[`binary_sensor.${b.id}_equalizing`] : undefined); const ok = e && e.state === 'on'; return `<span style="white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${ok ? 'var(--success-color)' : 'var(--divider-color)'}"></span>${name} ${e && ['on', 'off'].includes(e.state) ? e.state : 'N/A'}</span>`; };
         const cells = [];
         for (let i = 1; i <= 32; i++) {
           const n = String(i).padStart(2, '0'), re = states[`sensor.${b.id}_cell_resistance_${n}`];

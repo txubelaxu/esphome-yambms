@@ -51,7 +51,7 @@ There is no time limit: it goes on while energy goes into the battery, however s
 - **the battery is not being charged.** YamBMS looks at the average current of the last half hour or so. Without charge it ends in 1 to 2 hours. With a steady discharge, much sooner. A short load does not matter.
 - **it takes more than it can hold:** 1.2 times its capacity, 20% of it after the first BMS is up, or 10% when all of them are.
 - **a BMS does not reach 100% SoC** one hour after the `Top Balance Time`.
-- a cell reaches the stop voltage.
+- a cell reaches `yambms_top_balance_max_cell_v` (3.55 V, always active; it is not the optional `yambms_stop_charge_cell_v` of the table below).
 
 The switch is always off after a restart.
 

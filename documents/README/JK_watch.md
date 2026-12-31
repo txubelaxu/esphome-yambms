@@ -75,7 +75,7 @@ Tried with incidents asked for by hand, not yet with a real cut-off.
 With `function_panel: 'yes'`, `http://<address of the ESP32>/jk` shows all the JK-PB live: every cell with its extra resistance, charts, the countdown and the recorded incidents. It is read only and needs neither Home Assistant nor Internet. [Details](https://github.com/txubelaxu/esphome-jk-bms/blob/main/components/jk_rs485_web/README.md)
 
 > [!WARNING]
-> It has no password of its own: whoever is in your network can see it. With `yambms_web_server.yaml` it uses its password.
+> It has no password of its own: whoever is in your network can see it. With `yambms_web_server.yaml` it should use its password: not tested together yet.
 
 ## How to load it
 

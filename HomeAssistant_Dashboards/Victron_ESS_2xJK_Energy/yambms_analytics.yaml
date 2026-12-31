@@ -1,5 +1,7 @@
 # Home Assistant package for the Analytics view of the YamBMS + Victron ESS dashboard.
 #
+# https://github.com/txubelaxu/esphome-yambms - GNU General Public License, version 3 or later.
+#
 # Copy it to the folder `packages` of Home Assistant, with this in configuration.yaml:
 #   homeassistant:
 #     packages: !include_dir_named packages
@@ -24,10 +26,11 @@ template:
       b: "{{ states('sensor.jk_bms_2_battery_current') | float(0) }}"
       r1: "{{ states('sensor.jk_bms_1_battery_resistance') | float(0) }}"
       r2: "{{ states('sensor.jk_bms_2_battery_resistance') | float(0) }}"
-      c1: "{{ states('sensor.jk_bms_1_capacity_measured') | float(0) }}"
-      c2: "{{ states('sensor.jk_bms_2_capacity_measured') | float(0) }}"
+      # Measured capacity, or the one set in the BMS while it is not known
+      c1: "{{ states('sensor.jk_bms_1_capacity_measured') | float(0) or states('number.jk_bms_1_battery_capacity_total_setting') | float(0) }}"
+      c2: "{{ states('sensor.jk_bms_2_capacity_measured') | float(0) or states('number.jk_bms_2_battery_capacity_total_setting') | float(0) }}"
       # The one with less resistance takes more
-      expected: "{{ r2 / (r1 + r2) * 100 if r1 > 0 and r2 > 0 else c1 / (c1 + c2) * 100 if c1 > 0 and c2 > 0 else 50 }}"
+      expected: "{{ r2 / (r1 + r2) * 100 if r1 > 0 and r2 > 0 else c1 / (c1 + c2) * 100 if c1 > 0 and c2 > 0 else none }}"
       enough: "{{ a * b > 0 and (a + b) | abs >= 20 }}"
     sensor:
       - name: "JK 1 current share"
@@ -38,15 +41,15 @@ template:
         availability: "{{ enough }}"
         state: "{{ (a / (a + b) * 100) | round(1) if enough else none }}"
         attributes:
-          expected: "{{ expected | round(1) }}"
+          expected: "{{ expected | round(1) if expected is number else none }}"
           direction: "{{ 'charge' if a > 0 else 'discharge' }}"
       - name: "JK current share deviation"
         unique_id: jk_current_share_deviation
         icon: mdi:scale-unbalanced
         unit_of_measurement: "pp"
         state_class: measurement
-        availability: "{{ enough }}"
-        state: "{{ (a / (a + b) * 100 - expected) | round(1) if enough else none }}"
+        availability: "{{ enough and expected is number }}"
+        state: "{{ (a / (a + b) * 100 - expected) | round(1) if enough and expected is number else none }}"
 
   # Which cell is the lowest while discharging and the highest while charging, above 10 A
   - trigger:

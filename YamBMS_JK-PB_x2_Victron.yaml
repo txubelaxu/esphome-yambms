@@ -1,7 +1,20 @@
 # YamBMS: two JK-PB in parallel and a Victron system (Cerbo GX) over CAN
 #
-# The shortest configuration that works, with the functions of this fork. License: GPLv3.
+# The shortest configuration that works, with the functions of this fork. It needs ESPHome 2026.12 or higher.
 # https://github.com/txubelaxu/esphome-yambms
+#
+# This YAML is free software: you can redistribute it and/or
+# modify it under the terms of the GNU General Public License
+# as published by the Free Software Foundation, either version 3
+# of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
 #
 # 1. Copy this file and `secrets_example.yaml` (as `secrets.yaml`, with your WiFi) to your ESPHome.
 # 2. Look at every line with  <--
@@ -98,7 +111,8 @@ packages:
     refresh: 1d
     files:
       # <-- Your board: the list is in https://github.com/txubelaxu/esphome-yambms/tree/main/packages/board
-      #     The pins are at the beginning of its file. In this one: RS485 (uart_esp_1) TX 17, RX 18
+      #     The pins are at the beginning of its file. In this one: RS485 (uart_esp_1) TX 17, RX 18;
+      #     CAN with the transceiver of the ESP32 (esp32_can) TX 38, RX 39; with an MCP2515, CS 9, SCK 10, MOSI 11, MISO 12
       - path: 'packages/board/board_ESP32-S3_Freenove.yaml'
 
       # RS485 bus of the BMSs

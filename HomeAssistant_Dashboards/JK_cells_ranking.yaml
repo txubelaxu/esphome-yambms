@@ -2,7 +2,7 @@
 #
 # Needs button-card (HACS) and, for each JK-PB, packages/bms/bms_connection_check_JK_RS485.yaml
 #
-# From https://github.com/txubelaxu/esphome-jk-bms (Apache-2.0).
+# Originally from https://github.com/txubelaxu/esphome-jk-bms (Apache-2.0), same author; here under GPL-3.0.
 #
 # To use it: edit a dashboard, add a "Manual" card and paste this file.
 # Change only the lines marked with <--. "id" is the start of the entity names:

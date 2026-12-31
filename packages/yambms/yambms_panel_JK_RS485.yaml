@@ -21,7 +21,7 @@
 # See documents/README/JK_watch.md
 #
 # `function_panel: 'yes'` in `substitutions` loads it. Or load it yourself once. It needs bms_combine_JK_RS485_Modbus_sniffer.yaml.
-# It has no password, unless yambms_web_server.yaml is loaded too: then it uses the same one.
+# It has no password. With yambms_web_server.yaml it should use the same one: not tested together yet.
 
 jk_rs485_web:
   jk_rs485_sniffer_id: ${sniffer_id}

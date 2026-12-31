@@ -89,11 +89,12 @@ The real capacity needs `bms_combine_JK_RS485_Modbus_bms_full.yaml`. A complete 
 |---|---|
 | Every day | two JK-PB2A16S20P (HW 14A, SW 14.26), an ESP32-S3 and Victron MultiPlus-II over CAN |
 | New | the internal resistance: tested with 16 hours of real data, and running in one installation since 31 December 2026 |
-| Only in simulation | the discharge reduction before an overcurrent cut-off |
+| Only in simulation | the discharge reduction before an overcurrent cut-off, the [charge rotation](documents/README/Charge_rotation.md) (running in one installation since 31 December 2026, no full cycle yet) and the lower charge voltage when it is too cold or too hot to charge |
+| Only tried by hand | the incident recorder: not yet with a real cut-off of the BMS |
 | Not tested here | JK-B, other BMSs and other inverters |
 
 > [!WARNING]
-> - The panel has no password, unless `yambms_web_server.yaml` is loaded too: whoever is in your network can see it.
+> - The panel has no password: whoever is in your network can see it. With `yambms_web_server.yaml` it should use that password, but the two have not been tested together.
 > - The password and the setup passcode of the BMS are not sent to Home Assistant. Before `v1.8.2-jk.3` only the `full` package hid them.
 
 ### Dashboards of this fork
@@ -289,7 +290,7 @@ rx_pin: 22 # to CAN board CRX (with 4.7K resistor except for SN65HVD230)
 
 ## Requirements
 
-* [ESPHome 2026.11.0 or higher](https://github.com/esphome/esphome/releases)
+* [ESPHome 2026.12.0 or higher](https://github.com/esphome/esphome/releases)
 * ESP32 MCU (buying a board with ≥8MB flash is advised if you intend to monitor multiple BMS)
 * CAN transceiver (only with TJA1050/TJA1051 => 4.7K resistor for 5V to 3V3 level shifing)
 * BMS JK, JBD, Seplos (other BMS brands already integrated with ESPhome can be added easily)

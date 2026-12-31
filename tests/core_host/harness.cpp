@@ -38,7 +38,7 @@ static time_t var_all_full_timestamp = 0;
 static uint32_t var_abs_full_bitmask = 0, var_abs_ms_last = 0, var_abs_ms_held = 0, var_abs_ms_wait = 0;
 static int var_bms_counter = 2, var_to_combine_bms_counter = 2;
 static std::string var_tb_status = "Off";
-struct Clock { bool is_valid() const { return true; } time_t timestamp; Clock utcnow() { return *this; } } my_time{1766570000};
+struct Clock { bool valid{true}; bool is_valid() const { return valid; } time_t timestamp; Clock utcnow() { return *this; } } my_time{true, 1766570000};
 static Bin switch_float, switch_force_bulk, switch_eoc_timer, switch_charging, charging_allowed, discharging_allowed, equalizing, requested_force_charge;
 static Num max_charge_current{160};
 static float var_auto_temperature_ccl = 0;
@@ -493,7 +493,16 @@ int main() {
   switch_force_bulk.state = true; var_charge_status = "Cut-Off"; rotation();
   check("rotation: Force Bulk is respected", var_charge_status == "Cut-Off" && charge_target_soc.state == 100);
   switch_force_bulk.state = false;
-  switch_rotation.state = false; switch_auto_soc_limit.state = false; one_day(0.012f);
+  my_time.valid = false; rotation();
+  check("rotation: without a clock the days to the Top Balance are unknown", std::isnan(days_to_top_balance.state));
+  my_time.valid = true; rotation();
+  check("rotation: and known again with it", days_to_top_balance.state > 0);
+  { const float before = auto_soc_limit.state; auto_soc_limit.state = NAN; rotation();
+    check("rotation: no target while the limit has no value", charge_target_soc.state == 95 && rotation_status.state == "Normal: up to 95%");
+    auto_soc_limit.state = before; }
+  switch_rotation.state = false; rotation();
+  check("rotation: turning it off takes the limit away", !switch_auto_soc_limit.state);
+  one_day(0.012f);
   check("rotation: off, the usual full charge", day_soc >= 99.9f && rotation_status.state == "Full charge" && charge_mode.state == "MAN" && charge_target_soc.state == 100);
   switch_auto_soc_limit.state = true; auto_soc_limit.state = 80; rotation();
   check("rotation: off, with a limit set by hand", charge_mode.state == "MAN" && charge_target_soc.state == 80 && rotation_status.state == "Normal: up to 80%");

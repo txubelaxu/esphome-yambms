@@ -11,7 +11,9 @@ pkg = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1][0] != "-" e
 src = (pkg / "yambms_core.yaml").read_text()
 subst = dict(re.findall(r"^  (yambms_\w+): '([^']*)'", src, re.M)) | {"yambms_cell_count": "16"}
 if "--no-limits" not in sys.argv:  # those of the Etxea configuration
-    subst |= dict(re.findall(r"^  (yambms_(?:(?:max|stop)_charge_cell_v|rebulk_v_max_crate)): '([^']*)'", (here.parents[1] / "YamBMS_Etxea_v1.8.2.yaml").read_text(), re.M))
+    found = dict(re.findall(r"^  (yambms_(?:(?:max|stop)_charge_cell_v|rebulk_v_max_crate)): '([^']*)'", (here.parents[1] / "YamBMS_Etxea_v1.8.2.yaml").read_text(), re.M))
+    assert len(found) == 3, f"the limits of the Etxea configuration were not found: {found}"   # or the tests of the limits would be skipped in silence
+    subst |= found
 
 
 def part(start, end):

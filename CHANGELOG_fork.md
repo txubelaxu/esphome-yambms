@@ -21,7 +21,7 @@ With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphom
 - No package for JK over RS485 sends the password or the setup passcode of the BMS to Home Assistant. If you had those two sensors, they stay as unavailable: delete them.
 
 **Different from before, without changing your configuration**
-- Home Assistant gets fewer values from each JK-PB: current, voltage and power once per second at most, except big jumps, and the numbers of the cells every 5 s. YamBMS and the inverter still use every reading. [How to change it](documents/README/JK_watch.md#short-reads).
+- With the `full` package, Home Assistant gets fewer values from each JK-PB: current, voltage and power once per second at most, except big jumps, and the numbers of the cells every 5 s. YamBMS and the inverter still use every reading. [How to change it](documents/README/JK_watch.md#short-reads).
 - A BMS that is on the bus but not in the YAML is asked every 30 s, not all the time.
 - All the examples load the packages of this fork.
 

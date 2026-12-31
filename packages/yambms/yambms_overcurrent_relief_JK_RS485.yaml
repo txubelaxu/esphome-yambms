@@ -17,7 +17,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
 
-# [Etxea] Cells with a bad connection (or with more internal resistance than the others)
+# [Etxea] Less discharge current asked of the inverter before the JK-PB cuts off for overcurrent
 #
 
 # [Etxea] Less discharge when a JK-PB is about to cut off for overcurrent

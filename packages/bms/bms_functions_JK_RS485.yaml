@@ -25,8 +25,8 @@
 #   function_watch       : countdown to the overcurrent cut-off, and settings changed elsewhere
 #   function_incidents   : the last minute, saved when something happens
 # With 'no' its entities are not created and nothing is compiled for it. Any other word is an error.
-# Not here: function_panel (bms_combine_JK_RS485_Modbus_sniffer.yaml) and
-# function_overcurrent_relief (yambms.yaml).
+# Not here: function_panel (bms_combine_JK_RS485_Modbus_sniffer.yaml), and function_overcurrent_relief
+# and function_charge_rotation (yambms.yaml). The last one is not only for JK-PB.
 
 packages:
   connections: !include "${ {'yes': 'bms_connection_check_JK_RS485.yaml', 'true': 'bms_connection_check_JK_RS485.yaml', 'no': '../base/nothing.yaml', 'false': '../base/nothing.yaml'}[function_connections | default('no') | string | lower] }"

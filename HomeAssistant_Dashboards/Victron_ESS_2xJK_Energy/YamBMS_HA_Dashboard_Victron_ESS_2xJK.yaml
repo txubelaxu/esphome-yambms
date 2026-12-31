@@ -103,10 +103,10 @@ views:
         ring: |-
           [[[
                 const _age = ids => Math.min(...ids.map(id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; }));
-                const gxAge = _age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = _age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power']), mbAge = _age(['sensor.victron_system_battery_power_2', 'sensor.victron_battery_voltage']);
+                const gxAge = _age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = _age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power', 'sensor.yambms_board_uptime']), mbAge = _age(['sensor.victron_system_battery_power_2', 'sensor.victron_battery_voltage']);
                 const gxOK = gxAge <= 120, espOK = espAge <= 120, mbOK = mbAge <= 120;
                 const GX = ['sensor.et112_power', 'sensor.gx_pv_power', 'sensor.gx_battery_power', 'sensor.gx_consumption_l1'];
-                const soc = espOK ? parseFloat(entity.state) : NaN;
+                const soc = espOK ? parseFloat(entity?.state) : NaN;
                 const ok = !isNaN(soc);
                 const _bp = parseFloat(states['sensor.gx_battery_power']?.state), _sp = parseFloat(states['sensor.gx_pv_power']?.state);
                 const col = !ok ? 'var(--disabled-color)' : soc < 20 ? '#e5534b' : _bp > 50 ? ((_sp >= 0.5 * _bp) ? '#f5a623' : '#3b8eea') : _bp < -50 ? '#3fb950' : '#2bb3a3';
@@ -121,7 +121,7 @@ views:
                          display:flex;flex-direction:column;align-items:center;justify-content:center;">
                       <div style="font-size:40px;font-weight:800;line-height:1">${ok ? Math.round(soc) : 'N/A'}${ok ? '<span style="font-size:18px;opacity:.6">%</span>' : ''}</div>
                       <div style="font-size:11px;opacity:.65;margin-top:4px;letter-spacing:.08em">BATTERY</div>
-                      <div style="font-size:11px;opacity:.55;margin-top:2px">${espOK ? (states['sensor.yambms_1_charging_status']?.state ?? '') : 'daturik ez'}</div>
+                      <div style="font-size:11px;opacity:.55;margin-top:2px">${espOK ? (x => (!x || x === 'unavailable' || x === 'unknown') ? 'N/A' : x)(states['sensor.yambms_1_charging_status']?.state) : 'no data'}</div>
                     </div></div>`;
               ]]]
         mode: |-
@@ -135,7 +135,7 @@ views:
             else if (t - e.t > 0.05) { const a = Math.abs(raw - e.v) > snap ? 1 : 1 - Math.exp(-(t - e.t)/3); e.v += (raw - e.v)*a; e.t = t; if (a === 1 || Math.abs(e.v - e.s) >= db) e.s = e.v; }
             return e.s; };
                 const _age = ids => Math.min(...ids.map(id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; }));
-                const gxAge = _age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = _age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power']), mbAge = _age(['sensor.victron_system_battery_power_2', 'sensor.victron_battery_voltage']);
+                const gxAge = _age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = _age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power', 'sensor.yambms_board_uptime']), mbAge = _age(['sensor.victron_system_battery_power_2', 'sensor.victron_battery_voltage']);
                 const gxOK = gxAge <= 120, espOK = espAge <= 120, mbOK = mbAge <= 120;
                 const GX = ['sensor.et112_power', 'sensor.gx_pv_power', 'sensor.gx_battery_power', 'sensor.gx_consumption_l1'];
                 const n = id => (GX.includes(id) && !gxOK) || (id==='number.victron_settings_ess_batterylife_minimumsoc' && !mbOK) || (id==='sensor.yambms_1_battery_soc' && !espOK) ? NaN : sm(id, parseFloat(states[id]?.state));
@@ -167,7 +167,7 @@ views:
         kpis: |-
           [[[
                 const _age = ids => Math.min(...ids.map(id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; }));
-                const gxAge = _age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = _age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power']), mbAge = _age(['sensor.victron_system_battery_power_2', 'sensor.victron_battery_voltage']);
+                const gxAge = _age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = _age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power', 'sensor.yambms_board_uptime']), mbAge = _age(['sensor.victron_system_battery_power_2', 'sensor.victron_battery_voltage']);
                 const gxOK = gxAge <= 120, espOK = espAge <= 120, mbOK = mbAge <= 120;
                 const GX = ['sensor.et112_power', 'sensor.gx_pv_power', 'sensor.gx_battery_power', 'sensor.gx_consumption_l1'];
                 const n = id => (GX.includes(id) && !gxOK) ? NaN : parseFloat(states[id]?.state);
@@ -191,8 +191,8 @@ views:
                   ${k('Grid', f(n('sensor.et112_power')), '#4f8fd6', 'mdi:transmission-tower', 'sensor.et112_power')}
                   ${k('Solar', f(n('sensor.gx_pv_power')), '#f5a623', 'mdi:solar-power', 'sensor.gx_pv_power')}
                   ${k(batt>=0?'Battery ↑':'Battery ↓', f(batt), '#2bb3a3', batt>=0?'mdi:battery-arrow-up':'mdi:battery-arrow-down', 'sensor.gx_battery_power')}
-                  ${(() => { const tb = parseFloat(states['sensor.yambms_temperature']?.state); const tc = isNaN(tb) ? 'var(--secondary-text-color)' : (tb < 5 || tb > 40) ? '#e5534b' : (tb < 10 || tb > 35) ? '#f5a623' : '#3fb950';
-                    return k('Batt. temperature', isNaN(tb) ? 'N/A' : tb.toFixed(1) + ' °C', tc, 'mdi:thermometer', 'sensor.yambms_temperature'); })()}
+                  ${(() => { const tb = parseFloat(states['sensor.yambms_1_max_temperature']?.state); const tc = isNaN(tb) ? 'var(--secondary-text-color)' : (tb < 5 || tb > 40) ? '#e5534b' : (tb < 10 || tb > 35) ? '#f5a623' : '#3fb950';
+                    return k('Batt. temperature', isNaN(tb) ? 'N/A' : tb.toFixed(1) + ' °C', tc, 'mdi:thermometer', 'sensor.yambms_1_max_temperature'); })()}
                   ${k('House', f(n('sensor.gx_consumption_l1')), '#8e7cc3', 'mdi:home-lightning-bolt', 'sensor.gx_consumption_l1')}
                   ${k('Price', isNaN(p)?'—':p.toFixed(3)+' €', pc, 'mdi:currency-eur', 'sensor.esios_updated_pvpc')}
                 </div></div>`;
@@ -200,10 +200,10 @@ views:
         foot: |-
           [[[
                 const _age = ids => Math.min(...ids.map(id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; }));
-                const gxAge = _age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = _age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power']), mbAge = _age(['sensor.victron_system_battery_power_2', 'sensor.victron_battery_voltage']);
+                const gxAge = _age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = _age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power', 'sensor.yambms_board_uptime']), mbAge = _age(['sensor.victron_system_battery_power_2', 'sensor.victron_battery_voltage']);
                 const gxOK = gxAge <= 120, espOK = espAge <= 120, mbOK = mbAge <= 120;
                 const GX = ['sensor.et112_power', 'sensor.gx_pv_power', 'sensor.gx_battery_power', 'sensor.gx_consumption_l1'];
-                const s = id => ((id==='number.victron_settings_ess_batterylife_minimumsoc' || id==='sensor.victron_vebus_state_227') && !mbOK) ? 'N/A' : states[id]?.state;
+                const s = id => ((id==='number.victron_settings_ess_batterylife_minimumsoc' || id==='sensor.victron_vebus_state_227') && !mbOK) ? 'N/A' : (x => (x === 'unavailable' || x === 'unknown') ? 'N/A' : x)(states[id]?.state);
                 const mi = e => `onclick="event.stopPropagation();this.dispatchEvent(new CustomEvent('hass-more-info',{bubbles:true,composed:true,detail:{entityId:'${e}'}}))" onpointerdown="event.stopPropagation()" onpointerup="event.stopPropagation()" onmousedown="event.stopPropagation()" onmouseup="event.stopPropagation()" ontouchstart="event.stopPropagation()" ontouchend="event.stopPropagation()"`;
                 const chip = (t, on, col, e) => `<span ${mi(e)} style="cursor:pointer;padding:4px 10px;border-radius:999px;font-size:12px;
                     background:${on ? 'color-mix(in srgb, '+col+' 20%, transparent)' : 'color-mix(in srgb, var(--primary-text-color) 6%, transparent)'};
@@ -213,7 +213,7 @@ views:
                   ${chip('Resilience', s('input_boolean.resilience_mode')==='on', '#e5534b', 'input_boolean.resilience_mode')}
                   ${chip('Export', s('input_boolean.export_allowed')==='on', '#3fb950', 'input_boolean.export_allowed')}
                   ${chip('ESS min ' + ((v => v==null ? '—' : v==='N/A' ? v : v+'%'))(s('number.victron_settings_ess_batterylife_minimumsoc')), true, '#9b8afb', 'number.victron_settings_ess_batterylife_minimumsoc')}
-                  ${chip('Target ' + (s('sensor.optimizer_dynamic_soc_target') ?? '—') + '%', true, '#2bb3a3', 'sensor.optimizer_dynamic_soc_target')}
+                  ${chip('Target ' + ((v => v==null ? '—' : v==='N/A' ? v : v+'%'))(s('sensor.optimizer_dynamic_soc_target')), true, '#2bb3a3', 'sensor.optimizer_dynamic_soc_target')}
                   ${chip('Multi: ' + (s('sensor.victron_vebus_state_227') ?? '—'), true, 'var(--primary-text-color)', 'sensor.victron_vebus_state_227')}
                 </div>`;
               ]]]
@@ -329,7 +329,7 @@ views:
             return e.s; };
           const n0 = id => { const v = parseFloat(states[id]?.state); return isNaN(v) ? null : v; };
           const age = ids => Math.min(...ids.map(id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; }));
-          const gxAge = age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power']);
+          const gxAge = age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power', 'sensor.yambms_board_uptime']);
           const gxOK = gxAge <= 120, espOK = espAge <= 120;
           const n = id => gxOK ? n0(id) : null;
           const ne = id => espOK ? n0(id) : null;
@@ -459,7 +459,7 @@ views:
           const SMIX = () => (B !== null && S !== null && B < -15 && S > 15) ? { c: '#f5a623', f: S / (S - B) } : null;
           const BCOL = () => { const d = BD(); return d > 0 ? CHC() : d < 0 ? '#3fb950' : '#2bb3a3'; };
           const BD = () => { const a = YA !== null ? YA : sum(J1A, J2A); return a === null ? 0 : a > 0.5 ? 1 : a < -0.5 ? -1 : 0; };
-          const ycan = st('binary_sensor.yambms_1_canbus_1_status')==='on', yalm = st('sensor.yambms_1_alarm'), ych = st('binary_sensor.yambms_1_charging_allowed')==='on', ydi = st('binary_sensor.yambms_1_discharging_allowed')==='on', yst = espOK ? (st('sensor.yambms_1_charging_status') ?? 'N/A') : 'N/A';
+          const ycan = st('binary_sensor.yambms_1_canbus_1_status')==='on', yalm = (x => (x === 'unavailable' || x === 'unknown') ? null : x)(st('sensor.yambms_1_alarm')), ych = st('binary_sensor.yambms_1_charging_allowed')==='on', ydi = st('binary_sensor.yambms_1_discharging_allowed')==='on', yst = espOK ? (x => (!x || x === 'unavailable' || x === 'unknown') ? 'N/A' : x)(st('sensor.yambms_1_charging_status')) : 'N/A';
           const yerr = !ycan || (yalm && yalm!=='NoAlarm'), ywarn = !ych || !ydi;
           const ycol = yerr ? '#e5534b' : ywarn ? '#f5a623' : '#2bb3a3';
           const n1 = (v, d, u) => v===null ? 'N/A' : v.toFixed(d) + ' ' + u;
@@ -644,7 +644,7 @@ views:
             [[[
             const age = id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; };
             const gxOK = Math.min(age('sensor.et112_power'), age('sensor.gx_battery_power')) <= 120;
-            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power')) <= 120;
+            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power'), age('sensor.yambms_board_uptime')) <= 120;
             const v = (id, ok) => { if (!ok) return null; const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; };
             const I0 = v('sensor.cerbo_gx_mqtt_m0_ac_in', gxOK), I3 = v('sensor.cerbo_gx_mqtt_m3_ac_in', gxOK), O0 = v('sensor.cerbo_gx_mqtt_m0_ac_out', gxOK), O3 = v('sensor.cerbo_gx_mqtt_m3_ac_out', gxOK);
             const D0 = (I0===null||O0===null) ? null : I0 - O0, D3 = (I3===null||O3===null) ? null : I3 - O3;
@@ -688,7 +688,7 @@ views:
             R.acin = () => row('AC input', 'target 50 / 50', '#4f8fd6', 'M0', 'M3', I0, I3, 400, 50, fw(add(I0, I3)));
             R.acout = () => row('AC output', 'target 50 / 50', '#7e57c2', 'M0', 'M3', O0, O3, 150, 50, fw(add(O0, O3)));
             R.dc = () => row('DC output', 'target 50 / 50 · measured total (incl. losses)', '#2bb3a3', 'M0', 'M3', D0, D3, 300, 50, fws(PDC) + ' · ' + fa(IDC));
-            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: &gt;20 A behar' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
+            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: needs &gt;20 A' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
             R.bank = () => row('Banks', 'target ' + Math.round(jexp) + ' / ' + Math.round(100-jexp) + ' (Ah)', '#2bb3a3', 'JK1', 'JK2', J1, J2, 300, jexp, fws(add(J1, J2)) + ' · ' + fa(JAt), A1===null ? 'x' : A1, A2===null ? 'x' : A2);
             const __h = `<div style="text-align:left;white-space:normal">${R[variables.row]().replace('border-top:1px solid', 'border-top:0 solid')}</div>`;
             this.__bc = {t: __now, h: __h};
@@ -739,7 +739,7 @@ views:
             [[[
             const age = id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; };
             const gxOK = Math.min(age('sensor.et112_power'), age('sensor.gx_battery_power')) <= 120;
-            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power')) <= 120;
+            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power'), age('sensor.yambms_board_uptime')) <= 120;
             const v = (id, ok) => { if (!ok) return null; const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; };
             const I0 = v('sensor.cerbo_gx_mqtt_m0_ac_in', gxOK), I3 = v('sensor.cerbo_gx_mqtt_m3_ac_in', gxOK), O0 = v('sensor.cerbo_gx_mqtt_m0_ac_out', gxOK), O3 = v('sensor.cerbo_gx_mqtt_m3_ac_out', gxOK);
             const D0 = (I0===null||O0===null) ? null : I0 - O0, D3 = (I3===null||O3===null) ? null : I3 - O3;
@@ -783,7 +783,7 @@ views:
             R.acin = () => row('AC input', 'target 50 / 50', '#4f8fd6', 'M0', 'M3', I0, I3, 400, 50, fw(add(I0, I3)));
             R.acout = () => row('AC output', 'target 50 / 50', '#7e57c2', 'M0', 'M3', O0, O3, 150, 50, fw(add(O0, O3)));
             R.dc = () => row('DC output', 'target 50 / 50 · measured total (incl. losses)', '#2bb3a3', 'M0', 'M3', D0, D3, 300, 50, fws(PDC) + ' · ' + fa(IDC));
-            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: &gt;20 A behar' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
+            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: needs &gt;20 A' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
             R.bank = () => row('Banks', 'target ' + Math.round(jexp) + ' / ' + Math.round(100-jexp) + ' (Ah)', '#2bb3a3', 'JK1', 'JK2', J1, J2, 300, jexp, fws(add(J1, J2)) + ' · ' + fa(JAt), A1===null ? 'x' : A1, A2===null ? 'x' : A2);
             const __h = `<div style="text-align:left;white-space:normal">${R[variables.row]().replace('border-top:1px solid', 'border-top:0 solid')}</div>`;
             this.__bc = {t: __now, h: __h};
@@ -834,7 +834,7 @@ views:
             [[[
             const age = id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; };
             const gxOK = Math.min(age('sensor.et112_power'), age('sensor.gx_battery_power')) <= 120;
-            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power')) <= 120;
+            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power'), age('sensor.yambms_board_uptime')) <= 120;
             const v = (id, ok) => { if (!ok) return null; const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; };
             const I0 = v('sensor.cerbo_gx_mqtt_m0_ac_in', gxOK), I3 = v('sensor.cerbo_gx_mqtt_m3_ac_in', gxOK), O0 = v('sensor.cerbo_gx_mqtt_m0_ac_out', gxOK), O3 = v('sensor.cerbo_gx_mqtt_m3_ac_out', gxOK);
             const D0 = (I0===null||O0===null) ? null : I0 - O0, D3 = (I3===null||O3===null) ? null : I3 - O3;
@@ -878,7 +878,7 @@ views:
             R.acin = () => row('AC input', 'target 50 / 50', '#4f8fd6', 'M0', 'M3', I0, I3, 400, 50, fw(add(I0, I3)));
             R.acout = () => row('AC output', 'target 50 / 50', '#7e57c2', 'M0', 'M3', O0, O3, 150, 50, fw(add(O0, O3)));
             R.dc = () => row('DC output', 'target 50 / 50 · measured total (incl. losses)', '#2bb3a3', 'M0', 'M3', D0, D3, 300, 50, fws(PDC) + ' · ' + fa(IDC));
-            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: &gt;20 A behar' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
+            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: needs &gt;20 A' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
             R.bank = () => row('Banks', 'target ' + Math.round(jexp) + ' / ' + Math.round(100-jexp) + ' (Ah)', '#2bb3a3', 'JK1', 'JK2', J1, J2, 300, jexp, fws(add(J1, J2)) + ' · ' + fa(JAt), A1===null ? 'x' : A1, A2===null ? 'x' : A2);
             const __h = `<div style="text-align:left;white-space:normal">${R[variables.row]().replace('border-top:1px solid', 'border-top:0 solid')}</div>`;
             this.__bc = {t: __now, h: __h};
@@ -933,7 +933,7 @@ views:
             [[[
             const age = id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; };
             const gxOK = Math.min(age('sensor.et112_power'), age('sensor.gx_battery_power')) <= 120;
-            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power')) <= 120;
+            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power'), age('sensor.yambms_board_uptime')) <= 120;
             const v = (id, ok) => { if (!ok) return null; const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; };
             const I0 = v('sensor.cerbo_gx_mqtt_m0_ac_in', gxOK), I3 = v('sensor.cerbo_gx_mqtt_m3_ac_in', gxOK), O0 = v('sensor.cerbo_gx_mqtt_m0_ac_out', gxOK), O3 = v('sensor.cerbo_gx_mqtt_m3_ac_out', gxOK);
             const D0 = (I0===null||O0===null) ? null : I0 - O0, D3 = (I3===null||O3===null) ? null : I3 - O3;
@@ -977,7 +977,7 @@ views:
             R.acin = () => row('AC input', 'target 50 / 50', '#4f8fd6', 'M0', 'M3', I0, I3, 400, 50, fw(add(I0, I3)));
             R.acout = () => row('AC output', 'target 50 / 50', '#7e57c2', 'M0', 'M3', O0, O3, 150, 50, fw(add(O0, O3)));
             R.dc = () => row('DC output', 'target 50 / 50 · measured total (incl. losses)', '#2bb3a3', 'M0', 'M3', D0, D3, 300, 50, fws(PDC) + ' · ' + fa(IDC));
-            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: &gt;20 A behar' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
+            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: needs &gt;20 A' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
             R.bank = () => row('Banks', 'target ' + Math.round(jexp) + ' / ' + Math.round(100-jexp) + ' (Ah)', '#2bb3a3', 'JK1', 'JK2', J1, J2, 300, jexp, fws(add(J1, J2)) + ' · ' + fa(JAt), A1===null ? 'x' : A1, A2===null ? 'x' : A2);
             const __h = `<div style="text-align:left;white-space:normal">${R[variables.row]().replace('border-top:1px solid', 'border-top:0 solid')}</div>`;
             this.__bc = {t: __now, h: __h};
@@ -1028,7 +1028,7 @@ views:
             [[[
             const age = id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; };
             const gxOK = Math.min(age('sensor.et112_power'), age('sensor.gx_battery_power')) <= 120;
-            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power')) <= 120;
+            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power'), age('sensor.yambms_board_uptime')) <= 120;
             const v = (id, ok) => { if (!ok) return null; const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; };
             const I0 = v('sensor.cerbo_gx_mqtt_m0_ac_in', gxOK), I3 = v('sensor.cerbo_gx_mqtt_m3_ac_in', gxOK), O0 = v('sensor.cerbo_gx_mqtt_m0_ac_out', gxOK), O3 = v('sensor.cerbo_gx_mqtt_m3_ac_out', gxOK);
             const D0 = (I0===null||O0===null) ? null : I0 - O0, D3 = (I3===null||O3===null) ? null : I3 - O3;
@@ -1072,7 +1072,7 @@ views:
             R.acin = () => row('AC input', 'target 50 / 50', '#4f8fd6', 'M0', 'M3', I0, I3, 400, 50, fw(add(I0, I3)));
             R.acout = () => row('AC output', 'target 50 / 50', '#7e57c2', 'M0', 'M3', O0, O3, 150, 50, fw(add(O0, O3)));
             R.dc = () => row('DC output', 'target 50 / 50 · measured total (incl. losses)', '#2bb3a3', 'M0', 'M3', D0, D3, 300, 50, fws(PDC) + ' · ' + fa(IDC));
-            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: &gt;20 A behar' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
+            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: needs &gt;20 A' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
             R.bank = () => row('Banks', 'target ' + Math.round(jexp) + ' / ' + Math.round(100-jexp) + ' (Ah)', '#2bb3a3', 'JK1', 'JK2', J1, J2, 300, jexp, fws(add(J1, J2)) + ' · ' + fa(JAt), A1===null ? 'x' : A1, A2===null ? 'x' : A2);
             const __h = `<div style="text-align:left;white-space:normal">${R[variables.row]().replace('border-top:1px solid', 'border-top:0 solid')}</div>`;
             this.__bc = {t: __now, h: __h};
@@ -1123,7 +1123,7 @@ views:
             [[[
             const age = id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; };
             const gxOK = Math.min(age('sensor.et112_power'), age('sensor.gx_battery_power')) <= 120;
-            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power')) <= 120;
+            const espOK = Math.min(age('sensor.jk_bms_1_battery_power'), age('sensor.jk_bms_2_battery_power'), age('sensor.yambms_board_uptime')) <= 120;
             const v = (id, ok) => { if (!ok) return null; const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; };
             const I0 = v('sensor.cerbo_gx_mqtt_m0_ac_in', gxOK), I3 = v('sensor.cerbo_gx_mqtt_m3_ac_in', gxOK), O0 = v('sensor.cerbo_gx_mqtt_m0_ac_out', gxOK), O3 = v('sensor.cerbo_gx_mqtt_m3_ac_out', gxOK);
             const D0 = (I0===null||O0===null) ? null : I0 - O0, D3 = (I3===null||O3===null) ? null : I3 - O3;
@@ -1167,7 +1167,7 @@ views:
             R.acin = () => row('AC input', 'target 50 / 50', '#4f8fd6', 'M0', 'M3', I0, I3, 400, 50, fw(add(I0, I3)));
             R.acout = () => row('AC output', 'target 50 / 50', '#7e57c2', 'M0', 'M3', O0, O3, 150, 50, fw(add(O0, O3)));
             R.dc = () => row('DC output', 'target 50 / 50 · measured total (incl. losses)', '#2bb3a3', 'M0', 'M3', D0, D3, 300, 50, fws(PDC) + ' · ' + fa(IDC));
-            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: &gt;20 A behar' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
+            R.lynx = () => `<div style="padding:9px 0">${head('Lynx Shunt', '#2bb3a3', fws(LP) + ' · ' + fa(LI), 'both banks together · ' + (jdiff===null ? 'JK deviation: needs &gt;20 A' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'))}</div>`;
             R.bank = () => row('Banks', 'target ' + Math.round(jexp) + ' / ' + Math.round(100-jexp) + ' (Ah)', '#2bb3a3', 'JK1', 'JK2', J1, J2, 300, jexp, fws(add(J1, J2)) + ' · ' + fa(JAt), A1===null ? 'x' : A1, A2===null ? 'x' : A2);
             const __h = `<div style="text-align:left;white-space:normal">${R[variables.row]().replace('border-top:1px solid', 'border-top:0 solid')}</div>`;
             this.__bc = {t: __now, h: __h};
@@ -1206,8 +1206,8 @@ views:
         styles:
           card:
           - --tile-color: '#2bb3a3'
-        label: '[[[ return "Requested " + (states["sensor.yambms_1_requested_charge_voltage"]?.state ?? "—") + " V" ]]]'
-        state_display: '[[[ return parseFloat(entity.state).toFixed(2) + " V" ]]]'
+        label: '[[[ const v = parseFloat(states["sensor.yambms_1_requested_charge_voltage"]?.state); return "Requested " + (isNaN(v) ? "N/A" : v.toFixed(1) + " V") ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " V" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.yambms_1_current
@@ -1216,8 +1216,8 @@ views:
         styles:
           card:
           - --tile-color: '#2bb3a3'
-        label: '[[[ return "CCL " + (states["sensor.yambms_1_requested_charge_current"]?.state ?? "—") + " A · DCL " + (states["sensor.yambms_1_requested_discharge_current"]?.state ?? "—") + " A" ]]]'
-        state_display: '[[[ return parseFloat(entity.state).toFixed(1) + " A" ]]]'
+        label: '[[[ const f = id => { const v = parseFloat(states[id]?.state); return isNaN(v) ? "N/A" : Math.round(v) + " A"; }; return "CCL " + f("sensor.yambms_1_requested_charge_current") + " · DCL " + f("sensor.yambms_1_requested_discharge_current") ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : v.toFixed(1) + " A" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.yambms_1_delta_cell_voltage
@@ -1227,7 +1227,7 @@ views:
           card:
           - --tile-color: '#9b8afb'
         label: '[[[ const a=parseFloat(states["sensor.yambms_1_min_cell_voltage"]?.state), b=parseFloat(states["sensor.yambms_1_max_cell_voltage"]?.state); return isNaN(a)||isNaN(b) ? "—" : a.toFixed(3)+" – "+b.toFixed(3)+" V" ]]]'
-        state_display: '[[[ const v=parseFloat(entity.state)*1000; return isNaN(v) ? "—" : Math.round(v) + " mV" ]]]'
+        state_display: '[[[ const v=parseFloat(entity?.state)*1000; return isNaN(v) ? "—" : Math.round(v) + " mV" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.yambms_1_max_temperature
@@ -1236,8 +1236,8 @@ views:
         styles:
           card:
           - --tile-color: '#f08a5d'
-        label: '[[[ return "Min " + (parseFloat(states["sensor.yambms_1_min_temperature"]?.state).toFixed(1)) + " °C" ]]]'
-        state_display: '[[[ return parseFloat(entity.state).toFixed(1) + " °C" ]]]'
+        label: '[[[ const v = parseFloat(states["sensor.yambms_1_min_temperature"]?.state); return "Min " + (isNaN(v) ? "N/A" : v.toFixed(1) + " °C") ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : v.toFixed(1) + " °C" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.yambms_1_battery_soc
@@ -1337,7 +1337,7 @@ views:
               <div style="position:absolute;left:0;top:0;bottom:0;width:${w}%;background:linear-gradient(90deg, color-mix(in srgb, ${col} 55%, transparent), ${col});box-shadow:0 0 14px ${col};transition:width 1s ease;overflow:hidden">${stripes}</div>
               ${scan}
               ${[25,50,75].map(x => `<div style="position:absolute;top:8px;bottom:8px;left:${x}%;width:1px;background:rgba(255,255,255,.10)"></div>`).join('')}
-              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;letter-spacing:-.5px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55)">${ok ? Math.round(v) : 'N/A'}<span style="font-size:15px;opacity:.75;margin-left:2px">%</span></div>
+              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;letter-spacing:-.5px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55)">${ok ? Math.round(v) + '<span style="font-size:15px;opacity:.75;margin-left:2px">%</span>' : 'N/A'}</div>
             </div>
             <div style="width:6px;height:22px;border-radius:0 4px 4px 0;background:color-mix(in srgb, ${col} 55%, transparent)"></div></div>`;
           const stat = (k, val, sub) => `<div style="flex:1;min-width:0;text-align:left"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;opacity:.55">${k}</div><div style="font-size:15px;font-weight:700;white-space:nowrap">${val}</div>${sub ? `<div style="font-size:10px;opacity:.5">${sub}</div>` : ''}</div>`;
@@ -1436,7 +1436,7 @@ views:
               <div style="position:absolute;left:0;top:0;bottom:0;width:${w}%;background:linear-gradient(90deg, color-mix(in srgb, ${col} 55%, transparent), ${col});box-shadow:0 0 14px ${col};transition:width 1s ease;overflow:hidden">${stripes}</div>
               ${scan}
               ${[25,50,75].map(x => `<div style="position:absolute;top:8px;bottom:8px;left:${x}%;width:1px;background:rgba(255,255,255,.10)"></div>`).join('')}
-              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;letter-spacing:-.5px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55)">${ok ? Math.round(v) : 'N/A'}<span style="font-size:15px;opacity:.75;margin-left:2px">%</span></div>
+              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;letter-spacing:-.5px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55)">${ok ? Math.round(v) + '<span style="font-size:15px;opacity:.75;margin-left:2px">%</span>' : 'N/A'}</div>
             </div>
             <div style="width:6px;height:22px;border-radius:0 4px 4px 0;background:color-mix(in srgb, ${col} 55%, transparent)"></div></div>`;
           const stat = (k, val, sub) => `<div style="flex:1;min-width:0;text-align:left"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;opacity:.55">${k}</div><div style="font-size:15px;font-weight:700;white-space:nowrap">${val}</div>${sub ? `<div style="font-size:10px;opacity:.5">${sub}</div>` : ''}</div>`;
@@ -1731,7 +1731,7 @@ views:
           color: '#e5534b'
         data_generator: |2-
 
-                const a = entity.attributes; const d = new Date(); d.setHours(0,0,0,0);
+                const a = entity?.attributes || {}; const d = new Date(); d.setHours(0,0,0,0);
                 const out = [];
                 for (let h = 0; h < 24; h++) { const v = a['price_' + String(h).padStart(2,'0') + 'h']; if (v != null) out.push([d.getTime() + h*3600000 + 1800000, v]); }
                 for (let h = 0; h < 24; h++) { const v = a['price_next_day_' + String(h).padStart(2,'0') + 'h']; if (v != null) out.push([d.getTime() + (24+h)*3600000 + 1800000, v]); }
@@ -1765,16 +1765,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -1817,16 +1819,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -1870,16 +1874,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -1923,16 +1929,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -1976,16 +1984,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2029,16 +2039,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2082,16 +2094,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2135,16 +2149,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2188,16 +2204,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2225,8 +2243,8 @@ views:
 
                 const st = id => hass.states[id]?.state, num = id => { const x = parseFloat(st(id)); return isNaN(x) ? null : x; };
                 const d = new Date(); d.setHours(0,0,0,0); const t0 = d.getTime(), out = [[t0, 0]];
-                const inp = num('input_number.full_charge_interval_days') ?? 0, rb = num('number.yambms_1_rebulk_days') ?? 0, thr = inp > 0 ? Math.max(inp, rb) : 0;
-                const days = parseFloat(entity.state), soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+                const inp = num('input_number.full_charge_interval_days') ?? 0, rb = num('number.yambms_1_rebulk_days') ?? 0, thr = Math.max(inp, rb);
+                const days = parseFloat(entity?.state), soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
                 if (!(thr > 0) || isNaN(days) || soc === null) { out.push([t0 + 48*3600000, 0]); return out; }
                 const now = new Date(), hn = now.getHours();
                 let base, from, a = hass.states['sensor.esios_updated_pvpc']?.attributes || {}, key;
@@ -2235,8 +2253,9 @@ views:
                 else { out.push([t0 + 48*3600000, 0]); return out; }
                 const cr = parseFloat(st('sensor.yambms_1_battery_capacity')), vv = parseFloat(st('sensor.yambms_1_total_voltage'));
                 const unit = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement;
-                const cap = !(cr > 0) ? 10 : (/kwh/i.test(unit || '') ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-                const rate = Math.max(((parseFloat(hass.states['input_number.grid_charge_power_valley']?.state) || 3000)*0.95 - 500) / 1000 * 0.92, 1), need = Math.ceil(((100 - soc) / 100 * cap) / rate) + 1;
+                const cap = !(cr > 0) ? null : (/kwh/i.test(unit || '') ? cr : (vv > 0 ? cr * vv / 1000 : cr)), gp = parseFloat(hass.states['input_number.grid_charge_power_valley']?.state);
+              if (cap === null || isNaN(gp)) { out.push([t0 + 48*3600000, 0]); return out; }
+                const rate = Math.max((gp*0.95 - 500) / 1000 * 0.92, 1), need = Math.ceil(((100 - soc) / 100 * cap) / rate) + 1;
                 const c = []; for (let h = from; h < 10; h++) { const v = key(h); c.push([v == null ? 9 : v, h]); }
                 const pick = new Set(soc >= 97 ? c.map(x => x[1]) : c.slice().sort((x, y) => x[0] - y[0]).slice(0, need).map(x => x[1]));
                 for (let h = 0; h < 48; h++) out.push([t0 + h*3600000, (h >= base && h < base + 10 && pick.has(h - base)) ? 1 : 0]);
@@ -2389,7 +2408,7 @@ views:
           color: '#e5534b'
         data_generator: |2-
 
-                const a = entity.attributes; const d = new Date(); d.setHours(0,0,0,0);
+                const a = entity?.attributes || {}; const d = new Date(); d.setHours(0,0,0,0);
                 const out = [];
                 for (let h = 0; h < 24; h++) { const v = a['price_' + String(h).padStart(2,'0') + 'h']; if (v != null) out.push([d.getTime() + h*3600000 + 1800000, v]); }
                 for (let h = 0; h < 24; h++) { const v = a['price_next_day_' + String(h).padStart(2,'0') + 'h']; if (v != null) out.push([d.getTime() + (24+h)*3600000 + 1800000, v]); }
@@ -2423,16 +2442,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2475,16 +2496,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2528,16 +2551,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2581,16 +2606,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2634,16 +2661,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2687,16 +2716,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2740,16 +2771,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2793,16 +2826,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2846,16 +2881,18 @@ views:
               const R = [rng(0), rng(24)], rb = num('input_number.price_ratio_cheap') ?? 0.3;
               const plan = new Set(String(st('sensor.optimizer_charge_hours') || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x)));
               const cr = num('sensor.yambms_1_battery_capacity'), vv = num('sensor.yambms_1_total_voltage'), un = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement || '';
-              const cap = !(cr > 0) ? 28 : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-              const load = (num('sensor.house_consumption_worst_case_effective') ?? 20) / 24, res = num('input_number.soc_min_reserve') ?? 50;
-              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc') ?? 50;
+              const cap = !(cr > 0) ? null : (/kwh/i.test(un) ? cr : (vv > 0 ? cr * vv / 1000 : cr));
+              const day = num('sensor.house_consumption_worst_case_effective'), load = day / 24, res = num('input_number.soc_min_reserve') ?? 0;
+              let soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+              const gp = num('input_number.grid_charge_power_valley'), grid = gp === null ? null : Math.max((gp * 0.95 - 500) / 1000 * 0.92, 1);
+              if (cap === null || soc === null || day === null || grid === null) return { t0, cls, past };   // no forecast without real figures
               const sol = new Array(48).fill(0);
               ['sensor.open_meteo_energy_production_today', 'sensor.open_meteo_energy_production_tomorrow'].forEach(id => {
                 const w = hass.states[id]?.attributes?.watts || {};
                 for (const k in w) { const hh = Math.floor((new Date(k).getTime() - t0) / 3600000); if (hh >= 0 && hh < 48) sol[hh] += (parseFloat(w[k]) || 0) / 4000; } });
               for (let h = hn; h < 48; h++) { const x = pr(h), rr = R[h < 24 ? 0 : 1]; if (x == null || !rr) continue;
                 const ratio = rr[1] > rr[0] ? (x - rr[0]) / (rr[1] - rr[0]) : 0, net = sol[h] - load;
-                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (3.3 + Math.max(0, net)) / cap * 100); }
+                if (plan.has(h) && soc < 100) { cls[h] = 1; soc = Math.min(100, soc + (grid + Math.max(0, net)) / cap * 100); }
                 else if (net > 0.3 && soc < 99.5) { cls[h] = 4; soc = Math.min(100, soc + net * 0.92 / cap * 100); }
                 else if (ratio <= rb || soc <= res + 0.5) cls[h] = 2;
                 else { cls[h] = 3; soc = Math.max(res, soc - Math.max(0, -net) / cap * 100); } }
@@ -2883,8 +2920,8 @@ views:
 
                 const st = id => hass.states[id]?.state, num = id => { const x = parseFloat(st(id)); return isNaN(x) ? null : x; };
                 const d = new Date(); d.setHours(0,0,0,0); const t0 = d.getTime(), out = [[t0, 0]];
-                const inp = num('input_number.full_charge_interval_days') ?? 0, rb = num('number.yambms_1_rebulk_days') ?? 0, thr = inp > 0 ? Math.max(inp, rb) : 0;
-                const days = parseFloat(entity.state), soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
+                const inp = num('input_number.full_charge_interval_days') ?? 0, rb = num('number.yambms_1_rebulk_days') ?? 0, thr = Math.max(inp, rb);
+                const days = parseFloat(entity?.state), soc = num('sensor.victron_battery_soc_2') ?? num('sensor.yambms_1_battery_soc');
                 if (!(thr > 0) || isNaN(days) || soc === null) { out.push([t0 + 48*3600000, 0]); return out; }
                 const now = new Date(), hn = now.getHours();
                 let base, from, a = hass.states['sensor.esios_updated_pvpc']?.attributes || {}, key;
@@ -2893,8 +2930,9 @@ views:
                 else { out.push([t0 + 48*3600000, 0]); return out; }
                 const cr = parseFloat(st('sensor.yambms_1_battery_capacity')), vv = parseFloat(st('sensor.yambms_1_total_voltage'));
                 const unit = hass.states['sensor.yambms_1_battery_capacity']?.attributes?.unit_of_measurement;
-                const cap = !(cr > 0) ? 10 : (/kwh/i.test(unit || '') ? cr : (vv > 0 ? cr * vv / 1000 : cr));
-                const rate = Math.max(((parseFloat(hass.states['input_number.grid_charge_power_valley']?.state) || 3000)*0.95 - 500) / 1000 * 0.92, 1), need = Math.ceil(((100 - soc) / 100 * cap) / rate) + 1;
+                const cap = !(cr > 0) ? null : (/kwh/i.test(unit || '') ? cr : (vv > 0 ? cr * vv / 1000 : cr)), gp = parseFloat(hass.states['input_number.grid_charge_power_valley']?.state);
+              if (cap === null || isNaN(gp)) { out.push([t0 + 48*3600000, 0]); return out; }
+                const rate = Math.max((gp*0.95 - 500) / 1000 * 0.92, 1), need = Math.ceil(((100 - soc) / 100 * cap) / rate) + 1;
                 const c = []; for (let h = from; h < 10; h++) { const v = key(h); c.push([v == null ? 9 : v, h]); }
                 const pick = new Set(soc >= 97 ? c.map(x => x[1]) : c.slice().sort((x, y) => x[0] - y[0]).slice(0, need).map(x => x[1]));
                 for (let h = 0; h < 48; h++) out.push([t0 + h*3600000, (h >= base && h < base + 10 && pick.has(h - base)) ? 1 : 0]);
@@ -3438,8 +3476,8 @@ views:
           card:
           - border-radius: 14px
           - padding: 8px 0
-          - background: '[[[ return entity.state === ''2 min'' ? ''color-mix(in srgb, #3b8eea 30%, var(--card-background-color))'' : ''var(--card-background-color)'' ]]]'
-          - border: '[[[ return entity.state === ''2 min'' ? ''1px solid #3b8eea'' : ''1px solid transparent'' ]]]'
+          - background: '[[[ return entity?.state === ''2 min'' ? ''color-mix(in srgb, #3b8eea 30%, var(--card-background-color))'' : ''var(--card-background-color)'' ]]]'
+          - border: '[[[ return entity?.state === ''2 min'' ? ''1px solid #3b8eea'' : ''1px solid transparent'' ]]]'
           name:
           - font-size: 13px
           - font-weight: '700'
@@ -3458,8 +3496,8 @@ views:
           card:
           - border-radius: 14px
           - padding: 8px 0
-          - background: '[[[ return entity.state === ''15 min'' ? ''color-mix(in srgb, #3b8eea 30%, var(--card-background-color))'' : ''var(--card-background-color)'' ]]]'
-          - border: '[[[ return entity.state === ''15 min'' ? ''1px solid #3b8eea'' : ''1px solid transparent'' ]]]'
+          - background: '[[[ return entity?.state === ''15 min'' ? ''color-mix(in srgb, #3b8eea 30%, var(--card-background-color))'' : ''var(--card-background-color)'' ]]]'
+          - border: '[[[ return entity?.state === ''15 min'' ? ''1px solid #3b8eea'' : ''1px solid transparent'' ]]]'
           name:
           - font-size: 13px
           - font-weight: '700'
@@ -4009,8 +4047,8 @@ views:
         styles:
           card:
           - --tile-color: '#3b8eea'
-        label: '[[[ return isNaN(parseFloat(entity.state)) ? "waiting for jumps of the current" : "median of the last jumps" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " mΩ" ]]]'
+        label: '[[[ return isNaN(parseFloat(entity?.state)) ? "waiting for jumps of the current" : "median of the last jumps" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " mΩ" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.jk_bms_2_battery_resistance
@@ -4019,8 +4057,8 @@ views:
         styles:
           card:
           - --tile-color: '#9b8afb'
-        label: '[[[ return isNaN(parseFloat(entity.state)) ? "waiting for jumps of the current" : "median of the last jumps" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " mΩ" ]]]'
+        label: '[[[ return isNaN(parseFloat(entity?.state)) ? "waiting for jumps of the current" : "median of the last jumps" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " mΩ" ]]]'
       grid_options:
         columns: full
     - type: custom:apexcharts-card
@@ -4106,8 +4144,8 @@ views:
         styles:
           card:
           - --tile-color: '#3b8eea'
-        label: '[[[ const e = entity.attributes.expected; return "Expected " + (e ?? "—") + " %" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : v.toFixed(1) + " %" ]]]'
+        label: '[[[ const e = entity?.attributes?.expected; return "Expected " + (e ?? "—") + " %" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : v.toFixed(1) + " %" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.jk_current_share_deviation
@@ -4117,7 +4155,7 @@ views:
           card:
           - --tile-color: '#f5a623'
         label: '[[[ return "JK 1 vs expected" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : (v > 0 ? "+" : "") + v.toFixed(1) + " pp" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : (v > 0 ? "+" : "") + v.toFixed(1) + " pp" ]]]'
       grid_options:
         columns: full
     - type: custom:apexcharts-card
@@ -4447,7 +4485,7 @@ views:
       custom_fields:
         w: |-
           [[[
-          const a = entity.attributes, N = '1';
+          const a = entity?.attributes || {}, N = '1';
           const bars = (arr, col, title, hint) => {
             arr = Array.isArray(arr) ? arr : []; const m = Math.max(0, ...arr), tot = arr.reduce((x, y) => x + y, 0);
             const cols = Array.from({length: 16}, (_, i) => { const v = arr[i] || 0, h = m ? Math.max(2, Math.round(v / m * 46)) : 2, top = m && v === m;
@@ -4484,7 +4522,7 @@ views:
       custom_fields:
         w: |-
           [[[
-          const a = entity.attributes, N = '2';
+          const a = entity?.attributes || {}, N = '2';
           const bars = (arr, col, title, hint) => {
             arr = Array.isArray(arr) ? arr : []; const m = Math.max(0, ...arr), tot = arr.reduce((x, y) => x + y, 0);
             const cols = Array.from({length: 16}, (_, i) => { const v = arr[i] || 0, h = m ? Math.max(2, Math.round(v / m * 46)) : 2, top = m && v === m;
@@ -4531,8 +4569,8 @@ views:
       styles:
         card:
         - --tile-color: '#3fb950'
-      label: '[[[ const r = parseFloat(states["sensor.savings_now"]?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return "Now: " + (isNaN(r) ? "N/A" : (r > 0 ? "+" : "") + r.toFixed(2) + " €/h") + " · VAT included" ]]]'
-      state_display: '[[[ return parseFloat(entity.state).toFixed(2) + " €" ]]]'
+      label: '[[[ const r = parseFloat(states["sensor.savings_now"]?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return "Now: " + (isNaN(r) ? "N/A" : (r > 0 ? "+" : "") + r.toFixed(2) + " €/h") + (isNaN(parseFloat(states["sensor.tax_factor"]?.state)) ? " · without taxes" : " · VAT included") ]]]'
+      state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
       grid_options:
         columns: full
     - type: grid
@@ -4547,8 +4585,8 @@ views:
         styles:
           card:
           - --tile-color: '#3fb950'
-        label: '[[[ return "Savings · VAT included" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €/h" ]]]'
+        label: '[[[ return isNaN(parseFloat(states["sensor.tax_factor"]?.state)) ? "Savings · without taxes" : "Savings · VAT included" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €/h" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.grid_cost_now
@@ -4557,8 +4595,8 @@ views:
         styles:
           card:
           - --tile-color: '#4f8fd6'
-        label: '[[[ return "" + (parseFloat(states["sensor.esios_updated_pvpc"]?.state)||0).toFixed(3) + " €/kWh" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €/h" ]]]'
+        label: '[[[ const v = parseFloat(states["sensor.esios_updated_pvpc"]?.state); return isNaN(v) ? "N/A" : v.toFixed(3) + " €/kWh" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €/h" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: input_number.battery_energy_cost
@@ -4568,7 +4606,7 @@ views:
           card:
           - --tile-color: '#2bb3a3'
         label: '[[[ return "Mean" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(3) + " €" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(3) + " €" ]]]'
       grid_options:
         columns: full
   - type: grid
@@ -4590,7 +4628,7 @@ views:
           card:
           - --tile-color: '#e5534b'
         label: '[[[ return "Last 24 h" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.cost_paid_24h
@@ -4600,7 +4638,7 @@ views:
           card:
           - --tile-color: '#4f8fd6'
         label: '[[[ return "Last 24 h" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.savings_money_24h
@@ -4609,7 +4647,7 @@ views:
         styles:
           card:
           - --tile-color: '#3fb950'
-        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.savings_money_30d
@@ -4618,7 +4656,7 @@ views:
         styles:
           card:
           - --tile-color: '#3fb950'
-        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.savings_money_total
@@ -4628,7 +4666,7 @@ views:
           card:
           - --tile-color: '#9ccc65'
         label: '[[[ return "Total" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.savings_energy_total
@@ -4638,7 +4676,7 @@ views:
           card:
           - --tile-color: '#9ccc65'
         label: '[[[ return "Total" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
       grid_options:
         columns: full
     - type: markdown
@@ -4850,7 +4888,7 @@ views:
           card:
           - --tile-color: '#2bb3a3'
         label: '[[[ return "Dynamic (now)" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : Math.round(v) + " %" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : Math.round(v) + " %" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: binary_sensor.optimizer_charge_active
@@ -4860,7 +4898,7 @@ views:
           card:
           - --tile-color: '#4f8fd6'
         label: '[[[ return "Now" ]]]'
-        state_display: '[[[ return entity.state === "on" ? "Yes" : entity.state === "off" ? "No" : entity.state ]]]'
+        state_display: '[[[ return entity?.state === "on" ? "Yes" : entity?.state === "off" ? "No" : "N/A" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: binary_sensor.optimizer_export_allowed
@@ -4870,7 +4908,7 @@ views:
           card:
           - --tile-color: '#3fb950'
         label: '[[[ return "Allowed now" ]]]'
-        state_display: '[[[ return entity.state === "on" ? "Yes" : entity.state === "off" ? "No" : entity.state ]]]'
+        state_display: '[[[ return entity?.state === "on" ? "Yes" : entity?.state === "off" ? "No" : "N/A" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.contracted_power_current_period
@@ -4880,7 +4918,7 @@ views:
           card:
           - --tile-color: '#4f8fd6'
         label: '[[[ return "Contracted (current period)" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : Math.round(v) + " W" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : Math.round(v) + " W" ]]]'
       grid_options:
         columns: full
   - type: grid
@@ -4908,10 +4946,12 @@ views:
         tap_action:
           action: toggle
           haptic: light
+          confirmation:
+            text: '[[[ return entity?.state === "on" ? "Turn the charge rotation off? Every charge will then be a full one, to 100 %." : "Turn the charge rotation on?" ]]]'
         hold_action:
           action: more-info
         label: '[[[ return "Tap: AUTO or MAN" ]]]'
-        state_display: '[[[ const r = states["sensor.yambms_1_charge_rotation_status"]?.state; const m = states["sensor.yambms_1_charge_mode"]?.state; return ["on", "off"].includes(entity.state) ? (m || "") + " · " + (r || "N/A") : entity.state ]]]'
+        state_display: '[[[ const r = states["sensor.yambms_1_charge_rotation_status"]?.state; const m = states["sensor.yambms_1_charge_mode"]?.state; const ok = v => v && !["unavailable", "unknown"].includes(v); return ["on", "off"].includes(entity?.state) ? ([m, r].filter(ok).join(" · ") || "N/A") : "N/A" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: number.yambms_1_auto_soc_limit
@@ -5038,7 +5078,7 @@ views:
         hold_action:
           action: more-info
         label: '[[[ return "Tap: the next charge is a full one" ]]]'
-        state_display: '[[[ return entity.state === "unavailable" ? "N/A" : "Ask for it" ]]]'
+        state_display: '[[[ return entity?.state === "unavailable" ? "N/A" : "Ask for it" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: switch.yambms_1_top_balance
@@ -5055,7 +5095,7 @@ views:
         hold_action:
           action: more-info
         label: '[[[ return "Tap to start or stop" ]]]'
-        state_display: '[[[ return entity.state === "on" ? "On" : entity.state === "off" ? "Off" : entity.state ]]]'
+        state_display: '[[[ return entity?.state === "on" ? "On" : entity?.state === "off" ? "Off" : "N/A" ]]]'
       grid_options:
         columns: full
   - type: grid
@@ -5077,13 +5117,13 @@ views:
           card:
           - --tile-color: '#3fb950'
           icon:
-          - color: '[[[ return entity.state === "on" ? "var(--tile-color)" : "var(--disabled-color)" ]]]'
+          - color: '[[[ return entity?.state === "on" ? "var(--tile-color)" : "var(--disabled-color)" ]]]'
         tap_action:
           action: toggle
           haptic: light
         hold_action:
           action: more-info
-        state_display: '[[[ return entity.state === "on" ? "On" : entity.state === "off" ? "Off" : entity.state ]]]'
+        state_display: '[[[ return entity?.state === "on" ? "On" : entity?.state === "off" ? "Off" : "N/A" ]]]'
         label: '[[[ return "Tap to change" ]]]'
       - type: custom:button-card
         template: bec_tile
@@ -5254,7 +5294,7 @@ views:
             - --ha-card-box-shadow: none
             - --card-primary-font-size: 15px
             - margin-right: -8px
-        label: '[[[ return "Round trip (losses ~" + Math.round((1 - parseFloat(entity.state)) * 100) + " %)" ]]]'
+        label: '[[[ const v = parseFloat(entity?.state); return "Round trip" + (isNaN(v) ? "" : " (losses ~" + Math.round((1 - v) * 100) + " %)") ]]]'
         custom_fields:
           c:
             card:
@@ -5274,13 +5314,13 @@ views:
           card:
           - --tile-color: '#3fb950'
           icon:
-          - color: '[[[ return entity.state === "on" ? "var(--tile-color)" : "var(--disabled-color)" ]]]'
+          - color: '[[[ return entity?.state === "on" ? "var(--tile-color)" : "var(--disabled-color)" ]]]'
         tap_action:
           action: toggle
           haptic: light
         hold_action:
           action: more-info
-        state_display: '[[[ return entity.state === "on" ? "On" : entity.state === "off" ? "Off" : entity.state ]]]'
+        state_display: '[[[ return entity?.state === "on" ? "On" : entity?.state === "off" ? "Off" : "N/A" ]]]'
         label: '[[[ return "Tap to change" ]]]'
       - type: custom:button-card
         template: bec_tile
@@ -5333,7 +5373,7 @@ views:
           card:
           - --tile-color: '#4f8fd6'
         label: '[[[ return "Target" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : Math.round(v) + " W" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : Math.round(v) + " W" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: input_number.grid_charge_power_valley
@@ -5343,7 +5383,7 @@ views:
           card:
           - --tile-color: '#4f8fd6'
         label: '[[[ return "Target" ]]]'
-        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : Math.round(v) + " W" ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : Math.round(v) + " W" ]]]'
       grid_options:
         columns: full
   - type: grid
@@ -5365,13 +5405,13 @@ views:
           card:
           - --tile-color: '#f5a623'
           icon:
-          - color: '[[[ return entity.state === "on" ? "var(--tile-color)" : "var(--disabled-color)" ]]]'
+          - color: '[[[ return entity?.state === "on" ? "var(--tile-color)" : "var(--disabled-color)" ]]]'
         tap_action:
           action: toggle
           haptic: light
         hold_action:
           action: more-info
-        state_display: '[[[ return entity.state === "on" ? "On" : entity.state === "off" ? "Off" : entity.state ]]]'
+        state_display: '[[[ return entity?.state === "on" ? "On" : entity?.state === "off" ? "Off" : "N/A" ]]]'
         label: '[[[ return "Tap to change" ]]]'
       - type: custom:button-card
         template: bec_tile
@@ -5574,7 +5614,7 @@ views:
           card:
           - --tile-color: '#9ccc65'
         label: '[[[ return "To show the savings" ]]]'
-        state_display: '[[[ return "× " + parseFloat(entity.state).toFixed(4) ]]]'
+        state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : "× " + v.toFixed(4) ]]]'
       grid_options:
         columns: full
 - title: Devices
@@ -5826,7 +5866,10 @@ views:
       visibility:
       - condition: state
         entity: sensor.victron_solarcharger_errorcode_226
-        state_not: NONE
+        state_not:
+        - NONE
+        - unavailable
+        - unknown
 - title: MultiPlus 0 · master
   path: multiplus-0
   subview: true

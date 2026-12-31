@@ -23,9 +23,16 @@
 #
 # Needs the packages bms_virtual_capacity.yaml and bms_connection_check_JK_RS485.yaml,
 # BMS called "JK-BMS 1" and "JK-BMS 2", and YamBMS called "YamBMS 1".
-# What has no data yet is shown as N/A.
+# What has no data yet is shown as N/A. The switches of the JK are only shown: change them in the BMS or
+# in its own device page.
 #
-# Cards to install from HACS: button-card, grid-layout, layout-card, modern-circular-gauge, stack-in-card, vertical-stack-in-card
+# It is the panel of one installation. For a new one, start with Victron_ESS_2xJK_Energy, in English and
+# with instructions. What this one needs and no package of YamBMS creates:
+#   - packages/base/device_debug_ESP32.yaml with debug_name: 'Debug' (ESP32 view)
+#   - Home Assistant helpers for the 24 h cell statistics: sensor.jk_bms_N_bmsN_celda_NN_minima_24h and
+#     _maxima_24h, counter.bmsN_celda_NN_primera_baja and _primera_alta
+#
+# Cards to install from HACS: button-card, card-mod, grid-layout, layout-card, modern-circular-gauge, stack-in-card, vertical-stack-in-card
 
 title: YAMBMS monitor
 views:
@@ -269,7 +276,7 @@ views:
     - type: heading
       heading: YamBMS - Status
     - type: tile
-      entity: binary_sensor.yambms_inverter_communication_status
+      entity: binary_sensor.yambms_1_inverter_communication_status
       name: Inverter comm. status
     - type: tile
       entity: binary_sensor.yambms_board_online_status
@@ -409,7 +416,7 @@ views:
       tap_action:
         action: toggle
         confirmation:
-          text: ¿Cambiar "Top Balance"? Al encenderlo, YamBMS carga a la tensión por celda de Top Balance (ver la nota del panel) y el optimizador pone el Victron a cargar de la red (SOC mínimo 100, hasta 4370 W) aunque no sea hora barata, hasta completar el equilibrado. Se para solo si no entra energía, si entra más de lo esperado, si un JK no llega al 100 % o si una celda se pasa de tensión.
+          text: ¿Cambiar "Top Balance"? Al encenderlo, YamBMS carga a la tensión por celda de Top Balance (ver la nota del panel) hasta completar el equilibrado. Hace falta que el cargador siga dando energía todo ese tiempo. Se para solo si no entra energía, si entra más de lo esperado, si un JK no llega al 100 % o si una celda se pasa de tensión.
       icon_tap_action:
         action: toggle
         confirmation:
@@ -502,7 +509,7 @@ views:
       grid_options:
         columns: full
     - type: markdown
-      content: '{% set c = states(''number.yambms_1_top_balance_cell_voltage'')|float(0) %}{% set o = states(''number.yambms_1_charger_offset_v'')|float(0) %}<small>Carga a **{{ ''%.2f''|format(c)|replace(''.'', '','') }} V/celda → {{ ''%.1f''|format(c*16)|replace(''.'', '','') }} V → CVL {{ ''%.1f''|format(c*16 + o)|replace(''.'', '','') }} V**, desde la red aunque no sea hora barata. Termina con los dos bancos al 100 %, ≥3,44 V y por debajo de 2 A: tras 10 min sin transferencia entre celdas o al tiempo máximo. Se para sin completar si no entra energía (o la batería se gasta), si entra más carga de la esperada, si un JK no llega al 100 % una hora después del equilibrado, o si una celda pasa de 3,55 V durante 10 s (3,58 V al instante). No hay límite por horas.</small>'
+      content: '{% set c = states(''number.yambms_1_top_balance_cell_voltage'')|float(0) %}{% set o = states(''number.yambms_1_charger_offset_v'')|float(0) %}{% if c <= 0 %}<small>N/A</small>{% else %}<small>Carga a **{{ ''%.2f''|format(c)|replace(''.'', '','') }} V/celda → {{ ''%.1f''|format(c*16)|replace(''.'', '','') }} V → CVL {{ ''%.1f''|format(c*16 + o)|replace(''.'', '','') }} V**, desde la red aunque no sea hora barata. Termina con los dos bancos al 100 %, ≥3,44 V y por debajo de 2 A: tras 10 min sin transferencia entre celdas o al tiempo máximo. Se para sin completar si no entra energía (o la batería se gasta), si entra más carga de la esperada, si un JK no llega al 100 % una hora después del equilibrado, o si una celda pasa de 3,55 V durante 10 s (3,58 V al instante). No hay límite por horas.</small>{% endif %}'
       grid_options:
         columns: full
     - type: heading
@@ -1962,11 +1969,14 @@ views:
           </center>
     - type: entity-filter
       entities:
-      - entity: switch.jk_bms_1_charging
+      - type: simple-entity
+        entity: switch.jk_bms_1_charging
         name: Charge switch
-      - entity: switch.jk_bms_1_discharging
+      - type: simple-entity
+        entity: switch.jk_bms_1_discharging
         name: Discharge switch
-      - entity: switch.jk_bms_1_balancing
+      - type: simple-entity
+        entity: switch.jk_bms_1_balancing
         name: Balance switch
       - entity: number.jk_bms_1_charging_cycles_offset
         name: Charging Cycles Offset
@@ -2076,11 +2086,14 @@ views:
           </center>
     - type: entity-filter
       entities:
-      - entity: switch.jk_bms_2_charging
+      - type: simple-entity
+        entity: switch.jk_bms_2_charging
         name: Charge switch
-      - entity: switch.jk_bms_2_discharging
+      - type: simple-entity
+        entity: switch.jk_bms_2_discharging
         name: Discharge switch
-      - entity: switch.jk_bms_2_balancing
+      - type: simple-entity
+        entity: switch.jk_bms_2_balancing
         name: Balance switch
       - entity: number.jk_bms_2_charging_cycles_offset
         name: Charging Cycles Offset
@@ -3570,29 +3583,40 @@ views:
           {{network_nodes_available}}</b>&nbsp;&nbsp;
   - type: entities
     entities:
-    - entity: switch.jk_bms_1_charging
+    - type: simple-entity
+      entity: switch.jk_bms_1_charging
       name: CHARGE
-    - entity: switch.jk_bms_1_discharging
+    - type: simple-entity
+      entity: switch.jk_bms_1_discharging
       name: DISCHARGE
-    - entity: switch.jk_bms_1_balancing
+    - type: simple-entity
+      entity: switch.jk_bms_1_balancing
       name: BALANCING
-    - entity: switch.jk_bms_1_emergency
+    - type: simple-entity
+      entity: switch.jk_bms_1_emergency
       name: EMERGENCY
-    - entity: switch.jk_bms_1_heating
+    - type: simple-entity
+      entity: switch.jk_bms_1_heating
       name: HEATING
-    - entity: switch.jk_bms_1_disable_temperature_sensors
+    - type: simple-entity
+      entity: switch.jk_bms_1_disable_temperature_sensors
       name: DISABLE TEMPERATURE SENSORS
-    - entity: switch.jk_bms_1_display_always_on
+    - type: simple-entity
+      entity: switch.jk_bms_1_display_always_on
       name: DISPLAY ALWAYS ON
-    - entity: switch.jk_bms_1_smart_sleep_on
+    - type: simple-entity
+      entity: switch.jk_bms_1_smart_sleep_on
       name: SMART SLEEP ON
-    - entity: switch.jk_bms_1_disable_pcl_module
+    - type: simple-entity
+      entity: switch.jk_bms_1_disable_pcl_module
       name: DISABLE PCL MODULE
-    - entity: switch.jk_bms_1_timed_stored_data
+    - type: simple-entity
+      entity: switch.jk_bms_1_timed_stored_data
       name: TIMED_STORED_DATA
-    - entity: switch.jk_bms_1_charging_float_mode
+    - type: simple-entity
+      entity: switch.jk_bms_1_charging_float_mode
       name: CHARGE FLOAT MODE
-    title: Switch (Read Only)
+    title: Switches (read only)
     show_header_toggle: false
   - type: vertical-stack
     cards:
@@ -3719,29 +3743,40 @@ views:
             {{network_nodes_available}}</b>&nbsp;&nbsp;
   - type: entities
     entities:
-    - entity: switch.jk_bms_2_charging
+    - type: simple-entity
+      entity: switch.jk_bms_2_charging
       name: CHARGE
-    - entity: switch.jk_bms_2_discharging
+    - type: simple-entity
+      entity: switch.jk_bms_2_discharging
       name: DISCHARGE
-    - entity: switch.jk_bms_2_balancing
+    - type: simple-entity
+      entity: switch.jk_bms_2_balancing
       name: BALANCING
-    - entity: switch.jk_bms_2_emergency
+    - type: simple-entity
+      entity: switch.jk_bms_2_emergency
       name: EMERGENCY
-    - entity: switch.jk_bms_2_heating
+    - type: simple-entity
+      entity: switch.jk_bms_2_heating
       name: HEATING
-    - entity: switch.jk_bms_2_disable_temperature_sensors
+    - type: simple-entity
+      entity: switch.jk_bms_2_disable_temperature_sensors
       name: DISABLE TEMPERATURE SENSORS
-    - entity: switch.jk_bms_2_display_always_on
+    - type: simple-entity
+      entity: switch.jk_bms_2_display_always_on
       name: DISPLAY ALWAYS ON
-    - entity: switch.jk_bms_2_smart_sleep_on
+    - type: simple-entity
+      entity: switch.jk_bms_2_smart_sleep_on
       name: SMART SLEEP ON
-    - entity: switch.jk_bms_2_disable_pcl_module
+    - type: simple-entity
+      entity: switch.jk_bms_2_disable_pcl_module
       name: DISABLE PCL MODULE
-    - entity: switch.jk_bms_2_timed_stored_data
+    - type: simple-entity
+      entity: switch.jk_bms_2_timed_stored_data
       name: TIMED_STORED_DATA
-    - entity: switch.jk_bms_2_charging_float_mode
+    - type: simple-entity
+      entity: switch.jk_bms_2_charging_float_mode
       name: CHARGE FLOAT MODE
-    title: Switch (Read Only)
+    title: Switches (read only)
     show_header_toggle: false
   - type: vertical-stack
     cards:
@@ -3981,7 +4016,7 @@ button_card_templates:
         const vmin = vs.length?Math.min(...vs):null, vmaxv = vs.length?Math.max(...vs):null, spread = vs.length?(vmaxv-vmin)*1000:0;
         const isMin = v!==null && spread>=3 && v===vmin, isMax = v!==null && spread>=3 && v===vmaxv;
         const pmin = num('sensor.jk_bms_'+b+'_bms'+b+'_celda_'+cc+'_minima_24h'), pmax = num('sensor.jk_bms_'+b+'_bms'+b+'_celda_'+cc+'_maxima_24h');
-        const nb = num('counter.bms'+b+'_celda_'+cc+'_primera_baja')||0, na = num('counter.bms'+b+'_celda_'+cc+'_primera_alta')||0;
+        const nb = num('counter.bms'+b+'_celda_'+cc+'_primera_baja') ?? 'N/A', na = num('counter.bms'+b+'_celda_'+cc+'_primera_alta') ?? 'N/A';
         const nota = variables.nota || '';
         const vigilar = nb>0 && na>0;
         const devCol = dev===null ? 'var(--disabled-text-color)' : Math.abs(dev)<=5 ? '#2ecc71' : Math.abs(dev)<=12 ? '#f5a623' : '#ff4d4f';
@@ -4059,6 +4094,7 @@ button_card_templates:
         const s=(id)=>states[id]?states[id].state:'–'; const f=(id)=>parseFloat(s(id));
         const d=f(P+'cell_delta_voltage')*1000, bal=f(P+'balancing_current');
         const st=s('sensor.yambms_1_charging_status');
+        const nc=id=>isNaN(f(id))?'N/A':'#'+parseInt(f(id)), nv=id=>isNaN(f(id))?'N/A':f(id).toFixed(3)+' V';
         const box=(lab,val,sub,col)=>`<div style="flex:1;min-width:120px;padding:12px 14px;border-radius:14px;background:var(--secondary-background-color)">
           <div style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--secondary-text-color)">${lab}</div>
           <div style="font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;color:${col||'var(--primary-text-color)'}">${val}</div>
@@ -4066,10 +4102,10 @@ button_card_templates:
         const dcol = isNaN(d)?null: d<=10?'#2ecc71': d<=25?'#f5a623':'#ff4d4f';
         return `<div style="display:flex;gap:10px;flex-wrap:wrap;width:100%;text-align:left">
          ${box('Diferencia entre celdas', isNaN(d)?'–':d.toFixed(0)+' mV', 'máx − mín', dcol)}
-         ${box('Más baja', '#'+parseInt(f(P+'cell_voltage_min_cell_number')), f(P+'cell_voltage_min').toFixed(3)+' V','#ff4d4f')}
-         ${box('Más alta', '#'+parseInt(f(P+'cell_voltage_max_cell_number')), f(P+'cell_voltage_max').toFixed(3)+' V','#3aa0ff')}
+         ${box('Más baja', nc(P+'cell_voltage_min_cell_number'), nv(P+'cell_voltage_min'),'#ff4d4f')}
+         ${box('Más alta', nc(P+'cell_voltage_max_cell_number'), nv(P+'cell_voltage_max'),'#3aa0ff')}
          ${box('Balanceo', isNaN(bal)?'–':Math.abs(bal).toFixed(2)+' A', s('binary_sensor.jk_bms_'+b+'_equalizing')==='on'?'activo':'parado', Math.abs(bal)>0.05?'#f5a623':null)}
-         ${box('SoC banco', s(P+'battery_soc')+' %', 'YamBMS: '+st)}
+         ${box('SoC banco', isNaN(f(P+'battery_soc')) ? 'N/A' : Math.round(f(P+'battery_soc'))+' %', 'YamBMS: '+(['unavailable','unknown',undefined,null,''].includes(st) ? 'N/A' : st))}
         </div>`;
         ]]]
     styles:

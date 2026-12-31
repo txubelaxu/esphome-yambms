@@ -43,7 +43,7 @@ Even then the SoC goes to 0% when the battery is empty, and to 100% when the BMS
 
 | Entity | Meaning |
 |---|---|
-| `capacity learning` | off: the capacity is measured, but the virtual one is not changed |
+| `capacity learning` | on by default: after a measurement YamBMS changes its own capacity, and with it its SoC. Off: the capacity is measured, but the virtual one is not changed |
 | `capacity measured` | the last one |
 | `discharged since full` | Ah taken out since the last full charge less the Ah charged, counted by the BMS |
 | `discharged since full YamBMS` | the same, counted by YamBMS. They have to be almost equal |

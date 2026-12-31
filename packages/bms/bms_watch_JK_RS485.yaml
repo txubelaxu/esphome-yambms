@@ -17,7 +17,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
 
-# [Etxea] Cells with a bad connection (or with more internal resistance than the others)
+# [Etxea] Watch of the JK-PB: countdown to its overcurrent cut-off, and settings changed elsewhere
 #
 
 # [Etxea] Countdown to the overcurrent cut-off of a JK-PB and watch of its settings

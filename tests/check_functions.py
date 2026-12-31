@@ -18,6 +18,8 @@ MARKS = {
 
 
 def main():
+    if subprocess.run(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True).stdout.strip():
+        print("WARNING: there are changes that are not committed, and this test does not see them")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         source = subprocess.run(["git", "-C", ROOT, "archive", "HEAD"], check=True, capture_output=True).stdout
@@ -36,6 +38,10 @@ def main():
         def run(case):
             name, values = case
             yaml = text
+            for package in ("standard", "minimal"):  # the functions also go with the smaller packages
+                if name.endswith(f"{package} package"):
+                    yaml, count = re.subn(r"bms_combine_JK_RS485_Modbus_bms_full\.yaml", f"bms_combine_JK_RS485_Modbus_bms_{package}.yaml", yaml)
+                    assert count >= 1, package
             for key, value in values.items():
                 line = f"  {key}: {value}\n" if value is not None else ""
                 yaml, count = re.subn(rf"^  {key}: .*\n", line, yaml, flags=re.M)
@@ -49,7 +55,8 @@ def main():
 
         yes, no = dict.fromkeys(MARKS, "'yes'"), dict.fromkeys(MARKS, "'no'")
         cases = [("all", yes), ("none", no), ("without quotes", dict.fromkeys(MARKS, "no")), ("a typing error", {**yes, "function_watch": "'yess'"}),
-                 ("not written", dict.fromkeys(MARKS))]
+                 ("not written", dict.fromkeys(MARKS)),
+                 ("all, standard package", yes), ("none, standard package", no), ("all, minimal package", yes), ("none, minimal package", no)]
         cases += [(f"without {key}", {**yes, key: "'no'"}) for key in MARKS] + [(f"only {key}", {**no, key: "'yes'"}) for key in MARKS]
         run(("first", yes))  # downloads the packages and the component once
         failures = 0

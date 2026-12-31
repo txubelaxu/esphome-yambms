@@ -154,11 +154,17 @@ def configurations(root):
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else ""
+    if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=REPO, capture_output=True, text=True).stdout.strip():
+        print("WARNING: there are changes that are not committed, and this test does not see them")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         first = tmp / "w0"
         first.mkdir()
         subprocess.run(f"git archive HEAD | tar -x -C '{first}'", shell=True, cwd=REPO, check=True)
+        # An example that still took its packages from another repository would be validated against that one
+        other = [f"{f.relative_to(first)}: {u}" for f in first.rglob("*.yaml") if f.name not in SKIP
+                 for u in re.findall(r"^ *url: *['\"]?(https://github\.com/[^'\"\s#]*esphome-yambms[^'\"\s#]*)", f.read_text(), re.M) if u.rstrip("/").removesuffix(".git") != URL]
+        assert not other, "packages of another repository:\n" + "\n".join(other)
         names = set(re.findall(r"!secret (\w+)", "\n".join(f.read_text() for f in first.rglob("*.yaml"))))
         special = {"domain": ".local", "_static_ip": "192.0.2.10", "_gateway": "192.0.2.1", "_subnet": "255.255.255.0"}
         (first / "secrets.yaml").write_text("".join(f"{n}: {next((v for k, v in special.items() if n.endswith(k)), 'test-value')}\n" for n in sorted(names)))

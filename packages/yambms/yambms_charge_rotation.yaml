@@ -67,8 +67,6 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     entity_category: config
-    on_turn_off:
-      - switch.turn_off: yambms${yambms_id}_switch_auto_soc_limit
 
 button:
   # Without waiting for the days. It stays pending until every BMS is full or the ESP32 restarts
@@ -153,6 +151,12 @@ interval:
           if (clock || !completed) was_completed = completed;
           if (clock && first <= 0) first = now.timestamp;
 
+          // Turned off by a person: every charge is a full one again. Not at the start, where the limit
+          // that a person may have set by hand with the rotation off has to stay
+          static bool was_on = on;
+          if (was_on && !on) id(yambms${yambms_id}_switch_auto_soc_limit).turn_off();
+          was_on = on;
+
           if (on && !id(yambms${yambms_id}_var_rotation_ready))
           {
             id(yambms${yambms_id}_auto_soc_limit).make_call().set_value(${yambms_rotation_soc}).perform();
@@ -210,8 +214,9 @@ interval:
           const std::string mode = manual ? "MAN" : "AUTO";
           if (id(yambms${yambms_id}_charge_mode).state != mode) id(yambms${yambms_id}_charge_mode).publish_state(mode);
           const float target = (id(yambms${yambms_id}_switch_auto_soc_limit).state && !full && !balancing_now) ? id(yambms${yambms_id}_auto_soc_limit).state : 100.0f;
+          if (std::isnan(target)) return;   // The number has no value yet
           if (id(yambms${yambms_id}_charge_target_soc).state != target) id(yambms${yambms_id}_charge_target_soc).publish_state(target);
-          const float left = (on && every > 0) ? std::max(0.0f, ceilf(every - days)) : NAN;
+          const float left = (on && every > 0 && !std::isnan(days)) ? std::max(0.0f, ceilf(every - days)) : NAN;   // unknown without a clock
           const float left_shown = id(yambms${yambms_id}_days_to_top_balance).state;
           if ((std::isnan(left) != std::isnan(left_shown)) || (!std::isnan(left) && left != left_shown)) id(yambms${yambms_id}_days_to_top_balance).publish_state(left);
           const std::string text = balancing_now ? "Top Balance"
