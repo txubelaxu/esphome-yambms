@@ -4,12 +4,12 @@ Newest first. The changes of YamBMS itself are in [its changelog](documents/READ
 
 ## v1.8.2-jk.3
 
-With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphome-jk-bms/blob/main/CHANGELOG.md).
+With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphome-jk-bms/releases/tag/v2.7).
 
 **New**
 - **[Internal resistance of each bank](documents/README/JK_watch.md#internal-resistance-of-each-bank)**, in mΩ, measured by the ESP32 in normal use.
 - **[Optional functions](README.md#optional-functions)** with one line each in `substitutions`, for all the BMSs at once. Without the line, they are off. The packages that did it one by one still work.
-- **[Charge rotation](documents/README/Charge_rotation.md)**, optional: 95% in the usual charges, 100% every 10 days and a Top Balance when the cells are uneven, or once a year. Only tested in simulation.
+- **[Charge rotation](documents/README/Charge_rotation.md)**, optional: 95% in the usual charges, 100% every 10 days and a Top Balance when the cells are uneven, or once a year.
 - **[YamBMS_JK-PB_x2_Victron.yaml](YamBMS_JK-PB_x2_Victron.yaml)**: a short configuration for two JK-PB and a Victron, with `<--` in the lines to look at.
 - **[Energy dashboard](HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/)** for Home Assistant, with new views: *Analytics* (oscilloscope, internal resistance, current share and weakest cell) and *Savings*. It also has the taxes of the electricity bill.
 - Two more dashboards: the [cells from the worst connection to the best](HomeAssistant_Dashboards/JK_cells_ranking.yaml), and [the BMSs side by side](HomeAssistant_Dashboards/JK_bms_summary.yaml).
@@ -35,7 +35,9 @@ With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphom
 **Tested or not**
 - In one installation: two JK-PB2A16S20P (HW 14A, SW 14.26), an ESP32-S3 and a Victron over CAN.
 - Every board, example and server node is validated with ESPHome 2026.12. Not valid: the CrowPanel P4 board, which was not before either.
-- Only in simulation: the lower voltage when it is too cold or too hot, and the discharge reduction before a cut-off.
+- Internal resistance: one bank gave its first value, 10.0 mΩ, after some hours, and kept it over a restart. The other one had 4 of the 5 jumps it needs when this was published.
+- Charge rotation: running in that installation since 31 December 2026, in its normal mode. A charge stopped by it at 95% has not been seen there yet: its stops, the charge to 100% and the Top Balance are only tested in simulation.
+- Only in simulation too: the lower voltage when it is too cold or too hot, and the discharge reduction before a cut-off.
 
 ## v1.8.2-jk.2
 
