@@ -94,11 +94,8 @@
 # | Enable it only once you know your pack balances at the configured trigger voltage.
 # |
 # |   EG4 LL V2       bms_combine_EG4_LLV2_RS485_bms_full.yaml
-# |                   bms_modbus_EG4_LLV2_RS485_bms_full.yaml
 # |   Seplos V1 V2    bms_combine_SEPLOS_V1_V2_RS485_bms_full.yaml
-# |                   bms_modbus_SEPLOS_V1_V2_RS485_bms_full.yaml
 # |   Seplos V3       bms_combine_SEPLOS_V3_RS485_bms_full.yaml
-# |                   bms_modbus_SEPLOS_V3_RS485_bms_full.yaml
 # |   JK RS485 DISP.  bms_combine_JK_RS485_DISPLAY_full.yaml
 # |   Fake BMS        bms_combine_FAKE.yaml, _FAKE_extended.yaml, _DEMO.yaml
 # |

@@ -180,7 +180,11 @@ sensor:
       }
       // The voltage of an empty cell is the one set in the BMS, also for the cut-off of YamBMS
       const float empty_v = id(bms${bms_id}_cell_soc0).state;
-      if (empty_v > 0) id(yambms${yambms_id}_var_cell_empty_v)[${bms_id}] = empty_v;
+      if (empty_v > 0)
+      {
+        id(yambms${yambms_id}_var_cell_empty_v)[${bms_id}] = empty_v;
+        id(bms${bms_id}_var_has_empty_v) = true;
+      }
       const float bms_capacity = id(bms${bms_id}_capacity_jk).state;
       const float remaining = id(bms${bms_id}_capacity_remaining_jk).state;
       const float soc = id(bms${bms_id}_state_of_charge_jk).state;

@@ -40,7 +40,7 @@ struct B { bool state = true; };
 namespace Y {
 S capacity_jk, capacity_remaining_jk, state_of_charge_jk, cycle_capacity_jk, virtual_capacity, battery_capacity, charging_cycles_raw;
 double cycle_ah, cycle_count, cycle_ref;
-std::map<int, float> cell_empty_v; S cell_soc0; S cell_uvp, state_of_charge, capacity_remaining_ah; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured, discharged_bms, discharged_yambms, discharged_gross; T capacity_status; B capacity_learning;
+std::map<int, float> cell_empty_v; bool var_has_empty_v = false; S cell_soc0; S cell_uvp, state_of_charge, capacity_remaining_ah; S current, min_cell_voltage, max_cell_voltage, min_temperature, capacity_measured, discharged_bms, discharged_yambms, discharged_gross; T capacity_status; B capacity_learning;
 float capacity_offset = 0, capacity_result = 0, hours_since_full = -1, since_full_out = -1, since_full_net = 0, since_full_gross = 0; bool at_empty = false;
 S x01; S *cell_extra_01 = &x01; S x02; S *cell_extra_02 = &x02; S x03; S *cell_extra_03 = &x03; S x04; S *cell_extra_04 = &x04; S x05; S *cell_extra_05 = &x05; S x06; S *cell_extra_06 = &x06; S x07; S *cell_extra_07 = &x07; S x08; S *cell_extra_08 = &x08; S x09; S *cell_extra_09 = &x09; S x10; S *cell_extra_10 = &x10; S x11; S *cell_extra_11 = &x11; S x12; S *cell_extra_12 = &x12; S x13; S *cell_extra_13 = &x13; S x14; S *cell_extra_14 = &x14; S x15; S *cell_extra_15 = &x15; S x16; S *cell_extra_16 = &x16; T cell_connections;
 }
@@ -110,7 +110,7 @@ int main() {
   // What YamBMS shows and sends (the usual rule is 0% at UVP + 0.2 V)
   cell_uvp.state = 2.6f; min_cell_voltage.state = 2.79f; state_of_charge.state = 7; capacity_remaining_ah.state = 19;
   check("a BMS without the voltage of an empty cell: 0% at UVP + 0.2 V", f_shown_soc() == 0 && f_shown_ah() == 0);
-  cell_empty_v[1] = 2.64f;
+  var_has_empty_v = true;
   check("JK: at 2.79 V and at 2.65 V its SoC, no jump to 0%", f_shown_soc() == 7 && f_shown_ah() == 19 && (min_cell_voltage.state = 2.65f, f_shown_soc() == 7));
   // Real capacity. A bank of `real` Ah, a BMS set to 304 Ah
   capacity_jk.state = 304; virtual_capacity.state = 283; min_temperature.state = 20;
@@ -160,6 +160,8 @@ int main() {
   real = 265; fill(L); go(L, -40, 6.4); capacity_remaining_jk.state = 0; state_of_charge_jk.state = 0; min_cell_voltage.state = 2.64f;
   for (int i = 0; i < 15; i++) { now_ms += 1000; f_learn<1>(); }
   check("the BMS goes to 0% by itself: measured with the Ah before that", near(virtual_capacity.state, 256, 1.1) && f_soc() == 0 && near(f_remaining(), 0) && cell_empty_v[1] == 2.64f);
+  var_has_empty_v = false; cell_empty_v.clear(); now_ms += 1000; f_learn<1>();
+  check("the voltage of an empty cell reaches the BMS and YamBMS", var_has_empty_v && cell_empty_v[1] == 2.64f);
   virtual_capacity.state = v;
   auto L2 = [] { f_learn<2>(); }; real = 265; fill(L); go(L, -40, 3); go(L2, -40, 3.6);
   check("a restart in the middle: measured all the same, and 0% at the end", near(capacity_measured.state, 262, 1.1) && f_soc() == 0);

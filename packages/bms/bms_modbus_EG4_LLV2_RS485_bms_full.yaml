@@ -19,5 +19,5 @@
 
 packages:
   bms_sensors: !include bms_sensors_EG4_LLV2_RS485_bms_full.yaml
-  bms_fake_equalizing: !include bms_options_fake_equalizing.yaml
+  # [Etxea] Without bms_options_fake_equalizing.yaml: it needs the bulk voltage of YamBMS, which a Modbus server node does not have
   bms_combine: !include bms_modbus_server.yaml

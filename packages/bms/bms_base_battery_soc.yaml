@@ -17,6 +17,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
 
+globals:
+  # [Etxea] The BMS has a setting with the voltage of an empty cell (see bms_virtual_capacity.yaml).
+  # It belongs to the BMS and not to YamBMS: this file is also used on Modbus server nodes, without YamBMS.
+  - id: bms${bms_id}_var_has_empty_v
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
 sensor:
   # +--------------------------------------+
   # | Battery State of Charge (SOC)        |
@@ -39,7 +47,7 @@ sensor:
       float min_cell_v = id(bms${bms_id}_min_cell_voltage).state;
       float cell_low_v = id(bms${bms_id}_cell_uvp).state + 0.2;
       // [Etxea] With the voltage of an empty cell set in the BMS, its SoC is already 0% there
-      if (id(yambms${yambms_id}_var_cell_empty_v).count(${bms_id})) cell_low_v = 0;
+      if (id(bms${bms_id}_var_has_empty_v)) cell_low_v = 0;
 
       if (min_cell_v <= cell_low_v) return 0;        // return 0%
       else return soc;                               // return BMS SoC
@@ -66,7 +74,7 @@ sensor:
       float min_cell_v = id(bms${bms_id}_min_cell_voltage).state;
       float cell_low_v = id(bms${bms_id}_cell_uvp).state + 0.2;
       // [Etxea] With the voltage of an empty cell set in the BMS, its SoC is already 0% there
-      if (id(yambms${yambms_id}_var_cell_empty_v).count(${bms_id})) cell_low_v = 0;
+      if (id(bms${bms_id}_var_has_empty_v)) cell_low_v = 0;
 
       if (min_cell_v <= cell_low_v) return 0;        // return 0Ah
       else return bcr;                               // return Battery Capacity Remaining
