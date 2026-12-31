@@ -190,7 +190,8 @@ interval:
 
           // No full charge is known (new installation, erased memory): the first one is a full charge.
           // Without this "Rebulk Days" would never count, as a usual charge leaves no end of charge.
-          if (on && clock && (eoc_time <= 0) && !days_active && (id(yambms${yambms_id}_rebulk_days).state > 0))
+          // Not after a try that was stopped for a cell voltage: YamBMS waits 20 hours for the next one.
+          if (on && clock && (eoc_time <= 0) && !days_active && !id(yambms${yambms_id}_var_rebulk_days_tried) && (id(yambms${yambms_id}_rebulk_days).state > 0))
           {
             ESP_LOGI("yambms", "No full charge known: the next charge is a full one");
             days_active = true;
@@ -214,7 +215,8 @@ interval:
             }
             // The SoC limit is not applied again until the SoC is "hysteresis" below it. A charge started
             // above that (rebulk by voltage) would go on to 100%. Not with a low voltage: there the SoC is wrong.
-            else if ((status == "Bulk") && id(yambms${yambms_id}_var_auto_soc_target_reached) &&
+            // Not in the "CCL" mode of the limit either, that stays in Bulk with less current.
+            else if ((status == "Bulk") && id(yambms${yambms_id}_var_auto_soc_target_reached) && !(id(yambms${yambms_id}_auto_soc_limit_mode).active_index() == 1) &&
                      (id(yambms${yambms_id}_battery_soc).state >= id(yambms${yambms_id}_auto_soc_limit).state) &&
                      (id(yambms${yambms_id}_max_cell_voltage).state * id(yambms${yambms_id}_cell_count).state > id(yambms${yambms_id}_rebulk_voltage).state))
               status = "Float";

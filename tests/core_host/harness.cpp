@@ -19,7 +19,7 @@ struct Num {
   void perform() {}
 };
 struct Text { std::string state; void publish_state(const std::string &v) { state = v; } };
-struct Mode { int active_index() { return 0; } };
+struct Mode { int index{0}; int active_index() { return index; } };
 struct Bin { bool state{false}; bool has_state() { return true; } void turn_off() { state = false; } void turn_on() { state = true; } };
 struct Script { bool running{false}; uint32_t since{0}; void execute() { running = true; since = g_ms; } void stop() { running = false; } bool is_running() { return running; } };
 namespace Y {  // the entities and globals of YamBMS
@@ -595,6 +595,8 @@ int main() {
   check("limit reached before: a charge started above it does not go on", var_charge_status == "Float");
   var_charge_status = "Bulk"; battery(3.29f, 40, 96); rotation();
   check("but with a low voltage the SoC is wrong, and it charges", var_charge_status == "Bulk");
+  battery(3.40f, 40, 96); auto_soc_limit_mode.index = 1; rotation();
+  check("and in the CCL mode of the limit it stays in Bulk", var_charge_status == "Bulk"); auto_soc_limit_mode.index = 0;
 #if LIMITS
   // A cell at the stop voltage in a full charge by days: the try of the day, not a loop
   setup(); var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400; rotation(); run(2);
@@ -607,6 +609,9 @@ int main() {
       if (instruction != last) { if (instruction == "Float" && last == "Bulk") stops++; last = instruction; } }
     printf("      runner cell in a full charge by days: %d stop(s) in 3 hours\n", stops);
     check("by days: a cell at the stop voltage ends the try of the day", stops == 1 && !var_rebulk_days_active && var_rebulk_days_tried);
+    var_eoc_timestamp = var_all_full_timestamp = 0; rotation(); run(2); rotation();
+    check("by days: the same in a new installation, where no full charge is known", !var_rebulk_days_active);
+    var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400;
     g_ms += 21 * 3600 * 1000u; my_time.timestamp += 21 * 3600; battery(3.30f, -20, 80); run(2);
     check("by days: and it is tried again the next day", var_rebulk_days_active); }
 #endif
