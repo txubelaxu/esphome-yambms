@@ -30,7 +30,7 @@ To change it, add these vars to that package, in ms. With `'0'` every new value 
 
 ## Internal resistance of each bank
 
-`function_connections: 'yes'` and `sniffer_live_interval: '500ms'` in `substitutions` give a `battery resistance` sensor for each BMS, in mΩ: how much the voltage of the bank changes per ampere when its current jumps by 8 A or more. It is the median of the last 40 jumps, it needs 5 to give the first value, and until then it is unknown. It is saved in the ESP32.
+`function_connections: 'yes'` and `sniffer_live_interval: '500ms'` in `substitutions` give a `battery resistance` sensor for each BMS, in mΩ: how much the voltage of the bank changes per ampere when its current jumps by 8 A or more. It is the median of the last 40 jumps, it needs 5 to give the first value, and until then it is unknown: that takes some hours of normal use, and the [panel of the ESP32](#panel-in-the-esp32) shows how many there are (`R 3/5`). It is saved in the ESP32.
 
 - One number says little: it includes cells, busbars and nuts, and changes with the temperature. Compare it with itself over the months, and one bank with the other.
 - With parallel banks, the one with less resistance gives more current.
