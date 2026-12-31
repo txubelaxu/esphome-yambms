@@ -4,7 +4,7 @@
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `yambms-vigilancia-jk`, tag `etxea-1.8.2-rc48`.
+# Rama del fork: txubelaxu/esphome-yambms `charge-rotation`, tag `etxea-1.8.2-rc58`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
@@ -38,11 +38,13 @@
 # rc48: lectura corta de los JK, cuenta atrás de su corte por exceso de corriente (con bajada de la
 # descarga), vigilancia de sus ajustes y medida de conexiones guardada (documents/README/JK_watch.md).
 # rc56: resistencia de cada banco medida por el ESP32, y baja la tensión de carga si hace demasiado frío o calor para cargar.
+# rc58: revisión completa. El tope de 60 min de la absorción también cuenta en una carga «por días», una parada por celda no la
+#       repite sin fin, lecturas erróneas del JK no vacían la batería ni suman ciclos, y sensor «Days To Full Charge».
 # rc57: rotación automática de la carga: 95 % a diario, completa cada 10 días y Top Balance si las celdas se desigualan.
 # rc55: menos cambios enviados a Home Assistant (corriente, tensión y potencia de cada JK, y números de celda).
 # rc54: los 7 últimos cambios de Sleeper (alarmas de los interruptores del JK como «contactor»).
 # rc53: caja negra de los JK y su panel en el propio ESP32, en /jk (mismo documento).
-# Rollback de firmware: rc48 (tag `etxea-1.8.2-rc48`).
+# Rollback de firmware: rc57 (tag `etxea-1.8.2-rc57`).
 
 wifi:
   ssid: !secret wifi_ssid
@@ -78,7 +80,7 @@ substitutions:
   hostname: 'yambms'
   name: ''
   yambms_id: '1'
-  yambms_build: '-rc57'   # versión de prueba que se ve en Home Assistant (igual que el tag)
+  yambms_build: '-rc58'   # versión de prueba que se ve en Home Assistant (igual que el tag)
   yambms_name: 'YamBMS 1'
   yambms_update_interval: '1s'
   yambms_input_number_mode: 'slider'
@@ -132,7 +134,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc57
+    ref: etxea-1.8.2-rc58
     refresh: 0min
     files:
 

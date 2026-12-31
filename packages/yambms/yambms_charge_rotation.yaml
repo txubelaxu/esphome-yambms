@@ -1,5 +1,5 @@
 # Updated : 2026.12.31
-# Version : 1.0.0
+# Version : 1.1.0
 # GitHub  : https://github.com/txubelaxu/esphome-yambms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -257,9 +257,9 @@ interval:
           }
 
           // What it is doing, sent only when it changes
-          auto show = [](auto &sensor, float value)
+          auto changed = [](float shown, float value)
           {
-            if ((std::isnan(value) != std::isnan(sensor.state)) || (!std::isnan(value) && value != sensor.state)) sensor.publish_state(value);
+            return (std::isnan(value) != std::isnan(shown)) || (!std::isnan(value) && value != shown);
           };
           const bool balancing_now = id(yambms${yambms_id}_switch_top_balance).state;
           if (!days_active) id(yambms${yambms_id}_var_rotation_asked) = false;
@@ -282,12 +282,13 @@ interval:
               to_full = std::max(0.0f, ceilf(full_days - (now.timestamp - mktime(day)) / 86400.0f));
             }
           }
-          show(id(yambms${yambms_id}_days_to_full_charge), to_full);
-          show(id(yambms${yambms_id}_days_to_top_balance), (on && every > 0 && !std::isnan(days)) ? std::max(0.0f, ceilf(every - days)) : NAN);   // unknown without a clock
+          if (changed(id(yambms${yambms_id}_days_to_full_charge).state, to_full)) id(yambms${yambms_id}_days_to_full_charge).publish_state(to_full);
+          const float to_balance = (on && every > 0 && !std::isnan(days)) ? std::max(0.0f, ceilf(every - days)) : NAN;   // unknown without a clock
+          if (changed(id(yambms${yambms_id}_days_to_top_balance).state, to_balance)) id(yambms${yambms_id}_days_to_top_balance).publish_state(to_balance);
 
           const float target = (id(yambms${yambms_id}_switch_auto_soc_limit).state && !full && !balancing_now) ? id(yambms${yambms_id}_auto_soc_limit).state : 100.0f;
           if (std::isnan(target)) return;   // The number has no value yet
-          show(id(yambms${yambms_id}_charge_target_soc), target);
+          if (changed(id(yambms${yambms_id}_charge_target_soc).state, target)) id(yambms${yambms_id}_charge_target_soc).publish_state(target);
           const std::string text = balancing_now ? "Top Balance"
             : (target >= 100) ? "Full charge"
             : "Normal: up to " + std::to_string((int) target) + "%";

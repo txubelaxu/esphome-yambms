@@ -16,6 +16,10 @@ With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphom
 
 **Fixed**
 - **Modbus server nodes did not compile in `v1.8.2-jk.1` and `v1.8.2-jk.2`.** If you use one, update.
+- **[Absorption](documents/README/Full_charge_of_every_BMS.md#absorption): its limit of 60 minutes did not count in a charge started by `Rebulk Days`.** With a BMS that did not reach 100%, that charge did not end. And if a cell reached the stop voltage in such a charge, it started again and again. Now it is one try per day.
+- With the absorption, the balancer of a BMS does not hold the end of the charge. A JK that balances for hours kept the battery at the Bulk voltage.
+- The Top Balance voltage is only used while every BMS is seen.
+- [Virtual capacity](documents/README/Virtual_capacity.md): one wrong reading of the BMS cannot empty the battery for YamBMS, add cycles or end a measurement. A BMS that goes to 0% by itself is measured also when its cell is higher again. The Ah since full are not shown when they are not known.
 - When it is too cold or too hot to charge, the charge voltage goes down too. Venus OS does not always obey a charge limit of 0 A alone.
 - The contactor and short circuit alarms reach the inverters that only read `0x359` or PYLON RS485, and there are no false alarms from a BMS without data. Both come from YamBMS.
 - No package for JK over RS485 sends the password or the setup passcode of the BMS to Home Assistant. If you had those two sensors, they stay as unavailable: delete them.

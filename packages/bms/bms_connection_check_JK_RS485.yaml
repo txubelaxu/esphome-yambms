@@ -131,7 +131,11 @@ text_sensor:
       for (int i = 0; i < 16; i++)
       {
         const float value = cells[i]->state;
-        if (std::isnan(value)) continue;
+        if (std::isnan(value))
+        {
+          flagged &= ~(1UL << i);   // No value now : what was said before is not kept for later
+          continue;
+        }
         data = true;
         // Not to come and go : it has to go down by a quarter
         if (value >= limit) flagged |= 1UL << i;

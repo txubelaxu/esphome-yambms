@@ -93,15 +93,15 @@ int main() {
   check("no reading: no data", std::isnan(f_soc()) && std::isnan(f_remaining()));
   // Cycles
   virtual_capacity.state = 283; cycle_ah = 68769.5; cycle_count = 226.2; cycle_ref = 0;
-  check("the lost cycles are back", near(run<1>(4622.4), 73391.9) && charging_cycles_raw.state == 242);
-  check("they go on", near(run<1>(4650), 73419.5) && near(cycle_count, 226.2 + 4650 / 283., 0.01));
+  check("the lost cycles are back", near(run<1>(4622.4, 9), 73391.9) && charging_cycles_raw.state == 242);
+  check("they go on", near(run<1>(4650, 9), 73419.5) && near(cycle_count, 226.2 + 4650 / 283., 0.01));
   check("no reading: no data", std::isnan(run<1>(NAN)) && std::isnan(charging_cycles_raw.state));
   check("zero for 10 minutes: ignored", near(run<1>(0, 600), 73419.5) && near(run<1>(4650.5), 73420));
   check("low for 1 minute: ignored", near(run<1>(3, 60), 73420) && near(run<1>(4651), 73420.5));
-  check("the counter starts again: the total does not go down", near(run<1>(0.2, 299), 73420.5) && near(run<1>(0.4, 30), 73420.9) && near(run<1>(12, 3), 73432.5));
+  check("the counter starts again: the total does not go down", near(run<1>(0.2, 299), 73420.5) && near(run<1>(0.4, 30), 73420.9) && near(run<1>(12, 9), 73432.5));
   const double before = cycle_count; virtual_capacity.state = 100; run<1>(12.1);
   check("another capacity: the past cycles stay", near(cycle_count, before, 0.05));
-  const double n = cycle_count; run<1>(112.1);
+  const double n = cycle_count; run<1>(112.1, 9);
   check("and the new ones use the new capacity", near(cycle_count - n, 1, 0.01));
   run<1>(115); const float last = run<1>(116);  // 3.9 Ah not saved
   check("a restart loses nothing", near(run<2>(116), last, 0.01) && near(run<2>(118), last + 2, 0.01));
@@ -214,6 +214,47 @@ int main() {
   x[14]->state = 0.17f; check("connections: a bit less, it stays", conn() == "Check cell 12, 15");
   x[11]->state = x[14]->state = 0.05f; check("connections: repaired", conn() == "OK");
   for (auto *s : x) s->state = NAN; check("connections: BMS offline", conn() == "Measuring");
+  // Review of 31 December 2026
+  // Cycles: one wrong reading, and a counter that is a little lower afterwards
+  virtual_capacity.state = 283; cycle_ah = 1000; cycle_count = 3; cycle_ref = 0;
+  check("cycles: start", near(run<3>(100, 9), 1100));
+  check("cycles: one wrong reading of 700 Ah is not counted", near(run<3>(700), 1100) && near(run<3>(100.3), 1100.3) && near(run<3>(900), 1100.3) && near(run<3>(100.4), 1100.4));
+  check("cycles: 30 Ah counted while the ESP32 was off, after three readings", near(run<3>(130.4), 1100.4) && near(run<3>(130.4, 6), 1130.4));
+  check("cycles: a little lower for 5 minutes: taken back, not added again", near(run<3>(100.6, 330), 1100.6) && near(run<3>(101.6), 1101.6) && near(cycle_count, 3 + 101.6 / 283, 0.01));
+  // The voltage of an empty cell
+  auto L7 = [] { f_learn<7>(); }; cell_soc0.state = 2.64f; cell_empty_v.clear(); min_temperature.state = 20; capacity_jk.state = 304; real = 265; error = 0; virtual_capacity.state = 283;
+  fill(L7);
+  check("empty cell voltage: taken at once the first time", cell_empty_v[1] == 2.64f);
+  cell_soc0.state = 2.20f; now_ms += 1000; L7(); cell_soc0.state = 2.64f; now_ms += 1000; L7();
+  cell_soc0.state = 3.30f; for (int i = 0; i < 120; i++) { now_ms += 1000; L7(); }
+  check("empty cell voltage: one wrong reading, or 3.3 V, change nothing", cell_empty_v[1] == 2.64f);
+  cell_soc0.state = 2.70f; for (int i = 0; i < 50; i++) { now_ms += 1000; L7(); } const bool soon = cell_empty_v[1] == 2.64f;
+  for (int i = 0; i < 15; i++) { now_ms += 1000; L7(); }
+  check("empty cell voltage: a new setting after a minute", soon && cell_empty_v[1] == 2.70f); cell_soc0.state = 2.64f; for (int i = 0; i < 65; i++) { now_ms += 1000; L7(); }
+  // The BMS goes to 0% and the cell is higher again when it is seen
+  at_empty = false; capacity_measured.state = NAN; fill(L7); go(L7, -40, 6.4); capacity_remaining_jk.state = 0; state_of_charge_jk.state = 0; current.state = 0; min_cell_voltage.state = 2.90f; max_cell_voltage.state = 2.95f;
+  for (int i = 0; i < 15; i++) { now_ms += 1000; L7(); }
+  check("the BMS goes to 0% and the cell is back at 2.90 V: measured with the Ah before that", near(capacity_measured.state, 256, 1.1) && at_empty && capacity_status.state.find("Done") == 0);
+  // A bank with more than the capacity set in the BMS: its counter gets to the end
+  real = 320; at_empty = false; capacity_measured.state = NAN; fill(L7); go(L7, -40, 7.65); min_cell_voltage.state = 3.15f; for (int i = 0; i < 5; i++) { now_ms += 1000; L7(); }
+  for (int i = 0; i < 3600 && !at_empty; i++) go(L7, -40, 1 / 3600.0f);
+  check("a bank bigger than the setting of the BMS: not measured, and said so", at_empty && std::isnan(capacity_measured.state) && capacity_status.state == "Discarded: the BMS counter reached its end");
+  // The correction of an empty battery ends when the BMS says 100%, also below the voltage of a full charge
+  real = 265; capacity_offset = 20; capacity_remaining_jk.state = 304; state_of_charge_jk.state = 100; current.state = 0; min_cell_voltage.state = 3.38f; max_cell_voltage.state = 3.40f; now_ms += 1000; L7();
+  check("100% in the BMS at 3.40 V: the correction is over, no measurement starts", capacity_offset == 0 && capacity_status.state != "Measuring");
+  // Never the values of an old measurement
+  fill(L7); go(L7, -40, 1); const bool shown = near(discharged_yambms.state, 40, 0.6); now_ms += 120000; go(L7, -40, 0.01);
+  check("discarded: the Ah since full are unknown, not the old ones", shown && std::isnan(discharged_bms.state) && std::isnan(discharged_yambms.state) && std::isnan(discharged_gross.state));
+  fill(L7); go(L7, -40, 1); current.state = NAN; now_ms += 3000; L7();
+  check("no data of the BMS: unknown too", std::isnan(discharged_bms.state) && std::isnan(discharged_gross.state));
+  // Temperature not known
+  min_temperature.state = NAN; at_empty = false; fill(L7); go(L7, -40, 6.7);
+  check("temperature not known: discarded as too cold", at_empty && capacity_status.state == "Discarded: too cold"); min_temperature.state = 20;
+  // A restart with the data of the BMS coming 5 minutes later: nothing counted twice
+  auto L8 = [] { f_learn<8>(); }; auto L9 = [] { f_learn<9>(); };
+  at_empty = false; since_full_out = -1; fill(L8); go(L8, -40, 1);
+  current.state = NAN; L9(); now_ms += 300000; go(L9, -40, 0.005f);
+  check("restart and 5 minutes without data: the Ah are not counted twice", capacity_status.state == "Measuring" && near(discharged_yambms.state, discharged_bms.state, 0.6) && near(discharged_gross.state, discharged_bms.state, 0.6));
   return bad ? 1 : 0;
 }
 '''

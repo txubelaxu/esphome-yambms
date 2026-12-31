@@ -1,5 +1,5 @@
-# Updated : 2026.08.29
-# Version : 1.1.4
+# Updated : 2026.12.31
+# Version : 1.2.0
 # GitHub  : https://github.com/txubelaxu/esphome-yambms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -68,9 +68,9 @@ globals:
     type: float
     restore_value: true
     initial_value: '0'
-  - id: bms${bms_id}_at_empty
+  - id: bms${bms_id}_at_empty             # Saved : a restart with an empty battery at rest must not show 1%
     type: bool
-    restore_value: false
+    restore_value: true
     initial_value: 'false'
 
 switch:
@@ -179,7 +179,20 @@ sensor:
         if (id(bms${bms_id}_capacity_result) > 0) id(bms${bms_id}_capacity_measured).publish_state(id(bms${bms_id}_capacity_result));
       }
       // The voltage of an empty cell is the one set in the BMS, also for the cut-off of YamBMS
-      const float empty_v = id(bms${bms_id}_cell_soc0).state;
+      // One wrong reading of it (about 1 damaged frame in 256 passes the checksum) would empty the battery
+      // for YamBMS, or end a measurement : a value that is not the voltage of an empty cell is not taken,
+      // and another one only after a minute without change.
+      static float empty_v = NAN, read_before = NAN;
+      static uint32_t ms_read = 0;
+      const float read_v = id(bms${bms_id}_cell_soc0).state;
+      if (!(read_v > 1) || !(read_v < ${bms_not_empty_cell_v | default('3.1')} - 0.1f)) read_before = NAN;
+      else if (std::isnan(empty_v)) empty_v = read_before = read_v;
+      else if (read_v != read_before)
+      {
+        read_before = read_v;
+        ms_read = millis();
+      }
+      else if (read_v != empty_v && millis() - ms_read >= 60000) empty_v = read_v;
       if (empty_v > 0)
       {
         id(yambms${yambms_id}_var_cell_empty_v)[${bms_id}] = empty_v;
@@ -198,14 +211,40 @@ sensor:
         armed = false;
         status("Discarded: no data for a minute");
       }
-      if (!(bms_capacity > 0) || std::isnan(remaining) || std::isnan(soc) || std::isnan(current) || !(empty_v > 1) || !(min_cell_v > 1) || !(max_cell_v > 1)) return {};
+      static bool hold = false;         // The values of a finished measurement are shown
+      auto changed = [](float shown, float value)   // In steps of 0.5 Ah
+      {
+        return std::isnan(value) ? !std::isnan(shown) : !(std::abs(shown - value) < 0.5f);
+      };
+      if (!(bms_capacity > 0) || std::isnan(remaining) || std::isnan(soc) || std::isnan(current) || !(min_cell_v > 1) || !(max_cell_v > 1))
+      {
+        // No data of the BMS : nothing is known
+        if (!hold)
+        {
+          if (changed(id(bms${bms_id}_discharged_bms).state, NAN)) id(bms${bms_id}_discharged_bms).publish_state(NAN);
+          if (changed(id(bms${bms_id}_discharged_yambms).state, NAN)) id(bms${bms_id}_discharged_yambms).publish_state(NAN);
+          if (changed(id(bms${bms_id}_discharged_gross).state, NAN)) id(bms${bms_id}_discharged_gross).publish_state(NAN);
+        }
+        return {};
+      }
+      if (!(empty_v > 1)) return {};
       ms_last = ms_now;
       const float out_ah = bms_capacity - remaining;
-      const bool bms_empty = soc <= 0 && remaining < 1 && min_cell_v <= empty_v + 0.1f;
-      if (!bms_empty) last_out_ah = out_ah;
+      // The BMS sets itself to 0% when a cell gets to that voltage, and stays there : the cell can be higher
+      // again a few seconds later, without load. Its count before that is the one that is kept.
+      const bool bms_zero = soc <= 0 && remaining < 1;
+      const bool bms_empty = bms_zero && min_cell_v <= ${bms_not_empty_cell_v | default('3.1')} - 0.1f;
+      static bool counter_end = false;   // The BMS counted down to zero by itself : the bank has more than its setting
+      if (!bms_zero)
+      {
+        last_out_ah = out_ah;
+        counter_end = false;
+      }
+      else if (last_out_ah > 0.98f * bms_capacity) counter_end = true;
 
       // RESTART : go on with the saved count, plus what the BMS has counted in the meantime
       static bool resume = true;
+      const bool resumed = resume;       // What went out until now is already in the count of the BMS
       if (resume)
       {
         resume = false;
@@ -221,20 +260,25 @@ sensor:
       }
 
       // FULL : the BMS says 100%, with the voltage of a full charge
-      full_for = (soc >= 100 && out_ah < 1 && max_cell_v >= 3.42f) ? full_for + std::min(elapsed, (uint32_t) 5000) : 0;
+      // The BMS starts its count again : the correction of the last empty battery is over, measured or not
+      if (soc >= 100 && out_ah < 1 && id(bms${bms_id}_capacity_offset) != 0) id(bms${bms_id}_capacity_offset) = 0;
+      full_for = (soc >= 100 && out_ah < 1 && max_cell_v >= ${bms_full_cell_v | default('3.42')}) ? full_for + std::min(elapsed, (uint32_t) 5000) : 0;
       if (full_for >= 60000)
       {
         armed = true;
         id(bms${bms_id}_hours_since_full) = 0;
         net_ah = gross_ah = out_ah;  // The BMS stays at 100% while the first Ah go out
         ms_full = ms_now;
-        if (id(bms${bms_id}_capacity_offset) != 0) id(bms${bms_id}_capacity_offset) = 0;
+        hold = false;
         status("Measuring");
       }
       else if (armed)
       {
-        net_ah -= current * elapsed / 3600000.0;
-        if (current < 0) gross_ah -= current * elapsed / 3600000.0;
+        if (!resumed)
+        {
+          net_ah -= current * elapsed / 3600000.0;
+          if (current < 0) gross_ah -= current * elapsed / 3600000.0;
+        }
         if (ms_now - ms_full > ${bms_capacity_max_days | default('5')} * 86400000UL)
         {
           armed = false;  // The small errors of the counters add up
@@ -253,16 +297,18 @@ sensor:
         id(bms${bms_id}_since_full_gross) = gross_ah;
       }
 
-      // Shown in steps, not to fill the database. They stay at the last value when the measurement ends.
-      if (armed && !(std::abs(id(bms${bms_id}_discharged_bms).state - last_out_ah) < 0.5f && std::abs(id(bms${bms_id}_discharged_gross).state - (float) gross_ah) < 0.5f))
+      // Shown in steps, not to fill the database. After a measurement that got to the end they stay at its
+      // values until the next full charge. Without a measurement going on, nothing : not the values of an old one.
+      if (!hold)
       {
-        id(bms${bms_id}_discharged_bms).publish_state(last_out_ah);
-        id(bms${bms_id}_discharged_yambms).publish_state(net_ah);
-        id(bms${bms_id}_discharged_gross).publish_state(gross_ah);
+        const float net_shown = armed ? (float) net_ah : NAN, gross_shown = armed ? (float) gross_ah : NAN, bms_shown = armed ? last_out_ah : NAN;
+        if (changed(id(bms${bms_id}_discharged_bms).state, bms_shown)) id(bms${bms_id}_discharged_bms).publish_state(bms_shown);
+        if (changed(id(bms${bms_id}_discharged_yambms).state, net_shown)) id(bms${bms_id}_discharged_yambms).publish_state(net_shown);
+        if (changed(id(bms${bms_id}_discharged_gross).state, gross_shown)) id(bms${bms_id}_discharged_gross).publish_state(gross_shown);
       }
 
       // EMPTY : the lowest cell, without charge and without a load that pulls it down
-      if (min_cell_v > 3.1f) id(bms${bms_id}_at_empty) = finished = false;
+      if (min_cell_v > ${bms_not_empty_cell_v | default('3.1')}) id(bms${bms_id}_at_empty) = finished = false;
       const bool empty = bms_empty || (min_cell_v <= empty_v + 0.02f && current <= 0 && current >= -0.25f * bms_capacity);
       empty_for = empty ? empty_for + std::min(elapsed, (uint32_t) 5000) : 0;
       // Measured or not, the battery is empty : 0%
@@ -282,9 +328,10 @@ sensor:
         id(bms${bms_id}_discharged_bms).publish_state(last_out_ah);
         id(bms${bms_id}_discharged_yambms).publish_state(net_ah);
         id(bms${bms_id}_discharged_gross).publish_state(gross_ah);
-        if (last_out_ah > bms_capacity - 1) status("Discarded: the BMS counter reached its end");
+        hold = true;
+        if (counter_end || last_out_ah > bms_capacity - 1) status("Discarded: the BMS counter reached its end");
         else if (std::abs(net_ah - last_out_ah) > 0.05 * last_out_ah) status("Discarded: YamBMS and the BMS do not count the same");
-        else if (id(bms${bms_id}_min_temperature).state < 10) status("Discarded: too cold");
+        else if (!(id(bms${bms_id}_min_temperature).state >= 10)) status("Discarded: too cold");   // or not known
         else if (last_out_ah < 0.6f * bms_capacity) status("Discarded: too low");
         else
         {
@@ -429,7 +476,23 @@ sensor:
       };
       if (raw > 0)  // A zero can be a wrong reading, a counter that starts again is soon above it
       {
-        if (raw >= id(bms${bms_id}_cycle_ref) + extra - 0.5)
+        // A step of more than a few Ah is one wrong reading, or what was counted while the ESP32 was off :
+        // only after three readings in a row that say the same
+        static float step_raw = 0;
+        static int step_count = 0;
+        const bool step = raw > id(bms${bms_id}_cycle_ref) + extra + 5;
+        if (!step) step_count = 0;
+        else if (std::abs(raw - step_raw) < 2) step_count++;
+        else
+        {
+          step_raw = raw;
+          step_count = 1;
+        }
+        if (step && step_count < 3)
+        {
+          // Not yet
+        }
+        else if (raw >= id(bms${bms_id}_cycle_ref) + extra - 0.5)
         {
           lower = false;
           extra = std::max(raw - id(bms${bms_id}_cycle_ref), extra);
@@ -439,12 +502,26 @@ sensor:
           lower = true;
           ms_lower = millis();
         }
-        else if (millis() - ms_lower >= 300000)  // 5 minutes in a row : the BMS starts again from zero
+        else if (millis() - ms_lower >= 300000)  // 5 minutes in a row
         {
-          ESP_LOGW("yambms", "BMS ${bms_id} : its cycle counter starts again (%.0f Ah), the total goes on", raw);
-          save(0);
-          extra = raw;
-          save(raw);
+          const double counted = id(bms${bms_id}_cycle_ref) + extra;
+          if (raw < 0.5 * counted)
+          {
+            // The BMS starts again from zero
+            ESP_LOGW("yambms", "BMS ${bms_id} : its cycle counter starts again (%.0f Ah), the total goes on", raw);
+            save(0);
+            extra = raw;
+            save(raw);
+          }
+          else
+          {
+            // A little lower than what was counted : that was a wrong reading, it is taken back
+            ESP_LOGW("yambms", "BMS ${bms_id} : %.1f Ah of its cycle counter taken back", counted - raw);
+            save(counted);
+            id(bms${bms_id}_cycle_ah) -= counted - raw;
+            id(bms${bms_id}_cycle_count) -= (counted - raw) / used_capacity;
+            id(bms${bms_id}_cycle_ref) = raw;
+          }
           lower = false;
         }
       }

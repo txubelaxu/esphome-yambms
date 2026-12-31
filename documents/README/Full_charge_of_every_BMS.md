@@ -25,9 +25,11 @@ During the `Cut-Off` phase, the charge does not end until:
 It waits 60 minutes in the `Cut-Off` phase at most. After that the charge ends as usual, even if a BMS is not at 100%.
 With an `Absorption Time` of `0` the function is disabled. If the `EOC timer` is enabled, it can end the charge before.
 
+With the absorption enabled, the balancer of a BMS does not hold the end of the charge any more: the absorption does, with its 60 minutes. Without it, the charge waits for the balancers as before. A long balance is the job of the [Top Balance](#top-balance).
+
 **Rebulk after N days.** With the absorption enabled, the days count from the last charge in which every BMS
 reached 100% SoC, and not from the last end of charge. There is one try per day at most, so a BMS that never reaches
-100% does not cause an endless charge.
+100% does not cause an endless charge. A try that is stopped because a cell goes too high is over too: the next one is 20 hours later.
 
 | Entity | Meaning |
 |---|---|

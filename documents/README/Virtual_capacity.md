@@ -19,6 +19,8 @@ virtual capacity. Only the BMS decides that it is at 100%. If both capacities ar
 **Cycles.** YamBMS adds up the Ah of the BMS counter. If that counter starts again from zero, the total goes on after 5 minutes.
 A change of the virtual capacity does not change the past cycles.
 
+A jump of more than 5 Ah in the counter of the BMS is only counted after three readings in a row that say the same, so one wrong reading adds nothing.
+
 ## Real capacity, measured
 
 YamBMS measures the capacity of each BMS and uses it, with no more than a full charge and a deep discharge:
@@ -33,7 +35,10 @@ Charging a bit in between does not matter. The measurement is discarded, and the
 - there is no data for a minute,
 - more than 5 days go by since the full charge,
 - the BMS is below 10 °C, or the result is below 60% of the capacity set in the BMS,
-- the BMS counter reaches its end: the capacity set in the BMS has to be above the real one.
+- the BMS counter reaches its end: the capacity set in the BMS has to be above the real one,
+- the temperature is not known.
+
+The `cell soc0 voltage` is read from the BMS. A single wrong reading is not used: a new value has to stay for a minute, and be below 3.0 V.
 
 **A restart does not stop the measurement.** The count is saved in the ESP32 every 2 Ah, to spare the flash, and the counter
 of the BMS gives what went out since then. It is discarded only if both differ by 10 Ah or more.
@@ -45,7 +50,7 @@ Even then the SoC goes to 0% when the battery is empty, and to 100% when the BMS
 |---|---|
 | `capacity learning` | on by default: after a measurement YamBMS changes its own capacity, and with it its SoC. Off: the capacity is measured, but the virtual one is not changed |
 | `capacity measured` | the last one |
-| `discharged since full` | Ah taken out since the last full charge less the Ah charged, counted by the BMS |
+| `discharged since full` | Ah taken out since the last full charge less the Ah charged, counted by the BMS. Unknown, like the next two, when no measurement is going on. After one that got to the end, its values stay until the next full charge |
 | `discharged since full YamBMS` | the same, counted by YamBMS. They have to be almost equal |
 | `discharged since full gross` | Ah taken out, without subtracting the Ah charged in between |
 | `capacity measurement` | what it is doing, or why it was discarded |
@@ -62,5 +67,7 @@ Tested with a real deep discharge of two JK-PB with 304 Ah cells: 285 and 277 Ah
 | `bms_previous_cycle_ah` | `0` | Ah of the counter before a past reset |
 | `bms_previous_cycles` | `0` | cycles before a past reset |
 | `bms_capacity_max_days` | `5` | days from the full charge to the empty battery |
+| `bms_full_cell_v` | `3.42` | (V) highest cell of a full BMS. For LFP |
+| `bms_not_empty_cell_v` | `3.1` | (V) above this a cell is not empty any more. For LFP |
 
-These values are only used the first time. After that, the ones saved in the ESP32 are used. If its flash is erased, it starts again from them.
+The first three are only used the first time. After that, the ones saved in the ESP32 are used. If its flash is erased, it starts again from them.

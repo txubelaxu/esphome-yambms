@@ -306,6 +306,7 @@ views:
       - sensor.yambms_1_charge_rotation_status
       - sensor.yambms_1_charge_target_soc
       - sensor.yambms_1_days_since_all_bms_full
+      - sensor.yambms_1_days_to_full_charge
       - number.yambms_1_rebulk_days
       - sensor.cerbo_gx_mqtt_lynx_current
       - sensor.cerbo_gx_mqtt_lynx_power
@@ -478,7 +479,9 @@ views:
               const badge = espOK && (cm === 'AUTO' || cm === 'MAN') ? `<g transform="translate(40,317)"><rect x="-13" y="-10.5" width="26" height="11" rx="5.5" style="fill:${cm === 'AUTO' ? '#2bb3a3' : '#f5a623'};stroke:var(--card-background-color,#fff);stroke-width:1.5"/><text x="0" y="-2.2" style="font-size:7.5px;font-weight:800;text-anchor:middle;fill:#fff">${cm}</text></g>` : '';
               // Charge rotation of YamBMS: how far this charge goes, and the days left to the next full one
               if (!tbOn && espOK && rot && !['unknown', 'unavailable'].includes(rot)) { const full = /^Full/.test(rot), since = n0('sensor.yambms_1_days_since_all_bms_full'), every = n0('number.yambms_1_rebulk_days');
-                const left = cm !== 'AUTO' || since === null || !every ? '' : 'full in ' + Math.max(0, Math.ceil(every - since)) + ' d';
+                // YamBMS says it itself. Worked out here with a firmware that does not have that sensor yet
+                const own = n0('sensor.yambms_1_days_to_full_charge'), days = own !== null ? own : since === null || !every ? null : Math.max(0, Math.ceil(every - since));
+                const left = cm !== 'AUTO' || days === null ? '' : days <= 0 ? 'next charge: full' : 'full in ' + Math.round(days) + ' d';
                 return badge + `<text x="107.5" y="326" class="t" style="font-size:8.5px;fill:${full ? '#3b8eea' : '#2bb3a3'}">${full ? 'Full charge' : 'To ' + (tgt === null ? 'N/A' : Math.round(tgt) + ' %')}</text><text x="107.5" y="338" class="t" style="font-size:${yst.length > 9 ? 8 : 9}px">${yst}</text><text x="107.5" y="349" class="s" style="font-size:7px;opacity:.6">${full ? 'to 100 %' : left}</text>`; }
               if (!tbOn) return `<text x="107.5" y="330" class="s" style="opacity:.6">Mode</text><text x="107.5" y="343" class="t" style="font-size:${yst.length > 9 ? 8 : 9.5}px">${yst}</text>`;
               const tbs = states['sensor.yambms_1_top_balance_status']?.state || '', el = parseFloat(states['sensor.yambms_1_top_balance_elapsed']?.state), tt = parseFloat(states['number.yambms_1_top_balance_time']?.state);
