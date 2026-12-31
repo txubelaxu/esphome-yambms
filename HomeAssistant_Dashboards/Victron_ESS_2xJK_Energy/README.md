@@ -14,7 +14,9 @@ It is shared as an example: it was built for one specific system, so you will ne
 |---|---|
 | **Live** | Battery ring (colour follows the battery: blue = charging from grid, orange = charging from solar, green = discharging), current operating mode headline, KPIs, an animated **power-flow diagram** (grid → MultiPlus units → DC bus ← solar, Lynx, YamBMS, both JK packs; solar share is mixed into the DC-bus dots), AC/DC load-sharing bars, animated JK pack cards with the current of the last 2 minutes, PVPC price chart with plan bands and icons |
 | **History** | Power, SOC and price charts, daily/monthly energy, solar and consumption forecasts |
-| **Settings** | Optimizer settings (cheap/expensive price ratio, reserve, SOC targets, battery round-trip efficiency, export, resilience mode) with − / + controls |
+| **Analytics** | Oscilloscope of the last 2 or 15 minutes (current, voltage, cell min/max, cell delta), internal resistance of each pack, how the current is shared between the packs, hourly peaks of the last 7 days, and which cell is the weakest |
+| **Savings** | What the battery saves, by energy and in money: now, today, 24 hours, 30 days, per month and in total |
+| **Settings** | Optimizer settings (cheap/expensive price ratio, reserve, SOC targets, battery round-trip efficiency, export, resilience mode, taxes) with − / + controls |
 | **Devices** | MultiPlus cluster, MPPT, YamBMS, Lynx Shunt, alerts |
 | **MultiPlus 0 / 3, JK-BMS 1 / 2** | Per-device sub-views |
 
@@ -26,6 +28,7 @@ Custom cards (HACS):
 - [apexcharts-card](https://github.com/RomRider/apexcharts-card)
 - [Mushroom](https://github.com/piitaya/lovelace-mushroom) (`mushroom-number-card`)
 - [vertical-stack-in-card](https://github.com/ofekashery/vertical-stack-in-card)
+- [card-mod](https://github.com/thomasloven/lovelace-card-mod) — only for rounded corners
 - [mini-graph-card](https://github.com/kalkih/mini-graph-card)
 - `horizontal-bidirectional-gauge` — used once in *Devices*; remove that card if you do not have it
 
@@ -60,6 +63,29 @@ Your own helpers and template sensors (create them, or point the dashboard to yo
 | `sensor.contracted_power_current_period` | contracted power for the current tariff period |
 | `sensor.solar_forecast_deviation_today` | solar forecast deviation today |
 
+For the *Analytics* view:
+
+| Entity | Meaning |
+|---|---|
+| `input_select.scope_span` | span of the oscilloscope, with the options `2 min` and `15 min` |
+| `sensor.jk_1_internal_resistance`, `sensor.jk_2_internal_resistance` | mΩ: median of ΔV / ΔI over the last 40 current steps of 8 A or more. Attributes: `samples` (list), `last_sample`, `last_step_a` |
+| `sensor.jk_1_current_share` | % of the total current that goes through JK 1. Attribute `expected`: its part of the total capacity, in % |
+| `sensor.jk_current_share_deviation` | share of JK 1 minus the expected one, in percentage points |
+| `sensor.jk_1_weakest_cell`, `sensor.jk_2_weakest_cell` | attributes `min_today`, `max_today`, `min_yesterday`, `max_yesterday`: lists of 16 counters, one per cell, of how often it was the lowest while discharging or the highest while charging |
+
+For the *Savings* view. The amounts are **without taxes** and the cards multiply them by the tax factor,
+except `sensor.savings_today_energy`, which already includes taxes:
+
+| Entity | Meaning |
+|---|---|
+| `input_number.vat_percent`, `input_number.electricity_tax_percent` | taxes, in % |
+| `sensor.tax_factor` | (1 + VAT) × (1 + electricity tax) |
+| `input_number.battery_energy_cost` | average cost of the energy stored in the battery, €/kWh |
+| `sensor.grid_cost_now`, `sensor.savings_now` | €/h |
+| `sensor.savings_today_energy` | saved today, by energy, € |
+| `sensor.cost_without_battery_24h`, `sensor.cost_paid_24h`, `sensor.savings_money_24h`, `sensor.savings_money_30d` | € |
+| `sensor.savings_money_total`, `sensor.savings_energy_total` | running totals in € (`state_class: total`, so that they have long-term statistics) |
+
 Entities that do not exist simply show *N/A* or "entity not found"; the cards keep working.
 
 ## Installation
@@ -75,4 +101,4 @@ Entities that do not exist simply show *N/A* or "entity not found"; the cards ke
 
 - Colours: grid `#4f8fd6`, solar `#f5a623`, battery `#2bb3a3`, discharging `#3fb950`, grid charging `#3b8eea`, critical loads `#7e57c2`.
 - The power-flow diagram and pack cards are plain SVG/HTML inside `button-card` custom fields, so they need no extra card.
-- Numbers are formatted with a decimal comma; change `.replace('.', ',')` in the templates if you prefer a dot.
+- Numbers use a decimal point.

@@ -3396,6 +3396,1414 @@ views:
       grid_options:
         columns: 6
         rows: 1
+- title: Analytics
+  path: analytics
+  icon: mdi:chart-bell-curve-cumulative
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Oscilloscope
+      heading_style: title
+      icon: mdi:sine-wave
+    - type: grid
+      columns: 2
+      square: false
+      cards:
+      - type: custom:button-card
+        entity: input_select.scope_span
+        name: 2 min
+        show_icon: false
+        show_state: false
+        tap_action:
+          action: call-service
+          service: input_select.select_option
+          service_data:
+            entity_id: input_select.scope_span
+            option: 2 min
+        styles:
+          card:
+          - border-radius: 14px
+          - padding: 8px 0
+          - background: '[[[ return entity.state === ''2 min'' ? ''color-mix(in srgb, #3b8eea 30%, var(--card-background-color))'' : ''var(--card-background-color)'' ]]]'
+          - border: '[[[ return entity.state === ''2 min'' ? ''1px solid #3b8eea'' : ''1px solid transparent'' ]]]'
+          name:
+          - font-size: 13px
+          - font-weight: '700'
+      - type: custom:button-card
+        entity: input_select.scope_span
+        name: 15 min
+        show_icon: false
+        show_state: false
+        tap_action:
+          action: call-service
+          service: input_select.select_option
+          service_data:
+            entity_id: input_select.scope_span
+            option: 15 min
+        styles:
+          card:
+          - border-radius: 14px
+          - padding: 8px 0
+          - background: '[[[ return entity.state === ''15 min'' ? ''color-mix(in srgb, #3b8eea 30%, var(--card-background-color))'' : ''var(--card-background-color)'' ]]]'
+          - border: '[[[ return entity.state === ''15 min'' ? ''1px solid #3b8eea'' : ''1px solid transparent'' ]]]'
+          name:
+          - font-size: 13px
+          - font-weight: '700'
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 2min
+      header:
+        show: true
+        title: Current · 2 min
+        show_states: false
+      apex_config:
+        chart:
+          height: 200
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+          animations:
+            enabled: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: HH:mm:ss
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_battery_current
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: A
+        float_precision: 1
+      - entity: sensor.jk_bms_2_battery_current
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: A
+        float_precision: 1
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      update_interval: 5s
+      visibility:
+      - condition: state
+        entity: input_select.scope_span
+        state: 2 min
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 15min
+      header:
+        show: true
+        title: Current · 15 min
+        show_states: false
+      apex_config:
+        chart:
+          height: 200
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+          animations:
+            enabled: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: HH:mm:ss
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_battery_current
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: A
+        float_precision: 1
+        group_by:
+          func: avg
+          duration: 5s
+      - entity: sensor.jk_bms_2_battery_current
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: A
+        float_precision: 1
+        group_by:
+          func: avg
+          duration: 5s
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      update_interval: 20s
+      visibility:
+      - condition: state
+        entity: input_select.scope_span
+        state: 15 min
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 2min
+      header:
+        show: true
+        title: Pack voltage · 2 min
+        show_states: false
+      apex_config:
+        chart:
+          height: 200
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+          animations:
+            enabled: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: HH:mm:ss
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_battery_voltage
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 2
+      - entity: sensor.jk_bms_2_battery_voltage
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 2
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      update_interval: 5s
+      visibility:
+      - condition: state
+        entity: input_select.scope_span
+        state: 2 min
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 15min
+      header:
+        show: true
+        title: Pack voltage · 15 min
+        show_states: false
+      apex_config:
+        chart:
+          height: 200
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+          animations:
+            enabled: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: HH:mm:ss
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_battery_voltage
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 2
+        group_by:
+          func: avg
+          duration: 5s
+      - entity: sensor.jk_bms_2_battery_voltage
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 2
+        group_by:
+          func: avg
+          duration: 5s
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      update_interval: 20s
+      visibility:
+      - condition: state
+        entity: input_select.scope_span
+        state: 15 min
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 2min
+      header:
+        show: true
+        title: Cell min / max · 2 min
+        show_states: false
+      apex_config:
+        chart:
+          height: 240
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+          animations:
+            enabled: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: HH:mm:ss
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_cell_voltage_max
+        name: JK 1 max
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+      - entity: sensor.jk_bms_1_cell_voltage_min
+        name: JK 1 min
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+        stroke_dash: 4
+      - entity: sensor.jk_bms_2_cell_voltage_max
+        name: JK 2 max
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+      - entity: sensor.jk_bms_2_cell_voltage_min
+        name: JK 2 min
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+        stroke_dash: 4
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      update_interval: 5s
+      visibility:
+      - condition: state
+        entity: input_select.scope_span
+        state: 2 min
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 15min
+      header:
+        show: true
+        title: Cell min / max · 15 min
+        show_states: false
+      apex_config:
+        chart:
+          height: 240
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+          animations:
+            enabled: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: HH:mm:ss
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_cell_voltage_max
+        name: JK 1 max
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+        group_by:
+          func: avg
+          duration: 5s
+      - entity: sensor.jk_bms_1_cell_voltage_min
+        name: JK 1 min
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+        stroke_dash: 4
+        group_by:
+          func: avg
+          duration: 5s
+      - entity: sensor.jk_bms_2_cell_voltage_max
+        name: JK 2 max
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+        group_by:
+          func: avg
+          duration: 5s
+      - entity: sensor.jk_bms_2_cell_voltage_min
+        name: JK 2 min
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+        stroke_dash: 4
+        group_by:
+          func: avg
+          duration: 5s
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      update_interval: 20s
+      visibility:
+      - condition: state
+        entity: input_select.scope_span
+        state: 15 min
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 2min
+      header:
+        show: true
+        title: Cell delta · 2 min
+        show_states: false
+      apex_config:
+        chart:
+          height: 200
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+          animations:
+            enabled: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: HH:mm:ss
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_cell_delta_voltage
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+      - entity: sensor.jk_bms_2_cell_delta_voltage
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      update_interval: 5s
+      visibility:
+      - condition: state
+        entity: input_select.scope_span
+        state: 2 min
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 15min
+      header:
+        show: true
+        title: Cell delta · 15 min
+        show_states: false
+      apex_config:
+        chart:
+          height: 200
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+          animations:
+            enabled: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: HH:mm:ss
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_cell_delta_voltage
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+        group_by:
+          func: avg
+          duration: 5s
+      - entity: sensor.jk_bms_2_cell_delta_voltage
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 1.5
+        unit: V
+        float_precision: 3
+        group_by:
+          func: avg
+          duration: 5s
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      update_interval: 20s
+      visibility:
+      - condition: state
+        entity: input_select.scope_span
+        state: 15 min
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: Health
+      heading_style: title
+      icon: mdi:heart-pulse
+    - type: grid
+      columns: 2
+      square: false
+      cards:
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.jk_1_internal_resistance
+        name: JK 1
+        icon: mdi:omega
+        styles:
+          card:
+          - --tile-color: '#3b8eea'
+        label: '[[[ const a = entity.attributes; const k = (a.samples || []).length; return k ? (k + " samples · last " + (a.last_sample ?? "—") + " mΩ (ΔI " + (a.last_step_a ?? "—") + " A)") : "waiting for a step ≥ 8 A" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " mΩ" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.jk_2_internal_resistance
+        name: JK 2
+        icon: mdi:omega
+        styles:
+          card:
+          - --tile-color: '#9b8afb'
+        label: '[[[ const a = entity.attributes; const k = (a.samples || []).length; return k ? (k + " samples · last " + (a.last_sample ?? "—") + " mΩ (ΔI " + (a.last_step_a ?? "—") + " A)") : "waiting for a step ≥ 8 A" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " mΩ" ]]]'
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 90d
+      header:
+        show: true
+        title: Internal resistance · daily mean (90 days)
+        show_states: false
+      apex_config:
+        chart:
+          height: 240
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: dd MMM
+        stroke:
+          width: 2
+        yaxis:
+          decimalsInFloat: 1
+      series:
+      - entity: sensor.jk_1_internal_resistance
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 2
+        unit: mΩ
+        float_precision: 2
+        statistics:
+          type: mean
+          period: day
+          align: start
+      - entity: sensor.jk_2_internal_resistance
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 2
+        unit: mΩ
+        float_precision: 2
+        statistics:
+          type: mean
+          period: day
+          align: start
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      grid_options:
+        columns: full
+    - type: markdown
+      content: '<small>How much the voltage changes per ampere on each current step (≥ 8 A in one second): ΔV / ΔI. Median of the last 40 samples. If it rises over the months: ageing or a bad connection.</small>'
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: Current share
+      heading_style: title
+      icon: mdi:call-split
+    - type: grid
+      columns: 2
+      square: false
+      cards:
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.jk_1_current_share
+        name: JK 1 share
+        icon: mdi:call-split
+        styles:
+          card:
+          - --tile-color: '#3b8eea'
+        label: '[[[ const e = entity.attributes.expected; return "Expected " + (e ?? "—") + " %" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : v.toFixed(1) + " %" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.jk_current_share_deviation
+        name: Deviation
+        icon: mdi:scale-unbalanced
+        styles:
+          card:
+          - --tile-color: '#f5a623'
+        label: '[[[ return "JK 1, against the expected share" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : (v > 0 ? "+" : "") + v.toFixed(1) + " pp" ]]]'
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 30d
+      header:
+        show: true
+        title: Current share deviation · 30 days
+        show_states: false
+      apex_config:
+        chart:
+          height: 240
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: dd MMM
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_current_share_deviation
+        name: Mean
+        type: column
+        color: '#f5a623'
+        unit: pp
+        float_precision: 1
+        statistics:
+          type: mean
+          period: day
+          align: start
+      - entity: sensor.jk_current_share_deviation
+        name: Max
+        type: line
+        color: '#e5534b'
+        stroke_width: 1
+        unit: pp
+        float_precision: 1
+        statistics:
+          type: max
+          period: day
+          align: start
+      - entity: sensor.jk_current_share_deviation
+        name: Min
+        type: line
+        color: '#3b8eea'
+        stroke_width: 1
+        unit: pp
+        float_precision: 1
+        statistics:
+          type: min
+          period: day
+          align: start
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: Peaks
+      heading_style: title
+      icon: mdi:chart-bell-curve
+    - type: custom:apexcharts-card
+      graph_span: 7d
+      header:
+        show: true
+        title: Highest discharge current · hourly (7 days)
+        show_states: false
+      apex_config:
+        chart:
+          height: 220
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: dd MMM HH:mm
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_battery_current
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 2
+        unit: A
+        float_precision: 1
+        statistics:
+          type: min
+          period: hour
+          align: start
+      - entity: sensor.jk_bms_2_battery_current
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 2
+        unit: A
+        float_precision: 1
+        statistics:
+          type: min
+          period: hour
+          align: start
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 7d
+      header:
+        show: true
+        title: Highest charge current · hourly (7 days)
+        show_states: false
+      apex_config:
+        chart:
+          height: 220
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: dd MMM HH:mm
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_battery_current
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 2
+        unit: A
+        float_precision: 1
+        statistics:
+          type: max
+          period: hour
+          align: start
+      - entity: sensor.jk_bms_2_battery_current
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 2
+        unit: A
+        float_precision: 1
+        statistics:
+          type: max
+          period: hour
+          align: start
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 7d
+      header:
+        show: true
+        title: Lowest cell · hourly minimum (7 days)
+        show_states: false
+      apex_config:
+        chart:
+          height: 220
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: dd MMM HH:mm
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_cell_voltage_min
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 2
+        unit: V
+        float_precision: 3
+        statistics:
+          type: min
+          period: hour
+          align: start
+      - entity: sensor.jk_bms_2_cell_voltage_min
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 2
+        unit: V
+        float_precision: 3
+        statistics:
+          type: min
+          period: hour
+          align: start
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      graph_span: 7d
+      header:
+        show: true
+        title: Largest cell delta · hourly (7 days)
+        show_states: false
+      apex_config:
+        chart:
+          height: 220
+          stacked: false
+          zoom:
+            enabled: true
+          toolbar:
+            show: true
+            tools:
+              zoom: true
+              zoomin: true
+              zoomout: true
+              pan: true
+              reset: true
+              download: false
+        legend:
+          position: top
+          horizontalAlign: left
+        grid:
+          strokeDashArray: 3
+        tooltip:
+          shared: true
+          x:
+            format: dd MMM HH:mm
+        stroke:
+          width: 2
+      series:
+      - entity: sensor.jk_bms_1_cell_delta_voltage
+        name: JK 1
+        type: line
+        color: '#3b8eea'
+        stroke_width: 2
+        unit: V
+        float_precision: 3
+        statistics:
+          type: max
+          period: hour
+          align: start
+      - entity: sensor.jk_bms_2_cell_delta_voltage
+        name: JK 2
+        type: line
+        color: '#9b8afb'
+        stroke_width: 2
+        unit: V
+        float_precision: 3
+        statistics:
+          type: max
+          period: hour
+          align: start
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: Weakest cell
+      heading_style: title
+      icon: mdi:battery-alert-variant-outline
+    - type: custom:button-card
+      entity: sensor.jk_1_weakest_cell
+      show_icon: false
+      show_name: false
+      show_state: false
+      tap_action:
+        action: more-info
+      custom_fields:
+        w: |-
+          [[[
+          const a = entity.attributes, N = '1';
+          const bars = (arr, col, title, hint) => {
+            arr = Array.isArray(arr) ? arr : []; const m = Math.max(0, ...arr), tot = arr.reduce((x, y) => x + y, 0);
+            const cols = Array.from({length: 16}, (_, i) => { const v = arr[i] || 0, h = m ? Math.max(2, Math.round(v / m * 46)) : 2, top = m && v === m;
+              return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:64px">
+                <div title="cell ${i+1}: ${v}" style="width:100%;height:${h}px;border-radius:3px 3px 0 0;background:${top ? col : 'color-mix(in srgb, ' + col + ' 35%, transparent)'};${top ? 'box-shadow:0 0 8px ' + col : ''}"></div>
+                <div style="font-size:9px;opacity:${top ? 1 : .5};margin-top:2px;${top ? 'font-weight:700;color:' + col : ''}">${i+1}</div></div>`; }).join('');
+            const lead = m ? 'cell ' + (arr.indexOf(m) + 1) + ' · ' + Math.round(m / tot * 100) + ' %' : 'no data yet';
+            return `<div style="display:flex;justify-content:space-between;font-size:12px;margin:8px 0 2px;text-align:left"><span style="opacity:.75">${title}</span><span style="font-weight:700;color:${col}">${lead}</span></div>
+              <div style="display:flex;gap:2px">${cols}</div><div style="font-size:10px;opacity:.5;text-align:left">${hint}</div>`;
+          };
+          const y = (arr) => { if (!Array.isArray(arr)) return '—'; const m = Math.max(...arr); return m > 0 ? '' + (arr.indexOf(m) + 1) : '—'; };
+          return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;text-align:left"><b>JK ${N} · weakest cell</b><span style="font-size:11px;opacity:.6">yesterday: min ${y(a.min_yesterday)} · max ${y(a.max_yesterday)}</span></div>`
+            + bars(a.min_today, '#e5534b', 'Lowest while discharging (today)', 'every 30 s: which cell is lowest while discharging > 10 A')
+            + bars(a.max_today, '#3b8eea', 'Highest while charging (today)', 'every 30 s: which cell is highest while charging > 10 A');
+          ]]]
+      styles:
+        card:
+        - border-radius: 18px
+        - padding: 14px 16px
+        grid:
+        - grid-template-areas: '"w"'
+        custom_fields:
+          w:
+          - width: 100%
+      grid_options:
+        columns: full
+    - type: custom:button-card
+      entity: sensor.jk_2_weakest_cell
+      show_icon: false
+      show_name: false
+      show_state: false
+      tap_action:
+        action: more-info
+      custom_fields:
+        w: |-
+          [[[
+          const a = entity.attributes, N = '2';
+          const bars = (arr, col, title, hint) => {
+            arr = Array.isArray(arr) ? arr : []; const m = Math.max(0, ...arr), tot = arr.reduce((x, y) => x + y, 0);
+            const cols = Array.from({length: 16}, (_, i) => { const v = arr[i] || 0, h = m ? Math.max(2, Math.round(v / m * 46)) : 2, top = m && v === m;
+              return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:64px">
+                <div title="cell ${i+1}: ${v}" style="width:100%;height:${h}px;border-radius:3px 3px 0 0;background:${top ? col : 'color-mix(in srgb, ' + col + ' 35%, transparent)'};${top ? 'box-shadow:0 0 8px ' + col : ''}"></div>
+                <div style="font-size:9px;opacity:${top ? 1 : .5};margin-top:2px;${top ? 'font-weight:700;color:' + col : ''}">${i+1}</div></div>`; }).join('');
+            const lead = m ? 'cell ' + (arr.indexOf(m) + 1) + ' · ' + Math.round(m / tot * 100) + ' %' : 'no data yet';
+            return `<div style="display:flex;justify-content:space-between;font-size:12px;margin:8px 0 2px;text-align:left"><span style="opacity:.75">${title}</span><span style="font-weight:700;color:${col}">${lead}</span></div>
+              <div style="display:flex;gap:2px">${cols}</div><div style="font-size:10px;opacity:.5;text-align:left">${hint}</div>`;
+          };
+          const y = (arr) => { if (!Array.isArray(arr)) return '—'; const m = Math.max(...arr); return m > 0 ? '' + (arr.indexOf(m) + 1) : '—'; };
+          return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;text-align:left"><b>JK ${N} · weakest cell</b><span style="font-size:11px;opacity:.6">yesterday: min ${y(a.min_yesterday)} · max ${y(a.max_yesterday)}</span></div>`
+            + bars(a.min_today, '#e5534b', 'Lowest while discharging (today)', 'every 30 s: which cell is lowest while discharging > 10 A')
+            + bars(a.max_today, '#3b8eea', 'Highest while charging (today)', 'every 30 s: which cell is highest while charging > 10 A');
+          ]]]
+      styles:
+        card:
+        - border-radius: 18px
+        - padding: 14px 16px
+        grid:
+        - grid-template-areas: '"w"'
+        custom_fields:
+          w:
+          - width: 100%
+      grid_options:
+        columns: full
+- title: Savings
+  path: savings
+  icon: mdi:piggy-bank
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Now and today
+      heading_style: title
+      icon: mdi:piggy-bank
+    - type: custom:button-card
+      template: bec_tile
+      entity: sensor.savings_today_energy
+      name: Savings today (by energy)
+      icon: mdi:piggy-bank
+      styles:
+        card:
+        - --tile-color: '#3fb950'
+      label: '[[[ const r = parseFloat(states["sensor.savings_now"]?.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return "Now: " + (isNaN(r) ? "N/A" : (r > 0 ? "+" : "") + r.toFixed(2) + " €/h") + " · VAT included" ]]]'
+      state_display: '[[[ return parseFloat(entity.state).toFixed(2) + " €" ]]]'
+      grid_options:
+        columns: full
+    - type: grid
+      columns: 2
+      square: false
+      cards:
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.savings_now
+        name: Now
+        icon: mdi:piggy-bank-outline
+        styles:
+          card:
+          - --tile-color: '#3fb950'
+        label: '[[[ return "Savings · VAT included" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €/h" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.grid_cost_now
+        name: Grid now
+        icon: mdi:transmission-tower-import
+        styles:
+          card:
+          - --tile-color: '#4f8fd6'
+        label: '[[[ return "" + (parseFloat(states["sensor.esios_updated_pvpc"]?.state)||0).toFixed(3) + " €/kWh" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €/h" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: input_number.battery_energy_cost
+        name: Battery €/kWh
+        icon: mdi:cash-clock
+        styles:
+          card:
+          - --tile-color: '#2bb3a3'
+        label: '[[[ return "Mean" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(3) + " €" ]]]'
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: In money
+      heading_style: title
+      icon: mdi:cash-multiple
+    - type: grid
+      columns: 2
+      square: false
+      cards:
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.cost_without_battery_24h
+        name: Without battery
+        icon: mdi:cash-remove
+        styles:
+          card:
+          - --tile-color: '#e5534b'
+        label: '[[[ return "Last 24 h" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.cost_paid_24h
+        name: Paid
+        icon: mdi:cash-check
+        styles:
+          card:
+          - --tile-color: '#4f8fd6'
+        label: '[[[ return "Last 24 h" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.savings_money_24h
+        name: In money · 24 h
+        icon: mdi:cash-plus
+        styles:
+          card:
+          - --tile-color: '#3fb950'
+        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.savings_money_30d
+        name: In money · 30 days
+        icon: mdi:calendar-month
+        styles:
+          card:
+          - --tile-color: '#3fb950'
+        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.savings_money_total
+        name: In money
+        icon: mdi:piggy-bank
+        styles:
+          card:
+          - --tile-color: '#9ccc65'
+        label: '[[[ return "Total" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.savings_energy_total
+        name: By energy
+        icon: mdi:piggy-bank
+        styles:
+          card:
+          - --tile-color: '#9ccc65'
+        label: '[[[ return "Total" ]]]'
+        state_display: '[[[ const v = parseFloat(entity.state) * (parseFloat(states["sensor.tax_factor"]?.state) || 1); return isNaN(v) ? "N/A" : v.toFixed(2) + " €" ]]]'
+      grid_options:
+        columns: full
+    - type: markdown
+      content: '**Two accounts.** *By energy*: values the energy used (charging = 0; discharging = price − cost of the stored energy / efficiency; direct solar = price). *In money*: what you would have paid without the battery − what you paid; it goes down while charging from the grid. All amounts **include VAT and electricity tax** (factor: *Settings › Taxes*); the internal calculations are done without taxes.'
+      card_mod:
+        style: 'ha-card { border-radius: 18px; opacity: .85 }'
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: Savings by energy
+      heading_style: title
+      icon: mdi:chart-bar
+    - type: custom:apexcharts-card
+      graph_span: 1y
+      span:
+        end: month
+      header:
+        show: true
+        title: Savings by energy · one year (VAT included)
+        show_states: true
+        colorize_states: true
+      yaxis:
+      - id: mon
+        decimals: 0
+        apex_config:
+          title:
+            text: €/month
+      - id: cum
+        opposite: true
+        decimals: 0
+        apex_config:
+          title:
+            text: € total
+      apex_config:
+        chart:
+          height: 300
+          zoom:
+            enabled: true
+        grid:
+          strokeDashArray: 3
+        legend:
+          position: top
+          horizontalAlign: left
+        tooltip:
+          shared: true
+          x:
+            format: MMM yyyy
+        plotOptions:
+          bar:
+            columnWidth: 70%
+            borderRadius: 3
+      experimental:
+        color_threshold: true
+      series:
+      - entity: sensor.savings_energy_total
+        name: Monthly savings
+        yaxis_id: mon
+        type: column
+        unit: €
+        float_precision: 2
+        transform: return x * (parseFloat(hass.states["sensor.tax_factor"]?.state) || 1);
+        statistics:
+          type: change
+          period: month
+          align: start
+        show:
+          in_header: false
+        color: '#3fb950'
+        color_threshold:
+        - value: -1000
+          color: '#e5534b'
+        - value: 0
+          color: '#3fb950'
+      - entity: sensor.savings_energy_total
+        name: Total
+        yaxis_id: cum
+        type: line
+        unit: €
+        color: '#9ccc65'
+        stroke_width: 2
+        float_precision: 2
+        transform: return x * (parseFloat(hass.states["sensor.tax_factor"]?.state) || 1);
+        statistics:
+          type: state
+          period: day
+          align: end
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: Savings in money
+      heading_style: title
+      icon: mdi:chart-bar
+    - type: custom:apexcharts-card
+      graph_span: 90d
+      span:
+        end: day
+      header:
+        show: true
+        title: Savings in money · 90 days (VAT included)
+        show_states: true
+        colorize_states: true
+      yaxis:
+      - id: day
+        decimals: 1
+        apex_config:
+          title:
+            text: €/day
+      - id: cum
+        opposite: true
+        decimals: 0
+        apex_config:
+          title:
+            text: € total
+      apex_config:
+        chart:
+          height: 300
+          zoom:
+            enabled: true
+        grid:
+          strokeDashArray: 3
+        legend:
+          position: top
+          horizontalAlign: left
+        tooltip:
+          shared: true
+          x:
+            format: ddd dd MMM
+        plotOptions:
+          bar:
+            columnWidth: 70%
+            borderRadius: 2
+      experimental:
+        color_threshold: true
+      series:
+      - entity: sensor.savings_money_total
+        name: Daily savings
+        yaxis_id: day
+        type: column
+        unit: €
+        float_precision: 2
+        transform: return x * (parseFloat(hass.states["sensor.tax_factor"]?.state) || 1);
+        statistics:
+          type: change
+          period: day
+          align: start
+        show:
+          in_header: false
+        color: '#3fb950'
+        color_threshold:
+        - value: -100
+          color: '#e5534b'
+        - value: 0
+          color: '#3fb950'
+      - entity: sensor.savings_money_total
+        name: Total
+        yaxis_id: cum
+        type: line
+        unit: €
+        color: '#9ccc65'
+        stroke_width: 2
+        float_precision: 2
+        transform: return x * (parseFloat(hass.states["sensor.tax_factor"]?.state) || 1);
+        statistics:
+          type: state
+          period: day
+          align: end
+      card_mod:
+        style: 'ha-card { border-radius: 24px; }'
+      grid_options:
+        columns: full
 - title: Settings
   path: settings
   icon: mdi:tune-variant
@@ -3886,6 +5294,100 @@ views:
               secondary_info: none
               icon_type: none
               layout: horizontal
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: Taxes
+      heading_style: title
+      icon: mdi:percent-box
+    - type: grid
+      columns: 1
+      square: false
+      cards:
+      - type: custom:button-card
+        template: bec_tile
+        entity: input_number.vat_percent
+        name: VAT
+        icon: mdi:percent
+        styles:
+          card:
+          - --tile-color: '#9ccc65'
+          grid:
+          - grid-template-areas: '"i n n" "i s c" "i l l"'
+          - grid-template-columns: 44px 1fr 150px
+          name:
+          - white-space: normal
+          - text-align: left
+          label:
+          - white-space: normal
+          - text-align: left
+          custom_fields:
+            c:
+            - align-self: center
+            - --ha-card-background: transparent
+            - --ha-card-border-width: '0'
+            - --ha-card-box-shadow: none
+            - --card-primary-font-size: 15px
+            - margin-right: -8px
+        label: '[[[ return "Electricity" ]]]'
+        custom_fields:
+          c:
+            card:
+              type: custom:mushroom-number-card
+              entity: input_number.vat_percent
+              display_mode: buttons
+              primary_info: none
+              secondary_info: none
+              icon_type: none
+              layout: horizontal
+      - type: custom:button-card
+        template: bec_tile
+        entity: input_number.electricity_tax_percent
+        name: Electricity tax
+        icon: mdi:percent
+        styles:
+          card:
+          - --tile-color: '#9ccc65'
+          grid:
+          - grid-template-areas: '"i n n" "i s c" "i l l"'
+          - grid-template-columns: 44px 1fr 150px
+          name:
+          - white-space: normal
+          - text-align: left
+          label:
+          - white-space: normal
+          - text-align: left
+          custom_fields:
+            c:
+            - align-self: center
+            - --ha-card-background: transparent
+            - --ha-card-border-width: '0'
+            - --ha-card-box-shadow: none
+            - --card-primary-font-size: 15px
+            - margin-right: -8px
+        label: '[[[ return "Special tax on electricity" ]]]'
+        custom_fields:
+          c:
+            card:
+              type: custom:mushroom-number-card
+              entity: input_number.electricity_tax_percent
+              display_mode: buttons
+              primary_info: none
+              secondary_info: none
+              icon_type: none
+              layout: horizontal
+      - type: custom:button-card
+        template: bec_tile
+        entity: sensor.tax_factor
+        name: Factor
+        icon: mdi:percent-box
+        styles:
+          card:
+          - --tile-color: '#9ccc65'
+        label: '[[[ return "To show the savings" ]]]'
+        state_display: '[[[ return "× " + parseFloat(entity.state).toFixed(4) ]]]'
       grid_options:
         columns: full
 - title: Devices
