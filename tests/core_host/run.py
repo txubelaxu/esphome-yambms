@@ -32,17 +32,23 @@ discharge = cpp(part("            bool discharging_instruction = false;", "     
 restored = re.search(r"_var_eoc\n    type: bool\n    restore_value: (\w+)", src)[1] == "true"
 can = (pkg / "yambms_canbus.yaml").read_text()
 frame = can[can.index("can_id: 0x351"):]
+rot = (pkg / "yambms_charge_rotation.yaml").read_text()
+subst |= dict(re.findall(r"^  (yambms_rotation_\w+): '([^']*)'", rot, re.M))
+rotation = cpp(rot[rot.index("          // CHARGE ROTATION"):])
+full_now = cpp(rot[rot.index("          // FULL CHARGE NOW"):rot.index("\nnumber:")])
+soc = (pkg / "yambms_auto_soc_limit.yaml").read_text()
+soc_limit = cpp(soc[soc.index("          // Check if we are in the correct step"):])
 limits = cpp(frame[frame.index("uint8_t can_mesg[8];"): frame.index("ESP_LOGD")])
 bms = (pkg.parent / "bms/bms_errors_bitmask_JK_RS485_Modbus.yaml").read_text()
 alarms = bms[bms.index("    lambda: |-", bms.index("sensor:\n")) + len("    lambda: |-"):].split("\n  #")[0]
 alarms = alarms.replace("id(bms${bms_id}_errors_bitmask).state", "jk_errors").replace("id(jk_rs485_bms${bms_id}).errors_bitmask()", "jk_bits")
 code = (here / "harness.cpp").read_text()
-for name, text in (("LOGIC", logic), ("INSTRUCTION", instruction), ("DISCHARGE", discharge), ("CVL", cvl), ("LIMITS", limits), ("ALARMS", alarms)):
+for name, text in (("LOGIC", logic), ("INSTRUCTION", instruction), ("DISCHARGE", discharge), ("CVL", cvl), ("LIMITS", limits), ("ALARMS", alarms), ("ROTATION", rotation), ("FULL NOW", full_now), ("SOC LIMIT", soc_limit)):
     code = code.replace(f"/*{name}*/", text)
 with tempfile.TemporaryDirectory() as tmp:
     out = pathlib.Path(tmp)
     (out / "t.cpp").write_text(code)
-    subprocess.run(["g++", "-std=gnu++20", "-O1", "-w", "-fsanitize=address,undefined", f"-DREST={int(float(subst['yambms_rebulk_v_max_crate']) > 0)}", f"-DRESTORED={int(restored)}", f"-DLIMITS={int(float(subst['yambms_stop_charge_cell_v']) > 0)}",
+    subprocess.run(["g++", "-std=gnu++20", "-O2", "-w", "-fsanitize=address,undefined", f"-DREST={int(float(subst['yambms_rebulk_v_max_crate']) > 0)}", f"-DRESTORED={int(restored)}", f"-DLIMITS={int(float(subst['yambms_stop_charge_cell_v']) > 0)}",
                     str(out / "t.cpp"), "-o", str(out / "t")], check=True)
     status = subprocess.run([str(out / "t")]).returncode
 # Values sent on the CAN bus: rounded, never cut

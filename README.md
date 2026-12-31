@@ -37,6 +37,7 @@ The BMS does not give this resistance. The ESP32 calculates it, and nothing is w
 - [Absorption](documents/README/Full_charge_of_every_BMS.md#absorption): the charge waits until every BMS is at 100%, so that their SoC does not drift apart.
 - [Top Balance](documents/README/Full_charge_of_every_BMS.md#top-balance): a switch to balance the cells, only when you need it.
 - [Cell voltage limits](documents/README/Full_charge_of_every_BMS.md#cell-voltage-limits) in any charge.
+- [Charge rotation](documents/README/Charge_rotation.md): 95% in the usual charges, 100% every 10 days and a Top Balance now and then, without doing anything.
 
 **Know what your battery really holds**
 - [Real capacity](documents/README/Virtual_capacity.md#real-capacity-measured) of each BMS, measured with a full charge and a deep discharge. Nothing is written to the BMS, so it keeps its cycle counters.
@@ -72,6 +73,7 @@ substitutions:
   function_incidents: 'yes'          # the last minute, saved when something happens
   function_panel: 'yes'              # page at http://<address of the ESP32>/jk, without password
   function_overcurrent_relief: 'no'  # less discharge before a JK cuts off. The grid has to be able to give the rest
+  function_charge_rotation: 'no'     # 95% every day, 100% every 10 days and a Top Balance every 90. See documents/README/Charge_rotation.md
   sniffer_live_interval: '500ms'     # fast readings, for the oscilloscope and the internal resistance. '0s': none
 ```
 

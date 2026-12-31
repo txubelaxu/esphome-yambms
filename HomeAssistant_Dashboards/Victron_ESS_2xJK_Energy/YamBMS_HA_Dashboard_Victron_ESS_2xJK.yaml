@@ -302,6 +302,11 @@ views:
       - binary_sensor.yambms_1_charging_allowed
       - binary_sensor.yambms_1_discharging_allowed
       - sensor.yambms_1_charging_status
+      - sensor.yambms_1_charge_mode
+      - sensor.yambms_1_charge_rotation_status
+      - sensor.yambms_1_charge_target_soc
+      - sensor.yambms_1_days_since_all_bms_full
+      - number.yambms_1_rebulk_days
       - sensor.cerbo_gx_mqtt_lynx_current
       - sensor.cerbo_gx_mqtt_lynx_power
       - sensor.cerbo_gx_mqtt_12
@@ -469,10 +474,16 @@ views:
             <text x="40" y="329" class="t">YamBMS</text>
             <text x="40" y="345" class="yk"><tspan style="fill:${ycan?'#3fb950':'#e5534b'};font-weight:700">CAN ${ycan?'✓':'✗'}</tspan>${yerr&&yalm&&yalm!=='NoAlarm'?' · ⚠ '+yalm:''}${!ych?' · ⛔ charge':''}${!ydi?' · ⛔ discharge':''}</text>
             <line x1="80" x2="80" y1="318" y2="350" style="stroke:${ycol};stroke-width:1;opacity:.45"/>${(() => { const tbOn = states['switch.yambms_1_top_balance']?.state === 'on';
+              const rot = st('sensor.yambms_1_charge_rotation_status'), tgt = ne('sensor.yambms_1_charge_target_soc'), cm = st('sensor.yambms_1_charge_mode');
+              const badge = espOK && (cm === 'AUTO' || cm === 'MAN') ? `<g transform="translate(40,317)"><rect x="-13" y="-10.5" width="26" height="11" rx="5.5" style="fill:${cm === 'AUTO' ? '#2bb3a3' : '#f5a623'};stroke:var(--card-background-color,#fff);stroke-width:1.5"/><text x="0" y="-2.2" style="font-size:7.5px;font-weight:800;text-anchor:middle;fill:#fff">${cm}</text></g>` : '';
+              // Charge rotation of YamBMS: how far this charge goes, and the days left to the next full one
+              if (!tbOn && espOK && rot && !['unknown', 'unavailable'].includes(rot)) { const full = /^Full/.test(rot), since = n0('sensor.yambms_1_days_since_all_bms_full'), every = n0('number.yambms_1_rebulk_days');
+                const left = cm !== 'AUTO' || since === null || !every ? '' : 'full in ' + Math.max(0, Math.ceil(every - since)) + ' d';
+                return badge + `<text x="107.5" y="326" class="t" style="font-size:8.5px;fill:${full ? '#3b8eea' : '#2bb3a3'}">${full ? 'Full charge' : 'To ' + (tgt === null ? 'N/A' : Math.round(tgt) + ' %')}</text><text x="107.5" y="338" class="t" style="font-size:${yst.length > 9 ? 8 : 9}px">${yst}</text><text x="107.5" y="349" class="s" style="font-size:7px;opacity:.6">${full ? 'to 100 %' : left}</text>`; }
               if (!tbOn) return `<text x="107.5" y="330" class="s" style="opacity:.6">Mode</text><text x="107.5" y="343" class="t" style="font-size:${yst.length > 9 ? 8 : 9.5}px">${yst}</text>`;
               const tbs = states['sensor.yambms_1_top_balance_status']?.state || '', el = parseFloat(states['sensor.yambms_1_top_balance_elapsed']?.state), tt = parseFloat(states['number.yambms_1_top_balance_time']?.state);
               const mid = /running/i.test(tbs) && !isNaN(el) ? Math.floor(el) + (isNaN(tt) ? '' : '/' + Math.round(tt)) + ' min' : (tbs && tbs !== 'unknown' && tbs !== 'unavailable' ? tbs : 'N/A');
-              return `<text x="107.5" y="326" class="s" style="fill:#f5a623;opacity:1;font-weight:700">Top balance</text><text x="107.5" y="338" class="t" style="font-size:${mid.length > 10 ? 6.5 : 9}px">${mid}</text><text x="107.5" y="349" class="s" style="opacity:.6">${yst}</text>`; })()}${col3(135, 70, 312, 44, ['CVL ' + n1(CVL,1,'V'), 'CCL ' + n1(CCL,0,'A'), 'DCL ' + n1(DCL,0,'A')], ycol)}</g>`;
+              return badge + `<text x="107.5" y="326" class="s" style="fill:#f5a623;opacity:1;font-weight:700">Top balance</text><text x="107.5" y="338" class="t" style="font-size:${mid.length > 10 ? 6.5 : 9}px">${mid}</text><text x="107.5" y="349" class="s" style="opacity:.6">${yst}</text>`; })()}${col3(135, 70, 312, 44, ['CVL ' + n1(CVL,1,'V'), 'CCL ' + n1(CCL,0,'A'), 'DCL ' + n1(DCL,0,'A')], ycol)}</g>`;
           const JB = B!==null ? B : sum(J1, J2);
           const jt = sum(J1, J2), jp1 = (jt!==null && Math.abs(jt) > 300) ? J1/jt*100 : null;
           const jexp = (() => { const a = parseFloat(states['number.jk_bms_1_battery_capacity_total_setting']?.state), b = parseFloat(states['number.jk_bms_2_battery_capacity_total_setting']?.state); return (a > 0 && b > 0) ? a / (a + b) * 100 : 50; })(), jdev = jp1===null ? 0 : Math.abs(jp1 - jexp);
@@ -4873,6 +4884,181 @@ views:
       grid_options:
         columns: full
   - type: grid
+    visibility:
+    - condition: state
+      entity: sensor.yambms_1_charge_rotation_status
+      state_not: unavailable
+    cards:
+    - type: heading
+      heading: Battery charge mode
+      heading_style: title
+      icon: mdi:calendar-sync
+    - type: grid
+      columns: 1
+      square: false
+      cards:
+      - type: custom:button-card
+        template: bec_tile
+        entity: switch.yambms_1_charge_rotation
+        name: Charge rotation
+        icon: mdi:calendar-sync
+        styles:
+          card:
+          - --tile-color: '#2bb3a3'
+        tap_action:
+          action: toggle
+          haptic: light
+        hold_action:
+          action: more-info
+        label: '[[[ return "Tap: AUTO or MAN" ]]]'
+        state_display: '[[[ const r = states["sensor.yambms_1_charge_rotation_status"]?.state; const m = states["sensor.yambms_1_charge_mode"]?.state; return ["on", "off"].includes(entity.state) ? (m || "") + " · " + (r || "N/A") : entity.state ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: number.yambms_1_auto_soc_limit
+        name: Usual charge
+        icon: mdi:battery-90
+        styles:
+          card:
+          - --tile-color: '#2bb3a3'
+          grid:
+          - grid-template-areas: '"i n n" "i s c" "i l l"'
+          - grid-template-columns: 44px 1fr 150px
+          name:
+          - white-space: normal
+          - text-align: left
+          label:
+          - white-space: normal
+          - text-align: left
+          custom_fields:
+            c:
+            - align-self: center
+            - --ha-card-background: transparent
+            - --ha-card-border-width: '0'
+            - --ha-card-box-shadow: none
+            - --card-primary-font-size: 15px
+            - margin-right: -8px
+        label: '[[[ return "Up to this SOC" ]]]'
+        custom_fields:
+          c:
+            card:
+              type: custom:mushroom-number-card
+              entity: number.yambms_1_auto_soc_limit
+              display_mode: buttons
+              primary_info: none
+              secondary_info: none
+              icon_type: none
+              layout: horizontal
+      - type: custom:button-card
+        template: bec_tile
+        entity: number.yambms_1_rebulk_days
+        name: Full charge
+        icon: mdi:battery-sync
+        styles:
+          card:
+          - --tile-color: '#2bb3a3'
+          grid:
+          - grid-template-areas: '"i n n" "i s c" "i l l"'
+          - grid-template-columns: 44px 1fr 150px
+          name:
+          - white-space: normal
+          - text-align: left
+          label:
+          - white-space: normal
+          - text-align: left
+          custom_fields:
+            c:
+            - align-self: center
+            - --ha-card-background: transparent
+            - --ha-card-border-width: '0'
+            - --ha-card-box-shadow: none
+            - --card-primary-font-size: 15px
+            - margin-right: -8px
+        label: '[[[ return "Every so many days" ]]]'
+        custom_fields:
+          c:
+            card:
+              type: custom:mushroom-number-card
+              entity: number.yambms_1_rebulk_days
+              display_mode: buttons
+              primary_info: none
+              secondary_info: none
+              icon_type: none
+              layout: horizontal
+      - type: custom:button-card
+        template: bec_tile
+        entity: number.yambms_1_top_balance_days
+        name: Top Balance
+        icon: mdi:scale-balance
+        styles:
+          card:
+          - --tile-color: '#2bb3a3'
+          grid:
+          - grid-template-areas: '"i n n" "i s c" "i l l"'
+          - grid-template-columns: 44px 1fr 150px
+          name:
+          - white-space: normal
+          - text-align: left
+          label:
+          - white-space: normal
+          - text-align: left
+          custom_fields:
+            c:
+            - align-self: center
+            - --ha-card-background: transparent
+            - --ha-card-border-width: '0'
+            - --ha-card-box-shadow: none
+            - --card-primary-font-size: 15px
+            - margin-right: -8px
+        label: '[[[ return "Every so many days, 0: never" ]]]'
+        custom_fields:
+          c:
+            card:
+              type: custom:mushroom-number-card
+              entity: number.yambms_1_top_balance_days
+              display_mode: buttons
+              primary_info: none
+              secondary_info: none
+              icon_type: none
+              layout: horizontal
+      - type: custom:button-card
+        template: bec_tile
+        entity: button.yambms_1_full_charge_now
+        name: Full charge now
+        icon: mdi:battery-arrow-up
+        styles:
+          card:
+          - --tile-color: '#2bb3a3'
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.yambms_1_full_charge_now
+          confirmation:
+            text: Make the next charge a full one?
+        hold_action:
+          action: more-info
+        label: '[[[ return "Tap: the next charge is a full one" ]]]'
+        state_display: '[[[ return entity.state === "unavailable" ? "N/A" : "Ask for it" ]]]'
+      - type: custom:button-card
+        template: bec_tile
+        entity: switch.yambms_1_top_balance
+        name: Top Balance now
+        icon: mdi:scale-balance
+        styles:
+          card:
+          - --tile-color: '#2bb3a3'
+        tap_action:
+          action: toggle
+          haptic: light
+          confirmation:
+            text: Start or stop a Top Balance?
+        hold_action:
+          action: more-info
+        label: '[[[ return "Tap to start or stop" ]]]'
+        state_display: '[[[ return entity.state === "on" ? "On" : entity.state === "off" ? "Off" : entity.state ]]]'
+      grid_options:
+        columns: full
+  - type: grid
     cards:
     - type: heading
       heading: Normal mode
@@ -5517,6 +5703,20 @@ views:
       entities:
       - entity: sensor.yambms_1_charging_status
         name: Charge state
+      - type: conditional
+        conditions:
+        - entity: sensor.yambms_1_charge_rotation_status
+          state_not: unavailable
+        row:
+          entity: sensor.yambms_1_charge_rotation_status
+          name: Charge mode
+      - type: conditional
+        conditions:
+        - entity: sensor.yambms_1_charge_mode
+          state_not: unavailable
+        row:
+          entity: sensor.yambms_1_charge_mode
+          name: Automatic or manual
       - entity: binary_sensor.yambms_1_canbus_1_status
         name: CAN → Victron
       - entity: sensor.yambms_1_requested_charge_voltage

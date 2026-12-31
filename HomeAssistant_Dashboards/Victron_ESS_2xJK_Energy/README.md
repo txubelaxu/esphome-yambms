@@ -16,7 +16,7 @@ It is shared as an example: it was built for one specific system, so you will ne
 | **History** | Power, SOC and price charts, daily/monthly energy, solar and consumption forecasts |
 | **Analytics** | Oscilloscope of the last 2 or 15 minutes (current, voltage, cell min/max, cell delta), internal resistance of each pack, how the current is shared between the packs, hourly peaks of the last 7 days, and which cell is the weakest |
 | **Savings** | What the battery saves, by energy and in money: now, today, 24 hours, 30 days, per month and in total |
-| **Settings** | Optimizer settings (cheap/expensive price ratio, reserve, SOC targets, battery round-trip efficiency, export, resilience mode, taxes) with − / + controls |
+| **Settings** | [Charge rotation](../../documents/README/Charge_rotation.md) of YamBMS (its mode is also in the power flow), and optimizer settings (cheap/expensive price ratio, reserve, SOC targets, battery round-trip efficiency, export, resilience mode, taxes) with − / + controls |
 | **Devices** | MultiPlus cluster, MPPT, YamBMS, Lynx Shunt, alerts |
 | **MultiPlus 0 / 3, JK-BMS 1 / 2** | Per-device sub-views |
 

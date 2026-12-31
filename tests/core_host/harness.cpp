@@ -7,17 +7,27 @@
 #include <string>
 #define ESP_LOGD(...)
 #define ESP_LOGW(...)
+#define ESP_LOGI(...)
 static uint32_t g_ms = 1000;
 static uint32_t millis() { return g_ms; }
-struct Num { float state{NAN}; };
-struct Bin { bool state{false}; bool has_state() { return true; } void turn_off() { state = false; } };
+struct Num {
+  float state{NAN};
+  bool has_state() { return !std::isnan(state); }
+  void publish_state(float v) { state = v; }
+  Num &make_call() { return *this; }
+  Num &set_value(float v) { state = v; return *this; }
+  void perform() {}
+};
+struct Text { std::string state; void publish_state(const std::string &v) { state = v; } };
+struct Mode { int active_index() { return 0; } };
+struct Bin { bool state{false}; bool has_state() { return true; } void turn_off() { state = false; } void turn_on() { state = true; } };
 struct Script { bool running{false}; uint32_t since{0}; void execute() { running = true; since = g_ms; } void stop() { running = false; } bool is_running() { return running; } };
 namespace Y {  // the entities and globals of YamBMS
 static Script script_eoc_timer, script_cutoff_timer;
 struct Stop { void execute() { script_eoc_timer.stop(); script_cutoff_timer.stop(); } } script_stop_timers;
 struct Sel { std::string current_option() { return "Max Cell Voltage"; } } select_cutoff_cell_voltage;
 struct Eoc { void execute(); } script_eoc;
-struct TopBalance { bool state{false}; void turn_off(); } switch_top_balance;
+struct TopBalance { bool state{false}; void turn_off(); void turn_on(); } switch_top_balance;
 static Num top_balance_time{60}, top_balance_residual_current{2}, top_balance_stable_time{10}, top_balance_cell_v{3.48f}, float_voltage{53.6f}, charger_offset_v{0.3f};
 static float var_tb_unbalance = 1, var_tb_lowest_max_cell = 0, var_tb_highest_current = 1000, var_auto_float = 0, var_auto_cvl = 0, var_auto_custom_cvl = 0, var_cell_nominal_v = 3.2f;
 static std::map<int, float> var_cell_empty_v;
@@ -37,11 +47,28 @@ static float var_cell_min_charge_v = 3.37f, var_cell_max_charge_v = 3.65f;
 static bool var_eoc = false, var_force_float = false, var_rebulk_days_active = false, var_bms_charging_logic = false;
 static time_t var_eoc_timestamp = 0;
 static std::string var_charge_status = "Init", var_charge_status_before_wait = "Init";
+static Bin switch_rotation, switch_auto_soc_limit;
+static bool var_rotation_ready = false, var_auto_soc_target_reached = false;
+static time_t var_rotation_first = 0, var_rotation_tb_last = 0;
+static Num rotation_top_balance_days{90}, charge_target_soc, days_to_top_balance, auto_soc_limit{80}, auto_soc_hysteresis{5}, auto_soc_ccl{1};
+static bool var_rotation_asked = false, var_rotation_balancing = false;
+static Text charge_mode, rotation_status, auto_soc_limit_status;
+static Mode auto_soc_limit_mode;
+static int var_charge_current_step = 1, var_auto_ccl_functions_count = 9;
+static float var_auto_soc_limit = 0;
 }  // namespace Y
 using namespace Y;
 static std::string instruction;
 static float cvl = 0;
+static int tb_starts = 0;
 void TopBalance::turn_off() { state = false; }
+void TopBalance::turn_on() { state = var_tb_start = true; var_tb_ms_held = 0; var_tb_status = "Starting"; tb_starts++; }
+static void soc_limit() {
+/*SOC LIMIT*/
+}
+static void rotation() {
+/*ROTATION*/
+}
 void Eoc::execute() {
   var_abs_ms_held = var_abs_ms_wait = var_abs_full_bitmask = 0;
   var_rebulk_days_active = false;
@@ -83,6 +110,34 @@ static void restart() {
   script_stop_timers.execute();
 }
 static void battery(float cell, float amps, float soc) { max_cell_voltage.state = cell; total_voltage.state = cell * 16; current.state = amps; battery_soc.state = soc; }
+static float day_soc = 0, day_cvl = 0;
+static bool day_balance = false;
+// A day with the rotation: the charge follows the voltage requested by YamBMS, as a charger does
+static void day(float soc_top, float spread_v, bool charger = true) {
+  static float soc = 60;
+  soc = 60;
+  for (int s = 0; s < 39600; s++) {   // 9 h to charge and 2 h of discharge. The rest of the day is skipped
+    const bool charging = charger && s < 32400;
+    float cell, amps;
+    if (!charging) { amps = -40; soc = std::max(50.0f, soc - 0.0025f); cell = soc > 90 ? 3.34f : 3.30f; }
+    else if (soc < 99) { cell = soc >= 97 ? 3.43f : soc >= 65 ? 3.40f : 3.35f; amps = cvl >= 54.5f ? 70 : 0; if (!amps) cell = 3.35f; }
+    else { cell = std::min(cvl / 16, 3.55f); amps = cvl >= 54.5f ? 4 : 0; if (!amps) cell = 3.35f; }
+    if (charging) soc = std::min(soc_top, soc + amps / 554 / 36);
+    static int up = 0;   // A JK goes to 100% after its RCV time (0.2 h) at 3.445 V per cell
+    up = cell >= 3.445f ? up + 1 : 0;
+    if (up >= 720) soc = soc_top;
+    battery(cell, amps, floorf(soc));
+    var_tb_lowest_max_cell = cell; var_tb_highest_current = fabsf(amps) / 2; var_tb_unbalance = cell > 3.48f ? spread_v / 4 - 0.01f : spread_v - 0.01f;
+    if (soc >= 99.9f) { var_tb_full_bitmask |= 3; var_abs_full_bitmask |= 3; }
+    step();
+    soc_limit(); var_charge_current_step = 1;
+    if (s % 10 == 0) rotation();
+    my_time.timestamp++;
+    day_soc = std::max(day_soc, soc); day_cvl = std::max(day_cvl, cvl); day_balance |= switch_top_balance.state;
+  }
+  my_time.timestamp += 86400 - 39600;
+}
+static void one_day(float spread_v, bool charger = true) { day_soc = day_cvl = 0; day_balance = false; day(100, spread_v, charger); }
 static int failures = 0;
 static void check(const char *what, bool ok) { printf("%s  %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; }
 
@@ -387,5 +442,61 @@ int main() {
     max_charge_current.state = NAN; check("nothing changes without data", near(volts("Bulk", 0), bulk));
     max_charge_current.state = 160; var_auto_temperature_ccl = 0;
   }
+  // Charge rotation: 95% every day, 100% every 10 days, Top Balance after 90
+  absorption_time.state = 30; top_balance_cell_v.state = 3.5f; top_balance_stable_time.state = 5; top_balance_residual_current.state = 5;
+  bulk_voltage.state = 55.2f; rebulk_voltage.state = 52.8f; rebulk_soc.state = 85; rebulk_days.state = 14; battery_capacity.state = 554;
+  switch_float.state = switch_charging.state = charging_allowed.state = discharging_allowed.state = true;
+  switch_force_bulk.state = switch_top_balance.state = switch_eoc_timer.state = requested_force_charge.state = false;
+  var_bms_counter = var_to_combine_bms_counter = 2; var_tb_status = "Off"; var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp; restart();
+  switch_rotation.state = true; tb_starts = 0;
+  bool manual_seen = false;
+  int partial = 0, full_days = 0, balances = 0, first_balance = 0, gap = 0, worst_gap = 0; float top_partial = 0, top_v = 0;
+  for (int d = 1; d <= 110; d++) {
+    one_day(0.012f); gap++;
+    if (day_soc >= 99.9f) { full_days++; worst_gap = std::max(worst_gap, gap); gap = 0; } else { partial++; top_partial = std::max(top_partial, day_soc); }
+    manual_seen |= charge_mode.state != "AUTO"; if (day_balance) { balances++; if (!first_balance) first_balance = d; } else top_v = std::max(top_v, day_cvl);
+  }
+  printf("      110 days: %d partial (up to %.1f%%), %d full (every %d days), %d Top Balance (the first on day %d)\n", partial, top_partial, full_days, worst_gap, balances, first_balance);
+  check("rotation: the numbers are set the first time", auto_soc_limit.state == 95 && rebulk_days.state == 10 && switch_auto_soc_limit.state);
+  check("rotation: a usual charge ends a little after 95%", top_partial >= 95 && top_partial < 98);
+  check("rotation: a full charge every 10 days", worst_gap <= 11 && full_days >= 9 && full_days <= 11);
+  check("rotation: a Top Balance every 90 days, with even cells", balances == 1 && first_balance >= 90 && first_balance <= 101 && var_tb_status == "Completed");
+  check("rotation: the higher voltage only in the Top Balance", top_v < 55.6f);
+  check("rotation: always AUTO without anything asked for by hand", !manual_seen);
+  check("rotation: status and target", rotation_status.state == "Normal: up to 95%" && charge_target_soc.state == 95);
+
+  tb_starts = 0; var_rotation_tb_last = my_time.timestamp - 20 * 86400; for (int d = 0; d < 9; d++) one_day(0.03f); 
+  check("rotation: uneven cells, but too soon for another Top Balance", tb_starts == 0);
+  var_rotation_tb_last = my_time.timestamp - 31 * 86400; var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400; one_day(0.03f);
+  check("rotation: uneven cells bring the Top Balance forward", tb_starts == 1 && day_balance);
+  tb_starts = 0; var_rotation_tb_last = 0; rotation_top_balance_days.state = 0; var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400; one_day(0.03f);
+  check("rotation: 0 days, no automatic Top Balance", tb_starts == 0 && day_soc >= 99.9f);
+  rotation_top_balance_days.state = 90;
+
+  var_all_full_timestamp = var_eoc_timestamp = my_time.timestamp - 11 * 86400; tb_starts = 0; one_day(0.012f, false); one_day(0.012f, false);
+  check("rotation: without a charger the full charge stays pending", var_rebulk_days_active && charge_target_soc.state == 100 && rotation_status.state == "Full charge" && tb_starts == 0);
+  one_day(0.012f);
+  check("rotation: and it is done when there is one", day_soc >= 99.9f && !var_rebulk_days_active && charge_target_soc.state == 95);
+
+  one_day(0.012f); const float usual = day_soc;
+  { /*FULL NOW*/ }
+  rotation(); const bool asked = charge_target_soc.state == 100 && rotation_status.state == "Full charge" && charge_mode.state == "MAN"; one_day(0.012f);
+  check("rotation: the button asks for a full charge, only one", usual < 98 && asked && day_soc >= 99.9f && charge_target_soc.state == 95 && charge_mode.state == "AUTO");
+  switch_top_balance.turn_on(); rotation();
+  check("rotation: MAN with a Top Balance started by hand", charge_mode.state == "MAN" && rotation_status.state == "Top Balance");
+  switch_top_balance.turn_off(); rotation();
+  check("rotation: and AUTO after it", charge_mode.state == "AUTO");
+
+  // Little current at 95%: the Cut-Off must not turn a usual charge into a full one
+  var_charge_status = "Cut-Off"; rotation();
+  check("rotation: no Cut-Off in a usual charge", var_charge_status == "Float");
+  switch_force_bulk.state = true; var_charge_status = "Cut-Off"; rotation();
+  check("rotation: Force Bulk is respected", var_charge_status == "Cut-Off" && charge_target_soc.state == 100);
+  switch_force_bulk.state = false;
+  switch_rotation.state = false; switch_auto_soc_limit.state = false; one_day(0.012f);
+  check("rotation: off, the usual full charge", day_soc >= 99.9f && rotation_status.state == "Full charge" && charge_mode.state == "MAN" && charge_target_soc.state == 100);
+  switch_auto_soc_limit.state = true; auto_soc_limit.state = 80; rotation();
+  check("rotation: off, with a limit set by hand", charge_mode.state == "MAN" && charge_target_soc.state == 80 && rotation_status.state == "Normal: up to 80%");
+
   return failures;
 }

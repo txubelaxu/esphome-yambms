@@ -13,6 +13,7 @@ MARKS = {
     "function_incidents": "last_incident:",
     "function_panel": "jk_rs485_web:",
     "function_overcurrent_relief": "limit_discharge",
+    "function_charge_rotation": "Charge Rotation Status",
 }
 
 

@@ -1,0 +1,220 @@
+# Updated : 2026.12.31
+# Version : 1.0.0
+# GitHub  : https://github.com/txubelaxu/esphome-yambms
+
+# YamBMS ( Yet another multi-BMS Merging Solution )
+
+# This YAML is free software: you can redistribute it and/or
+# modify it under the terms of the GNU General Public License
+# as published by the Free Software Foundation, either version 3
+# of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
+
+# [Etxea] Charge rotation: a partial charge every day, a full one from time to time, and a Top Balance now and then
+# See documents/README/Charge_rotation.md
+#
+# `function_charge_rotation: 'yes'` in `substitutions` loads it.
+# It has no charge logic of its own, it only decides when to use the one of YamBMS:
+#   Normal      : "Automatic SoC Limit", up to "Auto SoC Limit"
+#   Full charge : "Rebulk Days", which already ignores that limit until the battery is full
+#   Top Balance : its switch, turned on at the end of a full charge
+
+substitutions:
+  # Only for the first start. Then the numbers of Home Assistant are used
+  yambms_rotation_soc: '95'                      # (%) usual charge, 95 at most
+  yambms_rotation_full_days: '10'                # (days) from one full charge of every BMS to the next
+  yambms_rotation_top_balance_days: '90'         # (days) from one Top Balance to the next
+  # The Top Balance comes sooner if the cells end a full charge with a spread this much (V) above the
+  # one that the Top Balance accepts, but not before these days
+  yambms_rotation_uneven_v: '0.010'
+  yambms_rotation_top_balance_min_days: '30'
+
+globals:
+  - id: yambms${yambms_id}_var_rotation_ready    # The numbers were set once
+    type: bool
+    restore_value: true
+    initial_value: 'false'
+  - id: yambms${yambms_id}_var_rotation_first    # Start of the count while no Top Balance is known
+    type: time_t
+    restore_value: true
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_rotation_tb_last  # Last Top Balance completed, by hand or not
+    type: time_t
+    restore_value: true
+    initial_value: '0'
+  - id: yambms${yambms_id}_var_rotation_asked    # The full charge was asked for with the button
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: yambms${yambms_id}_var_rotation_balancing  # The Top Balance was started by the rotation
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+switch:
+  - platform: template
+    name: "Charge Rotation"
+    id: yambms${yambms_id}_switch_rotation
+    device_id: yambms_yambms${yambms_id}
+    icon: mdi:calendar-sync
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    entity_category: config
+    on_turn_off:
+      - switch.turn_off: yambms${yambms_id}_switch_auto_soc_limit
+
+button:
+  # Without waiting for the days. It stays pending until every BMS is full or the ESP32 restarts
+  - platform: template
+    name: "Full Charge Now"
+    id: yambms${yambms_id}_button_full_charge
+    device_id: yambms_yambms${yambms_id}
+    icon: mdi:battery-arrow-up
+    entity_category: config
+    on_press:
+      - lambda: |-
+          // FULL CHARGE NOW
+          id(yambms${yambms_id}_var_rebulk_days_active) = id(yambms${yambms_id}_var_rotation_asked) = id(yambms${yambms_id}_rebulk_days).state > 0;
+
+number:
+  # 0 : no automatic Top Balance
+  - platform: template
+    name: "Top Balance Days"
+    id: yambms${yambms_id}_rotation_top_balance_days
+    device_id: yambms_yambms${yambms_id}
+    step: 1
+    min_value: 0
+    max_value: 365
+    restore_value: true
+    mode: box
+    initial_value: ${yambms_rotation_top_balance_days}
+    unit_of_measurement: days
+    icon: mdi:calendar-refresh
+    optimistic: true
+    entity_category: config
+
+sensor:
+  # For an energy manager: it should not buy energy above this SoC
+  - platform: template
+    id: yambms${yambms_id}_charge_target_soc
+    device_id: yambms_yambms${yambms_id}
+    name: "Charge Target SoC"
+    update_interval: never
+    unit_of_measurement: '%'
+    icon: mdi:battery-check
+    accuracy_decimals: 0
+  - platform: template
+    id: yambms${yambms_id}_days_to_top_balance
+    device_id: yambms_yambms${yambms_id}
+    name: "Days To Top Balance"
+    update_interval: never
+    unit_of_measurement: d
+    icon: mdi:calendar-clock
+    accuracy_decimals: 0
+
+text_sensor:
+  # AUTO : the rotation decides. MAN : it is off, or something asked for by hand is going on
+  - platform: template
+    id: yambms${yambms_id}_charge_mode
+    device_id: yambms_yambms${yambms_id}
+    name: "Charge Mode"
+    icon: mdi:alpha-a-circle-outline
+    update_interval: never
+  - platform: template
+    id: yambms${yambms_id}_rotation_status
+    device_id: yambms_yambms${yambms_id}
+    name: "Charge Rotation Status"
+    icon: mdi:calendar-sync
+    update_interval: never
+
+interval:
+  - interval: 10s
+    then:
+      - lambda: |-
+          // CHARGE ROTATION
+          const bool on = id(yambms${yambms_id}_switch_rotation).state;
+          const uint32_t ms_now = millis();
+          const auto now = id(my_time).utcnow();
+          const bool clock = now.is_valid();
+          auto &tb_last = id(yambms${yambms_id}_var_rotation_tb_last);
+          auto &first = id(yambms${yambms_id}_var_rotation_first);
+
+          // A Top Balance completed, also one started by hand
+          static bool was_completed = false;
+          const bool completed = id(yambms${yambms_id}_var_tb_status) == "Completed";
+          if (completed && !was_completed && clock) tb_last = now.timestamp;
+          if (clock || !completed) was_completed = completed;
+          if (clock && first <= 0) first = now.timestamp;
+
+          if (on && !id(yambms${yambms_id}_var_rotation_ready))
+          {
+            id(yambms${yambms_id}_auto_soc_limit).make_call().set_value(${yambms_rotation_soc}).perform();
+            id(yambms${yambms_id}_rebulk_days).make_call().set_value(${yambms_rotation_full_days}).perform();
+            id(yambms${yambms_id}_var_rotation_ready) = true;
+          }
+          if (on && !id(yambms${yambms_id}_switch_auto_soc_limit).state) id(yambms${yambms_id}_switch_auto_soc_limit).turn_on();
+
+          auto &status = id(yambms${yambms_id}_var_charge_status);
+          const bool balancing = id(yambms${yambms_id}_switch_top_balance).state;
+          const bool full = balancing || id(yambms${yambms_id}_var_rebulk_days_active) || id(yambms${yambms_id}_switch_force_bulk).state;
+
+          // With little current the Cut-Off can start before the SoC limit is seen: a usual charge ends there
+          if (on && !full && status == "Cut-Off")
+          {
+            id(yambms${yambms_id}_script_stop_timers).execute();
+            status = "Float";
+          }
+
+          // Days from the last Top Balance
+          const float every = id(yambms${yambms_id}_rotation_top_balance_days).state;
+          const float days = clock ? (now.timestamp - std::max(tb_last, first)) / 86400.0f : NAN;
+
+          // End of a full charge: every BMS up and with little current for 5 minutes. Before that, the
+          // voltages of the cells say little about their balance
+          static float uneven = 0;       // Average of the cell spread above the one accepted
+          static uint32_t ms_try = 0;    // One try per charge: without a charger the Top Balance stops alone
+          static bool tried = false;
+          const bool at_the_end = (status == "Cut-Off") && (id(yambms${yambms_id}_var_tb_lowest_max_cell) >= (float) ${yambms_top_balance_hold_v}) &&
+                                  (id(yambms${yambms_id}_var_tb_highest_current) <= id(yambms${yambms_id}_top_balance_residual_current).state);
+          if (at_the_end) uneven += (id(yambms${yambms_id}_var_tb_unbalance) - uneven) * 0.1f;
+          else if (!balancing) uneven = 0;
+          if (tried && (ms_now - ms_try >= 72000000UL)) tried = false;   // 20 h
+
+          if (on && full && !balancing && !tried && at_the_end && clock && (every > 0) && (id(yambms${yambms_id}_var_abs_ms_held) >= 300000))
+          {
+            const bool long_ago = days >= every;
+            const bool needed = (uneven >= ${yambms_rotation_uneven_v}) && (now.timestamp - tb_last >= ${yambms_rotation_top_balance_min_days} * 86400LL);
+            if (long_ago || needed)
+            {
+              ESP_LOGI("yambms", "Top Balance started: %s", long_ago ? "the days have passed" : "the cells are uneven");
+              tried = true;
+              ms_try = ms_now;
+              id(yambms${yambms_id}_var_rotation_balancing) = true;
+              id(yambms${yambms_id}_switch_top_balance).turn_on();
+            }
+          }
+
+          // What it is doing, sent only when it changes
+          const bool balancing_now = id(yambms${yambms_id}_switch_top_balance).state;
+          if (!id(yambms${yambms_id}_var_rebulk_days_active)) id(yambms${yambms_id}_var_rotation_asked) = false;
+          if (!balancing_now) id(yambms${yambms_id}_var_rotation_balancing) = false;
+          const bool manual = !on || id(yambms${yambms_id}_switch_force_bulk).state || id(yambms${yambms_id}_var_rotation_asked) ||
+                              (balancing_now && !id(yambms${yambms_id}_var_rotation_balancing));
+          const std::string mode = manual ? "MAN" : "AUTO";
+          if (id(yambms${yambms_id}_charge_mode).state != mode) id(yambms${yambms_id}_charge_mode).publish_state(mode);
+          const float target = (id(yambms${yambms_id}_switch_auto_soc_limit).state && !full && !balancing_now) ? id(yambms${yambms_id}_auto_soc_limit).state : 100.0f;
+          if (id(yambms${yambms_id}_charge_target_soc).state != target) id(yambms${yambms_id}_charge_target_soc).publish_state(target);
+          const float left = (on && every > 0) ? std::max(0.0f, ceilf(every - days)) : NAN;
+          const float left_shown = id(yambms${yambms_id}_days_to_top_balance).state;
+          if ((std::isnan(left) != std::isnan(left_shown)) || (!std::isnan(left) && left != left_shown)) id(yambms${yambms_id}_days_to_top_balance).publish_state(left);
+          const std::string text = balancing_now ? "Top Balance"
+            : (target >= 100) ? "Full charge"
+            : "Normal: up to " + std::to_string((int) target) + "%";
+          if (id(yambms${yambms_id}_rotation_status).state != text) id(yambms${yambms_id}_rotation_status).publish_state(text);
