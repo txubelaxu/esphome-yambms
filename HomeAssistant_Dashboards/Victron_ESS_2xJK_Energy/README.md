@@ -20,6 +20,14 @@ It is shared as an example: it was built for one specific system, so you will ne
 | **Devices** | MultiPlus cluster, MPPT, YamBMS, Lynx Shunt, alerts |
 | **MultiPlus 0 / 3, JK-BMS 1 / 2** | Per-device sub-views |
 
+### Analytics
+
+![Analytics view, with sample data](analytics.png)
+
+### Savings
+
+![Savings view, with sample data](savings.png)
+
 ## Requirements
 
 Custom cards (HACS):

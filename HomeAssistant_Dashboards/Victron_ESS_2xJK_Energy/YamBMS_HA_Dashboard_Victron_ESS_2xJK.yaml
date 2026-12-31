@@ -4105,7 +4105,7 @@ views:
         styles:
           card:
           - --tile-color: '#f5a623'
-        label: '[[[ return "JK 1, against the expected share" ]]]'
+        label: '[[[ return "JK 1 vs expected" ]]]'
         state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : (v > 0 ? "+" : "") + v.toFixed(1) + " pp" ]]]'
       grid_options:
         columns: full
@@ -4653,6 +4653,7 @@ views:
         colorize_states: true
       yaxis:
       - id: mon
+        min: ~0
         decimals: 0
         apex_config:
           title:
