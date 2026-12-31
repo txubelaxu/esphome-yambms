@@ -49,7 +49,7 @@ esphome:
     build_flags:
       - -Dpadsbank0_hw=pads_bank0_hw
 
-rp2040:
+rp2:
   board: rpipico
   framework:
     platform_version: https://github.com/maxgerhardt/platform-raspberrypi.git

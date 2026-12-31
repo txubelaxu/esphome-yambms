@@ -184,6 +184,7 @@ packages:
   # +------------------------------------------------------------------------------+
 
   # Import at least one BMS or Shunt, with the `bms_modbus_*` / `shunt_modbus_*` packages.
+  # Until you add one, ESPHome rejects this file: "[send_wait_time] is an invalid option for [modbus]".
   # The `bms_id` / `shunt_id` must match the ones of the YamBMS node, they set the Modbus server addresses.
 
   # >>> Copy your BMS / Balancer / Shunt packages here

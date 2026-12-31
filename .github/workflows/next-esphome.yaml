@@ -1,0 +1,25 @@
+---
+name: Next ESPHome
+
+on:  # yamllint disable-line rule:truthy
+  schedule:
+    # Every Monday, with the development version: shows what the next release will break, weeks before it is out
+    - cron: "30 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install the development version of ESPHome
+        run: pip install https://github.com/esphome/esphome/archive/dev.zip && esphome version
+      - name: Validate the configurations and build the JK-PB one
+        run: sh tests/check_configs.sh --build

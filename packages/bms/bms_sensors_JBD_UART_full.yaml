@@ -93,7 +93,7 @@ switch:
 sensor:
   - platform: jbd_bms
     jbd_bms_id: jbd_bms${bms_id}
-    battery_strings:
+    cell_count:
       device_id: bms_${bms_id}
       name: "battery strings"
     current:

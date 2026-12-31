@@ -18,6 +18,7 @@ cp -r packages pkg/
 git -C pkg add -f .
 git -C pkg -c user.name=test -c user.email=test@localhost commit -qm test
 git -C pkg tag "$ref"
+git -C pkg branch -f test-main && git -C pkg symbolic-ref HEAD refs/heads/test-main && git -C pkg branch -f main
 # Added to the ones already set, so that a component commit not published yet can come from a local copy
 n=${GIT_CONFIG_COUNT:-0}
 export GIT_CONFIG_COUNT=$((n + 1)) "GIT_CONFIG_KEY_$n=url.file://$work/pkg.insteadOf" "GIT_CONFIG_VALUE_$n=$url"
@@ -32,8 +33,15 @@ for name in $(grep -rhoE '!secret \w+' --include='*.yaml' . | cut -d' ' -f2 | so
   esac
 done > secrets.yaml
 
+# The Modbus server example is a template: it is only valid once a BMS is added
+server=YamBMS_Remote_Packages_modbus_server_example.yaml
+awk '{ print } /# Import at least one BMS or Shunt/ {
+  print "      - path: packages/bms/bms_modbus_JK_UART_4G-GPS_full.yaml"
+  print "        vars: { bms_id: \"1\", bms_name: BMS 1, bms_uart_id: uart_esp_2, bms_cell_max_cycles: \"6000.0\", bms_status_led_id: esp_light }"
+}' "$server" > "$server.tmp" && mv "$server.tmp" "$server"
+
 status=0
-for f in "$etxea" YamBMS_LP_DEMO.yaml YamBMS_LP_PVbrain2.yaml YamBMS_Local_Packages_example.yaml; do
+for f in "$etxea" YamBMS_LP_DEMO.yaml YamBMS_LP_PVbrain2.yaml YamBMS_Local_Packages_example.yaml "$server"; do
   if esphome -q config "$f" > "$f.log" 2>&1; then
     echo "ok      $f"
   else
