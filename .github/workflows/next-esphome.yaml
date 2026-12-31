@@ -23,3 +23,5 @@ jobs:
         run: pip install https://github.com/esphome/esphome/archive/dev.zip && esphome version
       - name: Validate the configurations and build the JK-PB one
         run: sh tests/check_configs.sh --build
+      - name: Validate every board, every example and every BMS on a Modbus server node
+        run: python3 -I tests/check_all.py

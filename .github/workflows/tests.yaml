@@ -8,12 +8,14 @@ on:  # yamllint disable-line rule:truthy
     paths:
       - "packages/**"
       - "tests/**"
+      - "examples/**"
       - "YamBMS_*.yaml"
       - ".github/workflows/tests.yaml"
   pull_request:
     paths:
       - "packages/**"
       - "tests/**"
+      - "examples/**"
       - "YamBMS_*.yaml"
       - ".github/workflows/tests.yaml"
   workflow_dispatch:
@@ -42,3 +44,16 @@ jobs:
         run: pip install "esphome>=2026.12.0"
       - name: Validate the configurations and build the JK-PB one
         run: sh tests/check_configs.sh --build
+
+  all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: pip install "esphome>=2026.12.0"
+      - name: Validate every board, every example and every BMS on a Modbus server node
+        run: python3 -I tests/check_all.py
