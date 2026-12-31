@@ -24,6 +24,9 @@ With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphom
 - The contactor and short circuit alarms reach the inverters that only read `0x359` or PYLON RS485, and there are no false alarms from a BMS without data. Both come from YamBMS.
 - No package for JK over RS485 sends the password or the setup passcode of the BMS to Home Assistant. If you had those two sensors, they stay as unavailable: delete them.
 
+**From YamBMS**
+- Up to date with [YamBMS 1.8.2](documents/README/changelog/Changelog.md) as released on 31 December 2026. Its last two changes: [Fake Equalizing](documents/README/changelog/Changelog_Fake_Equalizing.md) follows the balancing rule of the BMS (it could hold the end of the charge), and the Auto CCL has an optional limit on how fast it rises after a cut (`auto_ccl_max_increase_rate`, off by default). A JK over RS485 gives its real balancing state, so the first one does not change it.
+
 **Different from before, without changing your configuration**
 - With the `full` package, Home Assistant gets fewer values from each JK-PB: current, voltage and power once per second at most, except big jumps, and the numbers of the cells every 5 s. YamBMS and the inverter still use every reading. [How to change it](documents/README/JK_watch.md#short-reads).
 - A BMS that is on the bus but not in the YAML is asked every 30 s, not all the time.
