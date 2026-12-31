@@ -1,4 +1,4 @@
-# Updated : 2026.12.25
+# Updated : 2026.12.31
 # Version : 1.3.7
 # GitHub  : https://github.com/txubelaxu/esphome-jk-bms
 
@@ -268,18 +268,14 @@ text_sensor:
     info_device_name:
       device_id: bms_${bms_id}
       name: "info device name"
-    info_device_password:
-      device_id: bms_${bms_id}
-      name: "info device password"
+    # [Etxea] info_device_password is not published : access code of the BMS app
     network_nodes_available:
       device_id: bms_${bms_id}
       name: "network nodes available"
     info_device_serial_number:
       device_id: bms_${bms_id}
       name: "info device serial number"
-    info_device_setup_passcode:
-      device_id: bms_${bms_id}
-      name: "info device setup passcode"
+    # [Etxea] info_device_setup_passcode is not published : access code of the BMS app
 
 number:
   - platform: jk_rs485_bms

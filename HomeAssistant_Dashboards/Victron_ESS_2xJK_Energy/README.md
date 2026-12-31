@@ -4,13 +4,15 @@ A Home Assistant dashboard for a home battery built with **YamBMS** (2× JK-BMS 
 **Victron ESS** (MultiPlus-II cluster, Cerbo GX, Lynx Shunt, MPPT), with Spanish **PVPC** hourly prices
 and a price-driven charge optimizer.
 
+![Live view, with sample data](live.png)
+
 It is shared as an example: it was built for one specific system, so you will need to adapt entity IDs.
 
 ## Views
 
 | View | What it shows |
 |---|---|
-| **Live** | Battery ring (colour follows the battery: blue = charging from grid, orange = charging from solar, green = discharging), current operating mode headline, KPIs, an animated **power-flow diagram** (grid → MultiPlus units → DC bus ← solar, Lynx, YamBMS, both JK packs; solar share is mixed into the DC-bus dots), AC/DC load-sharing bars, animated JK pack cards, PVPC price chart with plan bands and icons |
+| **Live** | Battery ring (colour follows the battery: blue = charging from grid, orange = charging from solar, green = discharging), current operating mode headline, KPIs, an animated **power-flow diagram** (grid → MultiPlus units → DC bus ← solar, Lynx, YamBMS, both JK packs; solar share is mixed into the DC-bus dots), AC/DC load-sharing bars, animated JK pack cards with the current of the last 2 minutes, PVPC price chart with plan bands and icons |
 | **History** | Power, SOC and price charts, daily/monthly energy, solar and consumption forecasts |
 | **Settings** | Optimizer settings (cheap/expensive price ratio, reserve, SOC targets, battery round-trip efficiency, export, resilience mode) with − / + controls |
 | **Devices** | MultiPlus cluster, MPPT, YamBMS, Lynx Shunt, alerts |

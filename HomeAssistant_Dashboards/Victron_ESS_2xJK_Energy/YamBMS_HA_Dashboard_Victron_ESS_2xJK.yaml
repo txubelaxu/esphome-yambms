@@ -1,5 +1,5 @@
-# Updated : 2026.12.30
-# Version : 1.0
+# Updated : 2026.12.31
+# Version : 1.1
 # GitHub  : https://github.com/txubelaxu/esphome-yambms
 
 # YamBMS + Victron ESS energy dashboard (2x JK-BMS, MultiPlus-II cluster, PVPC prices)
@@ -126,11 +126,19 @@ views:
               ]]]
         mode: |-
           [[[
+            const __S = window.__becS || (window.__becS = {});
+          // Smooth figures in the browser (exponential average, ~3 s) with a dead band; a big jump goes straight through
+          const sm = (id, raw) => { if (raw === null || raw === undefined || isNaN(raw)) return raw; const u = states[id]?.attributes?.unit_of_measurement || '', t = Date.now()/1000;
+            const db = u === 'W' ? Math.max(20, Math.abs(raw)*0.015) : u === 'A' ? 0.5 : u === 'V' ? 0.02 : 0, snap = u === 'W' ? Math.max(400, Math.abs(raw)*0.3) : u === 'A' ? 8 : u === 'V' ? 0.4 : 0;
+            let e = __S[id];
+            if (!e || !snap || t - e.t > 30) { e = __S[id] = {v: raw, s: raw, t}; }
+            else if (t - e.t > 0.05) { const a = Math.abs(raw - e.v) > snap ? 1 : 1 - Math.exp(-(t - e.t)/3); e.v += (raw - e.v)*a; e.t = t; if (a === 1 || Math.abs(e.v - e.s) >= db) e.s = e.v; }
+            return e.s; };
                 const _age = ids => Math.min(...ids.map(id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; }));
                 const gxAge = _age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = _age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power']), mbAge = _age(['sensor.victron_system_battery_power_2', 'sensor.victron_battery_voltage']);
                 const gxOK = gxAge <= 120, espOK = espAge <= 120, mbOK = mbAge <= 120;
                 const GX = ['sensor.et112_power', 'sensor.gx_pv_power', 'sensor.gx_battery_power', 'sensor.gx_consumption_l1'];
-                const n = id => (GX.includes(id) && !gxOK) || (id==='number.victron_settings_ess_batterylife_minimumsoc' && !mbOK) || (id==='sensor.yambms_1_battery_soc' && !espOK) ? NaN : parseFloat(states[id]?.state);
+                const n = id => (GX.includes(id) && !gxOK) || (id==='number.victron_settings_ess_batterylife_minimumsoc' && !mbOK) || (id==='sensor.yambms_1_battery_soc' && !espOK) ? NaN : sm(id, parseFloat(states[id]?.state));
                 const on = id => states[id]?.state === 'on';
                 const batt = n('sensor.gx_battery_power'), grid = n('sensor.et112_power'), solar = n('sensor.gx_pv_power');
                 const mn = n('number.victron_settings_ess_batterylife_minimumsoc'), res = n('input_number.soc_min_reserve'), soc = n('sensor.yambms_1_battery_soc'), sp = gxOK ? parseFloat(states['number.victron_settings_ess_acpowersetpoint']?.state) : NaN, buy = sp > 1000;
@@ -163,7 +171,7 @@ views:
                 const gxOK = gxAge <= 120, espOK = espAge <= 120, mbOK = mbAge <= 120;
                 const GX = ['sensor.et112_power', 'sensor.gx_pv_power', 'sensor.gx_battery_power', 'sensor.gx_consumption_l1'];
                 const n = id => (GX.includes(id) && !gxOK) ? NaN : parseFloat(states[id]?.state);
-                const f = v => isNaN(v) ? 'N/A' : (Math.abs(v)>=1000 ? (v/1000).toFixed(2).replace('.',',')+' kW' : Math.round(v)+' W');
+                const f = v => isNaN(v) ? 'N/A' : (Math.abs(v)>=1000 ? (v/1000).toFixed(2)+' kW' : Math.round(v)+' W');
                 const p = n('sensor.esios_updated_pvpc'); const r = parseFloat(states['sensor.esios_updated_pvpc']?.attributes?.price_ratio);
                 const pc = isNaN(r) ? 'var(--primary-text-color)' : r <= 0.3 ? '#3fb950' : r >= 0.8 ? '#e5534b' : '#f5a623';
                 const batt = n('sensor.gx_battery_power');
@@ -184,9 +192,9 @@ views:
                   ${k('Solar', f(n('sensor.gx_pv_power')), '#f5a623', 'mdi:solar-power', 'sensor.gx_pv_power')}
                   ${k(batt>=0?'Battery ↑':'Battery ↓', f(batt), '#2bb3a3', batt>=0?'mdi:battery-arrow-up':'mdi:battery-arrow-down', 'sensor.gx_battery_power')}
                   ${(() => { const tb = parseFloat(states['sensor.yambms_temperature']?.state); const tc = isNaN(tb) ? 'var(--secondary-text-color)' : (tb < 5 || tb > 40) ? '#e5534b' : (tb < 10 || tb > 35) ? '#f5a623' : '#3fb950';
-                    return k('Batt. temperature', isNaN(tb) ? 'N/A' : tb.toFixed(1).replace('.',',') + ' °C', tc, 'mdi:thermometer', 'sensor.yambms_temperature'); })()}
+                    return k('Batt. temperature', isNaN(tb) ? 'N/A' : tb.toFixed(1) + ' °C', tc, 'mdi:thermometer', 'sensor.yambms_temperature'); })()}
                   ${k('House', f(n('sensor.gx_consumption_l1')), '#8e7cc3', 'mdi:home-lightning-bolt', 'sensor.gx_consumption_l1')}
-                  ${k('Price', isNaN(p)?'—':p.toFixed(3).replace('.',',')+' €', pc, 'mdi:currency-eur', 'sensor.esios_updated_pvpc')}
+                  ${k('Price', isNaN(p)?'—':p.toFixed(3)+' €', pc, 'mdi:currency-eur', 'sensor.esios_updated_pvpc')}
                 </div></div>`;
               ]]]
         foot: |-
@@ -306,23 +314,33 @@ views:
       custom_fields:
         diagram: |-
           [[[
+          const __S = window.__becS || (window.__becS = {});
+          // Smooth figures in the browser (exponential average, ~3 s) with a dead band; a big jump goes straight through
+          const sm = (id, raw) => { if (raw === null || raw === undefined || isNaN(raw)) return raw; const u = states[id]?.attributes?.unit_of_measurement || '', t = Date.now()/1000;
+            const db = u === 'W' ? Math.max(20, Math.abs(raw)*0.015) : u === 'A' ? 0.5 : u === 'V' ? 0.02 : 0, snap = u === 'W' ? Math.max(400, Math.abs(raw)*0.3) : u === 'A' ? 8 : u === 'V' ? 0.4 : 0;
+            let e = __S[id];
+            if (!e || !snap || t - e.t > 30) { e = __S[id] = {v: raw, s: raw, t}; }
+            else if (t - e.t > 0.05) { const a = Math.abs(raw - e.v) > snap ? 1 : 1 - Math.exp(-(t - e.t)/3); e.v += (raw - e.v)*a; e.t = t; if (a === 1 || Math.abs(e.v - e.s) >= db) e.s = e.v; }
+            return e.s; };
           const n0 = id => { const v = parseFloat(states[id]?.state); return isNaN(v) ? null : v; };
           const age = ids => Math.min(...ids.map(id => { const t = states[id]?.last_updated; return t ? (Date.now() - new Date(t).getTime())/1000 : 1e9; }));
           const gxAge = age(['sensor.et112_power', 'sensor.gx_battery_power']), espAge = age(['sensor.yambms_1_power', 'sensor.jk_bms_1_battery_power', 'sensor.jk_bms_2_battery_power']);
           const gxOK = gxAge <= 120, espOK = espAge <= 120;
           const n = id => gxOK ? n0(id) : null;
           const ne = id => espOK ? n0(id) : null;
+          const ns = id => sm(id, n(id)), nes = id => sm(id, ne(id));
           const mins = a => a >= 1e8 ? '' : ' (' + Math.round(a/60) + ' min)';
-          const stale = (gxOK ? '' : `<text x="215" y="14" class="sh" style="fill:#e5534b">Victron: no data${mins(gxAge)}</text>`) + (espOK ? '' : `<text x="215" y="${gxOK?14:26}" class="sh" style="fill:#e5534b">YamBMS/JK: no data${mins(espAge)}</text>`);
-          const G=n('sensor.et112_power'), S=n('sensor.gx_pv_power'), B=n('sensor.gx_battery_power'), C=n('sensor.gx_critical_loads_l1'), O=n('sensor.gx_ac_loads_l1');
-          const VIN=n('sensor.multiplus_cluster_ac_in_voltage_l1'), VOUT=n('sensor.multiplus_cluster_ac_out_voltage_l1'), VG=n('sensor.et112_voltage'), FG=n0('sensor.et112_frequency');
-          const fv = v => v===null ? 'N/A' : v.toFixed(1).replace('.',',')+' V';
-          const J1=ne('sensor.jk_bms_1_battery_power'), J2=ne('sensor.jk_bms_2_battery_power'), J1S=ne('sensor.jk_bms_1_battery_soc'), J2S=ne('sensor.jk_bms_2_battery_soc'), J1A=ne('sensor.jk_bms_1_battery_current'), J2A=ne('sensor.jk_bms_2_battery_current'), J1V=ne('sensor.jk_bms_1_battery_voltage'), J2V=ne('sensor.jk_bms_2_battery_voltage');
-          const I0=n('sensor.cerbo_gx_mqtt_m0_ac_in'), I3=n('sensor.cerbo_gx_mqtt_m3_ac_in'), O0=n('sensor.cerbo_gx_mqtt_m0_ac_out'), O3=n('sensor.cerbo_gx_mqtt_m3_ac_out'), SOC=ne('sensor.yambms_1_battery_soc'), PR=n0('sensor.esios_updated_pvpc');
-          const f = v => v===null ? 'N/A' : (Math.abs(v)>=1000 ? (v/1000).toFixed(2).replace('.',',')+' kW' : Math.round(v)+' W');
+          const stale = (gxOK ? '' : `<text x="80" y="-30" class="sh" style="fill:#e5534b">Victron: no data${mins(gxAge)}</text>`) + (espOK ? '' : `<text x="80" y="${gxOK?-30:-18}" class="sh" style="fill:#e5534b">YamBMS/JK: no data${mins(espAge)}</text>`);
+          const G=ns('sensor.et112_power'), S=ns('sensor.gx_pv_power'), B=ns('sensor.gx_battery_power'), C=ns('sensor.gx_critical_loads_l1'), O=ns('sensor.gx_ac_loads_l1');
+          const VIN=ns('sensor.multiplus_cluster_ac_in_voltage_l1'), VOUT=ns('sensor.multiplus_cluster_ac_out_voltage_l1'), VG=ns('sensor.et112_voltage'), FG=n0('sensor.et112_frequency');
+          const fv = v => v===null ? 'N/A' : v.toFixed(1)+' V';
+          const J1=nes('sensor.jk_bms_1_battery_power'), J2=nes('sensor.jk_bms_2_battery_power'), J1S=ne('sensor.jk_bms_1_battery_soc'), J2S=ne('sensor.jk_bms_2_battery_soc'), J1A=nes('sensor.jk_bms_1_battery_current'), J2A=nes('sensor.jk_bms_2_battery_current'), J1V=nes('sensor.jk_bms_1_battery_voltage'), J2V=nes('sensor.jk_bms_2_battery_voltage');
+          const I0=ns('sensor.cerbo_gx_mqtt_m0_ac_in'), I3=ns('sensor.cerbo_gx_mqtt_m3_ac_in'), O0=ns('sensor.cerbo_gx_mqtt_m0_ac_out'), O3=ns('sensor.cerbo_gx_mqtt_m3_ac_out'), SOC=ne('sensor.yambms_1_battery_soc'), PR=n0('sensor.esios_updated_pvpc');
+          const f = v => v===null ? 'N/A' : (Math.abs(v)>=1000 ? (v/1000).toFixed(2)+' kW' : Math.round(v)+' W');
           const fs = v => v===null ? 'N/A' : (v>0?'+':'') + f(v);
           const sum = (...a) => a.some(x=>x===null) ? null : a.reduce((p,c)=>p+c,0);
           const D0 = sum(I0, O0===null?null:-O0), D3 = sum(I3, O3===null?null:-O3);
+          // Real DC to/from the Multis = what the Lynx measures less the solar (balance of the bus), shared per unit
           const MDC = (B===null || S===null) ? null : B - S;
           const W0 = (D0===null || D3===null || I0===null || I3===null || O0===null || O3===null) ? null
             : (D0*D3 >= 0 && Math.abs(D0+D3) > 200) ? D0/(D0+D3)
@@ -332,9 +350,11 @@ views:
           const line = (d, v, c, base, mix) => {
             let o = `<path d="${d}" class="${base || 'bg'}"/>`;
             if (v===null || Math.abs(v) < 15) return o;
-            const a = Math.abs(v), k = Math.min(1, Math.pow(a/6000, 0.5)), ks = Math.max(0, Math.min(1, Math.log10(a/15) / Math.log10(6000/15)));
+            // width ∝ √(P/6 kW); speed ∝ log(P)
+            const a = Math.abs(v), k = Math.round(Math.min(1, Math.pow(a/6000, 0.5))*16)/16, ks = Math.round(Math.max(0, Math.min(1, Math.log10(a/15) / Math.log10(6000/15)))*16)/16;
             const w = 1.3 + 7.7*k, dash = 0.1, gap = 4 + w*1.4, per = dash + gap, speed = 5 + 55*ks;
             const dir = v>=0?'normal':'reverse';
+            // mix: a fraction mix.f of the dots in the colour mix.c (such as solar inside the battery flow)
             const N = 10, ns = mix ? Math.max(0, Math.min(N, Math.round(mix.f * N))) : 0;
             if (ns === 0 || ns === N) {
               const cc = ns === N ? mix.c : c, durN = 2*per/speed, dur = durN.toFixed(2), delay = (-((Date.now()/1000) % durN)).toFixed(3);
@@ -344,6 +364,7 @@ views:
             const pat = want => { const out = []; let lead = 0;
               for (let i = 0; i < N; i++) { if (isS(i) === want) out.push(dash, gap); else if (out.length) out[out.length-1] += per; else lead += per; }
               if (lead) out[out.length-1] += lead; return { arr: out.map(x => x.toFixed(1)).join(' '), off: lead }; };
+            // same path and speed for both colours; the offset of the second one goes in the time of the animation
             const durN = N*per/speed, dur = durN.toFixed(2), now = Date.now()/1000;
             return o + [[false, c], [true, mix.c]].map(([want, cc]) => { const p = pat(want), sh = (v>=0 ? 1 : -1) * p.off / speed;
               const delay = (-((((now + sh) % durN) + durN) % durN)).toFixed(3);
@@ -353,7 +374,7 @@ views:
             return `<clipPath id="${id}"><circle cx="${x}" cy="${y}" r="${ri}"/></clipPath><rect x="${x-ri}" y="${y+ri-h}" width="${2*ri}" height="${h}" clip-path="url(#${id})" style="fill:${c};opacity:.22"/><line x1="${x-ri}" x2="${x+ri}" y1="${y+ri-h}" y2="${y+ri-h}" clip-path="url(#${id})" style="stroke:${c};stroke-width:1.2;opacity:.55"/>`; };
           const ICONS = {"mdi:transmission-tower": "M8.28,5.45L6.5,4.55L7.76,2H16.23L17.5,4.55L15.72,5.44L15,4H9L8.28,5.45M18.62,8H14.09L13.3,5H10.7L9.91,8H5.38L4.1,10.55L5.89,11.44L6.62,10H17.38L18.1,11.45L19.89,10.56L18.62,8M17.77,22H15.7L15.46,21.1L12,15.9L8.53,21.1L8.3,22H6.23L9.12,11H11.19L10.83,12.35L12,14.1L13.16,12.35L12.81,11H14.88L17.77,22M11.4,15L10.5,13.65L9.32,18.13L11.4,15M14.68,18.12L13.5,13.64L12.6,15L14.68,18.12Z", "mdi:power-plug": "M16,7V3H14V7H10V3H8V7H8C7,7 6,8 6,9V14.5L9.5,18V21H14.5V18L18,14.5V9C18,8 17,7 16,7Z", "mdi:shield-home": "M11,13H13V16H16V11H18L12,6L6,11H8V16H11V13M12,1L21,5V11C21,16.55 17.16,21.74 12,23C6.84,21.74 3,16.55 3,11V5L12,1Z", "mdi:battery-high": "M16 20H8V6H16M16.67 4H15V2H9V4H7.33C6.6 4 6 4.6 6 5.33V20.67C6 21.4 6.6 22 7.33 22H16.67C17.41 22 18 21.41 18 20.67V5.33C18 4.6 17.4 4 16.67 4M15 16H9V19H15V16M15 7H9V10H15V7M15 11.5H9V14.5H15V11.5Z", "mdi:solar-power": "M11.45,2V5.55L15,3.77L11.45,2M10.45,8L8,10.46L11.75,11.71L10.45,8M2,11.45L3.77,15L5.55,11.45H2M10,2H2V10C2.57,10.17 3.17,10.25 3.77,10.25C7.35,10.26 10.26,7.35 10.27,3.75C10.26,3.16 10.17,2.57 10,2M17,22V16H14L19,7V13H22L17,22Z"};
           const vip = (xd, w, y, h, V, I, P, col) => { const st = h >= 40 ? 12.5 : 10.5, y0 = y + (h - 2*st)/2 + 3, xc = xd + w/2;
-            const fV = V===null ? 'N/A' : V.toFixed(2).replace('.',',') + ' V', fI = I===null ? 'N/A' : (I>0?'+':'') + I.toFixed(1).replace('.',',') + ' A', fP = P===null ? 'N/A' : (P>0?'+':'') + (Math.abs(P)>=1000 ? (P/1000).toFixed(2).replace('.',',') + ' kW' : Math.round(P) + ' W');
+            const fV = V===null ? 'N/A' : V.toFixed(2) + ' V', fI = I===null ? 'N/A' : (I>0?'+':'') + I.toFixed(1) + ' A', fP = P===null ? 'N/A' : (P>0?'+':'') + (Math.abs(P)>=1000 ? (P/1000).toFixed(2) + ' kW' : Math.round(P) + ' W');
             return `<line x1="${xd}" x2="${xd}" y1="${y+6}" y2="${y+h-6}" style="stroke:${col};stroke-width:1;opacity:.45"/>
             <text x="${xc}" y="${y0}" class="vp">${fV}</text><text x="${xc}" y="${y0+st}" class="vp">${fI}</text><text x="${xc}" y="${y0+2*st}" class="vp">${fP}</text>`; };
           const col3 = (xd, w, y, h, L, col) => { const st = h >= 40 ? 12.5 : 10.5, y0 = y + (h - 2*st)/2 + 3, xc = xd + w/2;
@@ -384,14 +405,14 @@ views:
             <g clip-path="url(#${id}b)">${cells}${shine}
             <rect x="${ix}" y="${iy}" width="${iw}" height="${(ih*0.4).toFixed(2)}" style="fill:#fff;opacity:.13"/></g>
             ${lbl && typeof lbl === 'object' ? pin(x, y, w, h, lbl) : lbl ? `<text x="${x + w/2}" y="${(y + h/2 + fs*0.36).toFixed(2)}" style="font-size:${fs.toFixed(1)}px;font-weight:800;text-anchor:middle;fill:#fff;stroke:rgba(0,0,0,.55);stroke-width:1.6px;paint-order:stroke;letter-spacing:.2px">${lbl}</text>` : ''}`; };
-          const fvip = (V, I, P) => [V===null ? 'N/A' : V.toFixed(2).replace('.',',') + ' V', I===null ? 'N/A' : (I>0?'+':'') + I.toFixed(1).replace('.',',') + ' A', P===null ? 'N/A' : (P>0?'+':'') + (Math.abs(P)>=1000 ? (P/1000).toFixed(2).replace('.',',') + ' kW' : Math.round(P) + ' W')];
+          const fvip = (V, I, P) => [V===null ? 'N/A' : V.toFixed(2) + ' V', I===null ? 'N/A' : (I>0?'+':'') + I.toFixed(1) + ' A', P===null ? 'N/A' : (P>0?'+':'') + (Math.abs(P)>=1000 ? (P/1000).toFixed(2) + ' kW' : Math.round(P) + ' W')];
           const pin = (x, y, w, h, o) => { const p = 1.8, iw = w - 2*p, lw = iw*0.47, lx = x + p + lw/2, rx0 = x + p + lw, rw = iw - lw, rcx = rx0 + rw/2;
             const sh = 'fill:#fff;stroke:rgba(0,0,0,.6);paint-order:stroke;text-anchor:middle';
             const sp = pct(o.soc), fS = Math.min(h*0.42, (lw - 3)/(sp.length*0.56)), t = fvip(o.V, o.I, o.P), fV = Math.min((h - 2*p)/3*0.8, (rw - 4)/(Math.max(...t.map(z => z.length))*0.55)), lh = fV*1.17;
             return `<line x1="${rx0.toFixed(2)}" x2="${rx0.toFixed(2)}" y1="${y + h*0.2}" y2="${y + h*0.8}" style="stroke:#fff;stroke-width:.8;opacity:.45"/>
             <text x="${lx.toFixed(2)}" y="${(y + h/2 + fS*0.36).toFixed(2)}" style="${sh};stroke-width:1.8px;font-size:${fS.toFixed(1)}px;font-weight:800">${sp}</text>
             ${t.map((z, k) => `<text x="${rcx.toFixed(2)}" y="${(y + h/2 + (k-1)*lh + fV*0.36).toFixed(2)}" style="${sh};stroke-width:1.4px;font-size:${fV.toFixed(1)}px;font-weight:700">${z}</text>`).join('')}`; };
-          const pct = soc => soc === null ? 'N/A' : (Math.round(soc) === soc ? soc : soc.toFixed(1)).toString().replace('.', ',') + ' %';
+          const pct = soc => soc === null ? 'N/A' : (Math.round(soc) === soc ? soc : soc.toFixed(1)).toString() + ' %';
           const mi = id => `data-eid="${id}" style="cursor:pointer"`;
           if (this && this.shadowRoot && !this.__miBound) {
             this.__miBound = true;
@@ -422,25 +443,29 @@ views:
             <text x="${x+8}" y="156" class="k">AC out</text><text x="${x+102}" y="156" class="kv">${f(o)}</text>
             <text x="${x+8}" y="170" class="k">DC</text><text x="${x+102}" y="170" class="kv">${fs(d)}</text></g>
             <text x="${x+59}" y="102" class="bus" style="fill:#4f8fd6;opacity:1;font-weight:700">${fv(VIN)}</text>
-            <text x="${x+59}" y="190" class="bus" style="fill:${BCOL()};opacity:1;font-weight:700">${dv===null ? 'N/A' : dv.toFixed(2).replace('.',',') + ' V'}</text>`;
+            <text x="${x+59}" y="190" class="bus" style="fill:${BCOL()};opacity:1;font-weight:700">${dv===null ? 'N/A' : dv.toFixed(2) + ' V'}</text>`;
           };
           const st = id => states[id]?.state;
-          const YV=ne('sensor.yambms_1_total_voltage'), YA=ne('sensor.yambms_1_current'), CVL=ne('sensor.yambms_1_requested_charge_voltage'), CCL=ne('sensor.yambms_1_requested_charge_current'), DCL=ne('sensor.yambms_1_requested_discharge_current');
+          const YV=nes('sensor.yambms_1_total_voltage'), YA=nes('sensor.yambms_1_current'), CVL=ne('sensor.yambms_1_requested_charge_voltage'), CCL=ne('sensor.yambms_1_requested_charge_current'), DCL=ne('sensor.yambms_1_requested_discharge_current');
+          // one direction for all the packs: total current of the battery (YamBMS; if missing, sum of the JKs)
+          // charge colour: orange if solar covers at least half of the charge, blue if it comes mostly from the grid; discharge in green
           const CHC = () => (S !== null && B !== null && B > 0 && S >= 0.5 * B) ? '#f5a623' : '#3b8eea';
+          // colour of the battery by direction, the same as the packs: grid charge blue, solar charge orange, discharge green
           const SMIX = () => (B !== null && S !== null && B < -15 && S > 15) ? { c: '#f5a623', f: S / (S - B) } : null;
           const BCOL = () => { const d = BD(); return d > 0 ? CHC() : d < 0 ? '#3fb950' : '#2bb3a3'; };
           const BD = () => { const a = YA !== null ? YA : sum(J1A, J2A); return a === null ? 0 : a > 0.5 ? 1 : a < -0.5 ? -1 : 0; };
           const ycan = st('binary_sensor.yambms_1_canbus_1_status')==='on', yalm = st('sensor.yambms_1_alarm'), ych = st('binary_sensor.yambms_1_charging_allowed')==='on', ydi = st('binary_sensor.yambms_1_discharging_allowed')==='on', yst = espOK ? (st('sensor.yambms_1_charging_status') ?? 'N/A') : 'N/A';
           const yerr = !ycan || (yalm && yalm!=='NoAlarm'), ywarn = !ych || !ydi;
           const ycol = yerr ? '#e5534b' : ywarn ? '#f5a623' : '#2bb3a3';
-          const n1 = (v, d, u) => v===null ? 'N/A' : v.toFixed(d).replace('.',',') + ' ' + u;
+          const n1 = (v, d, u) => v===null ? 'N/A' : v.toFixed(d) + ' ' + u;
+          // box = a pack lying down; texts on top with a dark outline
           const tx = (x, y, t, fs, fw = 600, op = 1, fill = '#fff') => `<text x="${x}" y="${y}" style="font-size:${fs}px;font-weight:${fw};text-anchor:middle;fill:${fill};opacity:${op};stroke:rgba(0,0,0,.6);stroke-width:1.5px;paint-order:stroke">${t}</text>`;
           const sep = (x, y, h) => `<line x1="${x}" x2="${x}" y1="${y+7}" y2="${y+h-7}" style="stroke:#fff;stroke-width:1;opacity:.35"/>`;
           const vip3 = (cx, y, h, V, I, P) => { const a = fvip(V, I, P), y0 = y + (h - 24)/2 + 3.5; return a.map((t, k) => tx(cx, y0 + k*12, t, 9, 700)).join(''); };
           const socTxt = (by, bh, cx0, w, soc, col, flow, V, I, P, dec = 0) => { const c = (soc !== null && soc < 20) ? '#e5534b' : flow > 0 ? CHC() : flow < 0 ? '#3fb950' : socClr(soc, col), xs = cx0 + w*0.235, xd = cx0 + w*0.47;
             return `<line x1="${cx0}" x2="${cx0}" y1="${by+6}" y2="${by+bh-6}" style="stroke:${col};stroke-width:1;opacity:.45"/>
-            <text x="${xs}" y="${by + bh/2 + 5}" style="font-size:${dec ? 13 : 15}px;font-weight:800;text-anchor:middle;fill:${c}">${soc === null ? 'N/A' : soc.toFixed(dec).replace('.', ',') + ' %'}</text>${vip(xd, cx0 + w - xd, by, bh, V, I, P, col)}`; };
-          const yam = `<g ${mi('sensor.yambms_1_power')}><rect x="0" y="312" width="325" height="44" rx="9" class="yb" style="stroke:${ycol}"/>${socTxt(312, 44, 205, 120, SOC, ycol, BD(), YV, YA, ne('sensor.yambms_1_power'))}
+            <text x="${xs}" y="${by + bh/2 + 5}" style="font-size:${dec ? 13 : 15}px;font-weight:800;text-anchor:middle;fill:${c}">${soc === null ? 'N/A' : soc.toFixed(dec) + ' %'}</text>${vip(xd, cx0 + w - xd, by, bh, V, I, P, col)}`; };
+          const yam = `<g ${mi('sensor.yambms_1_power')}><rect x="0" y="312" width="325" height="44" rx="9" class="yb" style="stroke:${ycol}"/>${socTxt(312, 44, 205, 120, SOC, ycol, BD(), YV, YA, nes('sensor.yambms_1_power'))}
             <text x="40" y="329" class="t">YamBMS</text>
             <text x="40" y="345" class="yk"><tspan style="fill:${ycan?'#3fb950':'#e5534b'};font-weight:700">CAN ${ycan?'✓':'✗'}</tspan>${yerr&&yalm&&yalm!=='NoAlarm'?' · ⚠ '+yalm:''}${!ych?' · ⛔ charge':''}${!ydi?' · ⛔ discharge':''}</text>
             <line x1="80" x2="80" y1="318" y2="350" style="stroke:${ycol};stroke-width:1;opacity:.45"/>${(() => { const tbOn = states['switch.yambms_1_top_balance']?.state === 'on';
@@ -468,9 +493,9 @@ views:
             const vmx = parseFloat(states[`sensor.jk_bms_${n}_cell_voltage_max`]?.state), vst = parseFloat(states[`number.jk_bms_${n}_cell_balancing_starting_voltage`]?.state);
             const low = !isNaN(vmx) && !isNaN(vst) && vmx < vst;
             const dtx = 'Δ cells ' + (isNaN(dl) ? 'N/A' : Math.round(dl*1000) + ' mV') + ' · threshold ' + (isNaN(tg) ? 'N/A' : Math.round(tg*1000) + ' mV');
-            const utx = isNaN(vmx) ? '' : 'max ' + vmx.toFixed(3).replace('.',',') + ' V' + (low ? ' < start ' + vst.toFixed(2).replace('.',',') + ' V' : '');
+            const utx = isNaN(vmx) ? '' : 'max ' + vmx.toFixed(3) + ' V' + (low ? ' < start ' + vst.toFixed(2) + ' V' : '');
             const [t, c, o] = sw === 'off' ? ['balancer off', '#e5534b', 1] : (sw !== 'on' || isNaN(bc)) ? ['balancer N/A', 'var(--primary-text-color)', .5]
-              : Math.abs(bc) >= 0.05 ? ['⇄ balancing ' + Math.abs(bc).toFixed(1).replace('.',',') + ' A', '#f5a623', 1]
+              : Math.abs(bc) >= 0.05 ? ['⇄ balancing ' + Math.abs(bc).toFixed(1) + ' A', '#f5a623', 1]
               : ['balancer idle', 'var(--primary-text-color)', .6];
             return `<text x="${x}" y="${y}" class="s" style="fill:${c};opacity:${o};font-weight:${o === 1 ? 700 : 400}">${t}</text>` + (sw === 'on' ? `<text x="${x}" y="${y+10}" class="s" style="opacity:.5">${dtx}</text><text x="${x}" y="${y+19.5}" class="s" style="opacity:.5">${utx}</text>` : ''); };
           const share = p3===null ? '' : sbar(195, 65, 54, 'Input sharing' + (bad?' ⚠':''), 100-p3, 'M0', 'M3', 50, bad?'#e5534b':mid?'#f5a623':'#4f8fd6');
@@ -484,13 +509,13 @@ views:
           const ashare = ap0===null ? '' : sbar(225, 219, 54, 'Output sharing (AC out)' + (amin < 15 ? ' ⚠' : ''), ap0, 'M0', 'M3', 50, acol);
           const SFC = n0('sensor.energy_production_today_remaining_4'), SFT = n0('sensor.energy_production_today_4');
           const lyAge = age(['sensor.cerbo_gx_mqtt_lynx_current']), lyOK = lyAge <= 120;
-          const LS = lyOK ? n0('sensor.lynx_shunt_soc') : null; const LI = lyOK ? n0('sensor.cerbo_gx_mqtt_lynx_current') : null, LP = lyOK ? n0('sensor.cerbo_gx_mqtt_lynx_power') : null, LV = lyOK ? n0('sensor.cerbo_gx_mqtt_12') : null;
-          const J1Ar = ne('sensor.jk_bms_1_battery_current'), J2Ar = ne('sensor.jk_bms_2_battery_current'), JAt = (J1Ar===null||J2Ar===null) ? null : J1Ar + J2Ar;
+          const LS = lyOK ? n0('sensor.lynx_shunt_soc') : null; const LI = lyOK ? sm('sensor.cerbo_gx_mqtt_lynx_current', n0('sensor.cerbo_gx_mqtt_lynx_current')) : null, LP = lyOK ? sm('sensor.cerbo_gx_mqtt_lynx_power', n0('sensor.cerbo_gx_mqtt_lynx_power')) : null, LV = lyOK ? sm('sensor.cerbo_gx_mqtt_12', n0('sensor.cerbo_gx_mqtt_12')) : null;
+          const J1Ar = nes('sensor.jk_bms_1_battery_current'), J2Ar = nes('sensor.jk_bms_2_battery_current'), JAt = (J1Ar===null||J2Ar===null) ? null : J1Ar + J2Ar;
           const jdiff = (LI!==null && JAt!==null && Math.abs(LI) > 20) ? (JAt / LI - 1) * 100 : null;
           const lynx = `<g ${mi('sensor.cerbo_gx_mqtt_lynx_current')}><rect x="90" y="282" width="200" height="44" rx="9" class="mb" style="stroke:${BCOL()}"/>${socTxt(282, 44, 190, 100, LS, BCOL(), BD(), LV, LI, LP, 1)}
             <text x="140" y="300" class="t">Lynx Shunt</text>
             <text x="140" y="316" class="bus" style="text-anchor:middle;opacity:.75">${jdiff===null ? 'both banks together' : 'JK ' + (jdiff>0?'+':'−') + Math.abs(Math.round(jdiff)) + ' %'}</text></g>`;
-          const __h = `<svg viewBox="0 0 430 538" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block">
+          const __h = `<svg viewBox="0 -48 430 586" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block">
           <style>
            .bg{fill:none;stroke:color-mix(in srgb, var(--primary-text-color) 22%, transparent);stroke-width:1.4}
            .busbar{fill:none;stroke:color-mix(in srgb, #2bb3a3 35%, transparent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -512,9 +537,11 @@ views:
            .yk{font-size:8.6px;text-anchor:middle;opacity:.85}
            .vp{font-size:8.8px;font-weight:600;text-anchor:middle}
           </style>
-          ${line('M76,52 H120', G, '#4f8fd6')}
-          ${line('M120,52 H260', sum(I3,O), '#4f8fd6')}
-          ${line('M260,52 H357', O, '#b39ddb')}
+          ${line('M190,20 V36', G, '#4f8fd6')}
+          ${line('M190,36 H357', O, '#4f8fd6')}
+          ${line('M190,36 V52', sum(I0,I3), '#4f8fd6')}
+          ${line('M190,52 H120', I0, '#4f8fd6')}
+          ${line('M190,52 H260', I3, '#4f8fd6')}
           ${line('M120,52 V120', I0, '#4f8fd6')}
           ${line('M260,52 V120', I3, '#4f8fd6')}
           ${line('M175,167 H185 V210', O0, '#7e57c2')}
@@ -538,12 +565,12 @@ views:
           ${stale}
           <g transform="translate(0,10)">${multi(65, 'MultiPlus 0 · master', I0, O0, R0, '', 'nav:/yambms-energy/multiplus-0', n('sensor.cerbo_gx_mqtt_m0_dc_v'))}
           ${multi(205, 'MultiPlus 3', I3, O3, R3, bad?'bad':mid?'mid':'', 'nav:/yambms-energy/multiplus-3', n('sensor.cerbo_gx_mqtt_m3_dc_v'))}</g>
-          ${node(44, 52, 32, '#4f8fd6', 'mdi:transmission-tower', fv(VG), f(G), PR===null?'':PR.toFixed(3).replace('.',',')+' €', null, 'sensor.et112_power')}<text x="44" y="110" class="s" style="opacity:.75${FG!==null && Math.abs(FG-50) > 0.2 ? ';fill:#f5a623;font-weight:700' : ''}">${FG===null ? 'N/A' : FG.toFixed(2).replace('.',',') + ' Hz'}</text>
-          ${node(385, 52, 28, '#b39ddb', 'mdi:power-plug', 'Other', f(O), '', null, 'sensor.gx_ac_loads_l1')}
+          ${node(190, -12, 32, '#4f8fd6', 'mdi:transmission-tower', '', f(G), PR===null?'':PR.toFixed(3)+' €', null, 'sensor.et112_power')}<text x="228" y="-16" class="l" style="text-anchor:start">${fv(VG)}</text><text x="228" y="-4" class="s" style="text-anchor:start;opacity:.75${FG!==null && Math.abs(FG-50) > 0.2 ? ';fill:#f5a623;font-weight:700' : ''}">${FG===null ? 'N/A' : FG.toFixed(2) + ' Hz'}</text>
+          ${node(385, 36, 28, '#b39ddb', 'mdi:power-plug', 'Other', f(O), '', null, 'sensor.gx_ac_loads_l1')}
           ${node(385, 150, 28, '#7e57c2', 'mdi:shield-home', '', f(C), '', null, 'sensor.gx_critical_loads_l1')}<text x="385" y="116" class="l" style="fill:#7e57c2;opacity:1;font-weight:600">Critical</text>
           <g transform="translate(0,10)"><g transform="translate(27.5,40)">${node(100, 405, 29, BCOL(), 'mdi:battery-high', 'JK 1', f(J1), jsub(J1S), J1S, 'nav:/yambms-energy/jk-1', J1A, {V: J1V, I: J1A, P: J1})}
           ${node(225, 405, 29, BCOL(), 'mdi:battery-high', 'JK 2', f(J2), jsub(J2S), J2S, 'nav:/yambms-energy/jk-2', J2A, {V: J2V, I: J2A, P: J2})}${jbal(1, 100, 450)}${jbal(2, 225, 450)}</g>
-          ${node(44, 268, 29, '#f5a623', 'mdi:solar-power', 'Solar', f(S), SFC===null ? 'N/A' : '+' + SFC.toFixed(1).replace('.',',') + ' kWh', null, 'sensor.gx_pv_power', null, null, (SFC===null || SFT===null || SFT <= 0) ? null : SFC / SFT)}</g>
+          ${node(44, 268, 29, '#f5a623', 'mdi:solar-power', 'Solar', f(S), SFC===null ? 'N/A' : '+' + SFC.toFixed(1) + ' kWh', null, 'sensor.gx_pv_power', null, null, (SFC===null || SFT===null || SFT <= 0) ? null : SFC / SFT)}</g>
           </svg>`;
           this.__fc = {t: __now, h: __h};
           return __h;
@@ -617,11 +644,11 @@ views:
             const A1 = v('sensor.jk_bms_1_battery_current', espOK), A2 = v('sensor.jk_bms_2_battery_current', espOK);
             const add = (a, b) => (a===null||b===null) ? null : a + b;
             const fws = x => x===null ? 'N/A' : (x>0?'+':x<0?'−':'') + fw(Math.abs(x));
-            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1).replace('.', ',') + ' A';
+            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1) + ' A';
             const JAt = add(A1, A2), jdiff = (LI!==null && JAt!==null && Math.abs(LI) > 20) ? (JAt / LI - 1) * 100 : null;
             const c1 = v('number.jk_bms_1_battery_capacity_total_setting', true), c2 = v('number.jk_bms_2_battery_capacity_total_setting', true);
             const jexp = (c1 && c2) ? c1/(c1+c2)*100 : 50;
-            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2).replace('.', ',') + ' kW' : Math.round(x) + ' W');
+            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2) + ' kW' : Math.round(x) + ' W');
             const head = (title, col, tot, sub) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px"><span style="font-size:12.5px;font-weight:600;color:${col}">${title}</span><span style="font-size:13.5px;font-weight:700;white-space:nowrap">${tot}</span></div><div style="font-size:10.5px;opacity:.55;margin-bottom:6px">${sub}</div>`;
             const row = (title, sub, col, la, lb, a, b, min, exp, tot, aa = null, ba = null, na = false, cA = null, cB = null) => {
               let note = '', pa = null;
@@ -712,11 +739,11 @@ views:
             const A1 = v('sensor.jk_bms_1_battery_current', espOK), A2 = v('sensor.jk_bms_2_battery_current', espOK);
             const add = (a, b) => (a===null||b===null) ? null : a + b;
             const fws = x => x===null ? 'N/A' : (x>0?'+':x<0?'−':'') + fw(Math.abs(x));
-            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1).replace('.', ',') + ' A';
+            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1) + ' A';
             const JAt = add(A1, A2), jdiff = (LI!==null && JAt!==null && Math.abs(LI) > 20) ? (JAt / LI - 1) * 100 : null;
             const c1 = v('number.jk_bms_1_battery_capacity_total_setting', true), c2 = v('number.jk_bms_2_battery_capacity_total_setting', true);
             const jexp = (c1 && c2) ? c1/(c1+c2)*100 : 50;
-            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2).replace('.', ',') + ' kW' : Math.round(x) + ' W');
+            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2) + ' kW' : Math.round(x) + ' W');
             const head = (title, col, tot, sub) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px"><span style="font-size:12.5px;font-weight:600;color:${col}">${title}</span><span style="font-size:13.5px;font-weight:700;white-space:nowrap">${tot}</span></div><div style="font-size:10.5px;opacity:.55;margin-bottom:6px">${sub}</div>`;
             const row = (title, sub, col, la, lb, a, b, min, exp, tot, aa = null, ba = null, na = false, cA = null, cB = null) => {
               let note = '', pa = null;
@@ -807,11 +834,11 @@ views:
             const A1 = v('sensor.jk_bms_1_battery_current', espOK), A2 = v('sensor.jk_bms_2_battery_current', espOK);
             const add = (a, b) => (a===null||b===null) ? null : a + b;
             const fws = x => x===null ? 'N/A' : (x>0?'+':x<0?'−':'') + fw(Math.abs(x));
-            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1).replace('.', ',') + ' A';
+            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1) + ' A';
             const JAt = add(A1, A2), jdiff = (LI!==null && JAt!==null && Math.abs(LI) > 20) ? (JAt / LI - 1) * 100 : null;
             const c1 = v('number.jk_bms_1_battery_capacity_total_setting', true), c2 = v('number.jk_bms_2_battery_capacity_total_setting', true);
             const jexp = (c1 && c2) ? c1/(c1+c2)*100 : 50;
-            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2).replace('.', ',') + ' kW' : Math.round(x) + ' W');
+            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2) + ' kW' : Math.round(x) + ' W');
             const head = (title, col, tot, sub) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px"><span style="font-size:12.5px;font-weight:600;color:${col}">${title}</span><span style="font-size:13.5px;font-weight:700;white-space:nowrap">${tot}</span></div><div style="font-size:10.5px;opacity:.55;margin-bottom:6px">${sub}</div>`;
             const row = (title, sub, col, la, lb, a, b, min, exp, tot, aa = null, ba = null, na = false, cA = null, cB = null) => {
               let note = '', pa = null;
@@ -906,11 +933,11 @@ views:
             const A1 = v('sensor.jk_bms_1_battery_current', espOK), A2 = v('sensor.jk_bms_2_battery_current', espOK);
             const add = (a, b) => (a===null||b===null) ? null : a + b;
             const fws = x => x===null ? 'N/A' : (x>0?'+':x<0?'−':'') + fw(Math.abs(x));
-            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1).replace('.', ',') + ' A';
+            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1) + ' A';
             const JAt = add(A1, A2), jdiff = (LI!==null && JAt!==null && Math.abs(LI) > 20) ? (JAt / LI - 1) * 100 : null;
             const c1 = v('number.jk_bms_1_battery_capacity_total_setting', true), c2 = v('number.jk_bms_2_battery_capacity_total_setting', true);
             const jexp = (c1 && c2) ? c1/(c1+c2)*100 : 50;
-            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2).replace('.', ',') + ' kW' : Math.round(x) + ' W');
+            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2) + ' kW' : Math.round(x) + ' W');
             const head = (title, col, tot, sub) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px"><span style="font-size:12.5px;font-weight:600;color:${col}">${title}</span><span style="font-size:13.5px;font-weight:700;white-space:nowrap">${tot}</span></div><div style="font-size:10.5px;opacity:.55;margin-bottom:6px">${sub}</div>`;
             const row = (title, sub, col, la, lb, a, b, min, exp, tot, aa = null, ba = null, na = false, cA = null, cB = null) => {
               let note = '', pa = null;
@@ -1001,11 +1028,11 @@ views:
             const A1 = v('sensor.jk_bms_1_battery_current', espOK), A2 = v('sensor.jk_bms_2_battery_current', espOK);
             const add = (a, b) => (a===null||b===null) ? null : a + b;
             const fws = x => x===null ? 'N/A' : (x>0?'+':x<0?'−':'') + fw(Math.abs(x));
-            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1).replace('.', ',') + ' A';
+            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1) + ' A';
             const JAt = add(A1, A2), jdiff = (LI!==null && JAt!==null && Math.abs(LI) > 20) ? (JAt / LI - 1) * 100 : null;
             const c1 = v('number.jk_bms_1_battery_capacity_total_setting', true), c2 = v('number.jk_bms_2_battery_capacity_total_setting', true);
             const jexp = (c1 && c2) ? c1/(c1+c2)*100 : 50;
-            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2).replace('.', ',') + ' kW' : Math.round(x) + ' W');
+            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2) + ' kW' : Math.round(x) + ' W');
             const head = (title, col, tot, sub) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px"><span style="font-size:12.5px;font-weight:600;color:${col}">${title}</span><span style="font-size:13.5px;font-weight:700;white-space:nowrap">${tot}</span></div><div style="font-size:10.5px;opacity:.55;margin-bottom:6px">${sub}</div>`;
             const row = (title, sub, col, la, lb, a, b, min, exp, tot, aa = null, ba = null, na = false, cA = null, cB = null) => {
               let note = '', pa = null;
@@ -1096,11 +1123,11 @@ views:
             const A1 = v('sensor.jk_bms_1_battery_current', espOK), A2 = v('sensor.jk_bms_2_battery_current', espOK);
             const add = (a, b) => (a===null||b===null) ? null : a + b;
             const fws = x => x===null ? 'N/A' : (x>0?'+':x<0?'−':'') + fw(Math.abs(x));
-            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1).replace('.', ',') + ' A';
+            const fa = x => (x===null || typeof x !== 'number') ? 'N/A' : (x>0?'+':x<0?'−':'') + Math.abs(x).toFixed(1) + ' A';
             const JAt = add(A1, A2), jdiff = (LI!==null && JAt!==null && Math.abs(LI) > 20) ? (JAt / LI - 1) * 100 : null;
             const c1 = v('number.jk_bms_1_battery_capacity_total_setting', true), c2 = v('number.jk_bms_2_battery_capacity_total_setting', true);
             const jexp = (c1 && c2) ? c1/(c1+c2)*100 : 50;
-            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2).replace('.', ',') + ' kW' : Math.round(x) + ' W');
+            const fw = x => x===null ? 'N/A' : (Math.abs(x) >= 1000 ? (x/1000).toFixed(2) + ' kW' : Math.round(x) + ' W');
             const head = (title, col, tot, sub) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px"><span style="font-size:12.5px;font-weight:600;color:${col}">${title}</span><span style="font-size:13.5px;font-weight:700;white-space:nowrap">${tot}</span></div><div style="font-size:10.5px;opacity:.55;margin-bottom:6px">${sub}</div>`;
             const row = (title, sub, col, la, lb, a, b, min, exp, tot, aa = null, ba = null, na = false, cA = null, cB = null) => {
               let note = '', pa = null;
@@ -1169,7 +1196,7 @@ views:
           card:
           - --tile-color: '#2bb3a3'
         label: '[[[ return "Requested " + (states["sensor.yambms_1_requested_charge_voltage"]?.state ?? "—") + " V" ]]]'
-        state_display: '[[[ return parseFloat(entity.state).toFixed(2).replace(".",",") + " V" ]]]'
+        state_display: '[[[ return parseFloat(entity.state).toFixed(2) + " V" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.yambms_1_current
@@ -1179,7 +1206,7 @@ views:
           card:
           - --tile-color: '#2bb3a3'
         label: '[[[ return "CCL " + (states["sensor.yambms_1_requested_charge_current"]?.state ?? "—") + " A · DCL " + (states["sensor.yambms_1_requested_discharge_current"]?.state ?? "—") + " A" ]]]'
-        state_display: '[[[ return parseFloat(entity.state).toFixed(1).replace(".",",") + " A" ]]]'
+        state_display: '[[[ return parseFloat(entity.state).toFixed(1) + " A" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.yambms_1_delta_cell_voltage
@@ -1188,7 +1215,7 @@ views:
         styles:
           card:
           - --tile-color: '#9b8afb'
-        label: '[[[ const a=parseFloat(states["sensor.yambms_1_min_cell_voltage"]?.state), b=parseFloat(states["sensor.yambms_1_max_cell_voltage"]?.state); return isNaN(a)||isNaN(b) ? "—" : a.toFixed(3).replace(".",",")+" – "+b.toFixed(3).replace(".",",")+" V" ]]]'
+        label: '[[[ const a=parseFloat(states["sensor.yambms_1_min_cell_voltage"]?.state), b=parseFloat(states["sensor.yambms_1_max_cell_voltage"]?.state); return isNaN(a)||isNaN(b) ? "—" : a.toFixed(3)+" – "+b.toFixed(3)+" V" ]]]'
         state_display: '[[[ const v=parseFloat(entity.state)*1000; return isNaN(v) ? "—" : Math.round(v) + " mV" ]]]'
       - type: custom:button-card
         template: bec_tile
@@ -1198,8 +1225,8 @@ views:
         styles:
           card:
           - --tile-color: '#f08a5d'
-        label: '[[[ return "Min " + (parseFloat(states["sensor.yambms_1_min_temperature"]?.state).toFixed(1).replace(".",",")) + " °C" ]]]'
-        state_display: '[[[ return parseFloat(entity.state).toFixed(1).replace(".",",") + " °C" ]]]'
+        label: '[[[ return "Min " + (parseFloat(states["sensor.yambms_1_min_temperature"]?.state).toFixed(1)) + " °C" ]]]'
+        state_display: '[[[ return parseFloat(entity.state).toFixed(1) + " °C" ]]]'
       - type: custom:button-card
         template: bec_tile
         entity: sensor.yambms_1_battery_soc
@@ -1209,7 +1236,7 @@ views:
           card:
           - --tile-color: '#2bb3a3'
         label: Above reserve
-        state_display: '[[[ const n = id => { const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; }; const soc = n("sensor.yambms_1_battery_soc"), cap = n("sensor.yambms_1_battery_capacity"), v = n("sensor.yambms_1_total_voltage"); const res = states["input_boolean.resilience_mode"]?.state === "on" ? n("input_number.soc_min_resilience") : n("input_number.soc_min_reserve"); if ([soc, cap, v, res].some(x => x === null)) return "N/A"; return (Math.max(0, soc - res) / 100 * cap * v / 1000).toFixed(1).replace(".", ",") + " kWh"; ]]]'
+        state_display: '[[[ const n = id => { const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; }; const soc = n("sensor.yambms_1_battery_soc"), cap = n("sensor.yambms_1_battery_capacity"), v = n("sensor.yambms_1_total_voltage"); const res = states["input_boolean.resilience_mode"]?.state === "on" ? n("input_number.soc_min_resilience") : n("input_number.soc_min_reserve"); if ([soc, cap, v, res].some(x => x === null)) return "N/A"; return (Math.max(0, soc - res) / 100 * cap * v / 1000).toFixed(1) + " kWh"; ]]]'
         triggers_update:
         - sensor.yambms_1_battery_soc
         - sensor.yambms_1_battery_capacity
@@ -1251,15 +1278,44 @@ views:
       custom_fields:
         bar: |-
           [[[
+          const __S = window.__becS || (window.__becS = {});
+          // Smooth figures in the browser (exponential average, ~3 s) with a dead band; a big jump goes straight through
+          const sm = (id, raw) => { if (raw === null || raw === undefined || isNaN(raw)) return raw; const u = states[id]?.attributes?.unit_of_measurement || '', t = Date.now()/1000;
+            const db = u === 'W' ? Math.max(20, Math.abs(raw)*0.015) : u === 'A' ? 0.5 : u === 'V' ? 0.02 : 0, snap = u === 'W' ? Math.max(400, Math.abs(raw)*0.3) : u === 'A' ? 8 : u === 'V' ? 0.4 : 0;
+            let e = __S[id];
+            if (!e || !snap || t - e.t > 30) { e = __S[id] = {v: raw, s: raw, t}; }
+            else if (t - e.t > 0.05) { const a = Math.abs(raw - e.v) > snap ? 1 : 1 - Math.exp(-(t - e.t)/3); e.v += (raw - e.v)*a; e.t = t; if (a === 1 || Math.abs(e.v - e.s) >= db) e.s = e.v; }
+            return e.s; };
+          // 2 minutes of history in the browser (filled once from the history of HA)
+          const hist = (id, raw) => { const t = Date.now()/1000, e = __S['h:' + id] || (__S['h:' + id] = {h: [], seed: false});
+            if (!e.seed && hass && hass.callWS) { e.seed = true;
+              hass.callWS({type: 'history/history_during_period', start_time: new Date(Date.now() - 125000).toISOString(), entity_ids: [id], minimal_response: true, no_attributes: true})
+                .then(r => { const a = (r[id] || []).map(x => [x.lu ?? x.lc, parseFloat(x.s)]).filter(x => !isNaN(x[1]) && x[0]); const last = a.length ? a[a.length-1][0] : 0; e.h = a.concat(e.h.filter(x => x[0] > last)); })
+                .catch(() => {}); }
+            if (raw !== null && (!e.h.length || t - e.h[e.h.length-1][0] >= 0.5)) e.h.push([t, raw]);
+            while (e.h.length && t - e.h[0][0] > 120) e.h.shift();
+            return e.h; };
+          const trend = (h, thr) => { const t = Date.now()/1000, m = (a, b) => { const z = h.filter(x => t - x[0] <= a && t - x[0] > b).map(x => x[1]); return z.length ? z.reduce((p, c) => p + c, 0)/z.length : null; };
+            const now = m(20, 0), old = m(60, 40); if (now === null || old === null) return '';
+            const d = now - old; return Math.abs(d) < Math.max(thr, Math.abs(old)*0.1) ? '' : d > 0 ? '↗' : '↘'; };
+          const spark = (h, col, ms = 4) => { if (h.length < 3) return '<div style="height:34px;font-size:10px;opacity:.4;display:flex;align-items:center">…</div>';
+            const t = Date.now()/1000, W = 240, H = 34, vs = h.map(x => x[1]); let lo = Math.min(...vs), hi = Math.max(...vs); if (hi - lo < ms) { const c = (hi + lo)/2; hi = c + ms/2; lo = c - ms/2; } const pd = (hi - lo)*0.12; hi += pd; lo -= pd;
+            const X = x => ((x - (t - 120))/120*W).toFixed(1), Y = y => (H - 2 - (y - lo)/(hi - lo)*(H - 4)).toFixed(1);
+            const pts = h.map(x => X(x[0]) + ',' + Y(x[1])).join(' '), z0 = lo < 0 && hi > 0, z = z0 ? Y(0) : H;
+            return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block">
+              ${z0 ? '' : '<!--'}<line x1="0" x2="${W}" y1="${z}" y2="${z}" style="stroke:var(--primary-text-color);stroke-width:.6;opacity:.25;stroke-dasharray:3 3" vector-effect="non-scaling-stroke"/>${z0 ? '' : '-->'}
+              <polygon points="${X(h[0][0])},${z} ${pts} ${X(h[h.length-1][0])},${z}" style="fill:${col};opacity:.15"/>
+              <polyline points="${pts}" style="fill:none;stroke:${col};stroke-width:1.6;stroke-linejoin:round" vector-effect="non-scaling-stroke"/></svg>`; };
           const num = id => { const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; };
-          const v = num('sensor.jk_bms_1_battery_soc'), ok = v !== null, r = num('sensor.jk_bms_1_battery_capacity_remaining'), c = num('number.jk_bms_1_battery_capacity_total_setting'), P = num('sensor.jk_bms_1_battery_power'), A = num('sensor.jk_bms_1_battery_current');
+          const Araw = num('sensor.jk_bms_1_battery_current'), H = hist('sensor.jk_bms_1_battery_current', Araw);
+          const v = num('sensor.jk_bms_1_battery_soc'), ok = v !== null, r = num('sensor.jk_bms_1_battery_capacity_remaining'), c = num('number.jk_bms_1_battery_capacity_total_setting'), P = sm('sensor.jk_bms_1_battery_power', num('sensor.jk_bms_1_battery_power')), A = sm('sensor.jk_bms_1_battery_current', Araw);
           const m = num('sensor.jk_bms_1_capacity_measured'), measured = m !== null, capx = measured ? m : c, apx = measured ? '' : '≈';
           const meas_on = states['sensor.jk_bms_1_capacity_measurement']?.state === 'Measuring';
           const gB = num('sensor.gx_battery_power'), gS = num('sensor.gx_pv_power');
-          const dir = A === null ? 0 : A > 0.5 ? 1 : A < -0.5 ? -1 : 0;
+          const dir = Araw === null ? 0 : Araw > 0.5 ? 1 : Araw < -0.5 ? -1 : 0;
           const chc = (gB !== null && gS !== null && gB > 0 && gS >= 0.5 * gB) ? '#f5a623' : '#3b8eea';
           const col = !ok ? 'var(--disabled-color)' : v < 20 ? '#e5534b' : dir > 0 ? chc : dir < 0 ? '#3fb950' : '#2bb3a3';
-          const fx = (x, d = 1) => x === null ? '—' : x.toFixed(d).replace('.', ',');
+          const fx = (x, d = 1) => x === null ? '—' : x.toFixed(d);
           const pw = P === null ? '' : `<span style="font-weight:700;color:${col}">${dir > 0 ? '▲' : dir < 0 ? '▼' : '•'} ${Math.abs(P) >= 1000 ? fx(Math.abs(P)/1000, 2) + ' kW' : Math.round(Math.abs(P)) + ' W'}</span>`;
           const dot = meas_on ? `<span title="Measuring capacity" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:8px;background:${col};animation:jkpulse 1.6s ease-out infinite;vertical-align:middle"></span>` : '';
           const w = ok ? Math.max(0, Math.min(100, v)) : 0;
@@ -1275,14 +1331,16 @@ views:
             <div style="width:6px;height:22px;border-radius:0 4px 4px 0;background:color-mix(in srgb, ${col} 55%, transparent)"></div></div>`;
           const stat = (k, val, sub) => `<div style="flex:1;min-width:0;text-align:left"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;opacity:.55">${k}</div><div style="font-size:15px;font-weight:700;white-space:nowrap">${val}</div>${sub ? `<div style="font-size:10px;opacity:.5">${sub}</div>` : ''}</div>`;
           const gN = num('sensor.jk_bms_1_discharged_since_full_gross'), nN = num('sensor.jk_bms_1_discharged_since_full');
+          const tr = `<span style="font-size:13px;opacity:.75">${trend(H, 3)}</span>`;
           const stats = meas_on
             ? stat('Remaining', (r === null ? '—' : apx + Math.round(r)) + ' Ah', 'of ' + (capx === null ? '—' : apx + Math.round(capx)) + (measured ? ' (measured)' : ' (estimated)'))
               + stat('Discharged', fx(gN) + ' Ah', 'net ' + fx(nN) + ' Ah')
-              + stat('Current', fx(A) + ' A', '')
+              + stat('Current', fx(A) + ' A ' + tr, '')
             : stat('Remaining', (r === null ? '—' : Math.round(r)) + ' Ah', 'of ' + (c === null ? '—' : Math.round(c)) + ' Ah' + (measured ? '' : ' · not measured'))
-              + stat('Current', fx(A) + ' A', '');
+              + stat('Current', fx(A) + ' A ' + tr, '');
+          const sp = `<div style="margin:0 0 10px"><div style="display:flex;justify-content:space-between;font-size:10px;opacity:.55;text-transform:uppercase;letter-spacing:.06em"><span>Current · 2 min</span><span>${H.length ? fx(Math.min(...H.map(x => x[1])), 0) + ' / ' + fx(Math.max(...H.map(x => x[1])), 0) + ' A' : ''}</span></div>${spark(H, col)}</div>`;
           return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;text-align:left"><span style="font-weight:700">JK-BMS 1${dot}</span>${pw}</div>
-            ${batt}<div style="display:flex;gap:10px">${stats}</div>`;
+            ${batt}${sp}<div style="display:flex;gap:10px">${stats}</div>`;
           ]]]
       extra_styles: '@keyframes jkflow{from{background-position:0 0}to{background-position:48px 0}} @keyframes jkscan{0%{left:-30%}100%{left:100%}} @keyframes jkpulse{0%{box-shadow:0 0 0 0 currentColor;opacity:1}70%{box-shadow:0 0 0 7px transparent;opacity:.6}100%{opacity:1}}'
       styles:
@@ -1319,15 +1377,44 @@ views:
       custom_fields:
         bar: |-
           [[[
+          const __S = window.__becS || (window.__becS = {});
+          // Smooth figures in the browser (exponential average, ~3 s) with a dead band; a big jump goes straight through
+          const sm = (id, raw) => { if (raw === null || raw === undefined || isNaN(raw)) return raw; const u = states[id]?.attributes?.unit_of_measurement || '', t = Date.now()/1000;
+            const db = u === 'W' ? Math.max(20, Math.abs(raw)*0.015) : u === 'A' ? 0.5 : u === 'V' ? 0.02 : 0, snap = u === 'W' ? Math.max(400, Math.abs(raw)*0.3) : u === 'A' ? 8 : u === 'V' ? 0.4 : 0;
+            let e = __S[id];
+            if (!e || !snap || t - e.t > 30) { e = __S[id] = {v: raw, s: raw, t}; }
+            else if (t - e.t > 0.05) { const a = Math.abs(raw - e.v) > snap ? 1 : 1 - Math.exp(-(t - e.t)/3); e.v += (raw - e.v)*a; e.t = t; if (a === 1 || Math.abs(e.v - e.s) >= db) e.s = e.v; }
+            return e.s; };
+          // 2 minutes of history in the browser (filled once from the history of HA)
+          const hist = (id, raw) => { const t = Date.now()/1000, e = __S['h:' + id] || (__S['h:' + id] = {h: [], seed: false});
+            if (!e.seed && hass && hass.callWS) { e.seed = true;
+              hass.callWS({type: 'history/history_during_period', start_time: new Date(Date.now() - 125000).toISOString(), entity_ids: [id], minimal_response: true, no_attributes: true})
+                .then(r => { const a = (r[id] || []).map(x => [x.lu ?? x.lc, parseFloat(x.s)]).filter(x => !isNaN(x[1]) && x[0]); const last = a.length ? a[a.length-1][0] : 0; e.h = a.concat(e.h.filter(x => x[0] > last)); })
+                .catch(() => {}); }
+            if (raw !== null && (!e.h.length || t - e.h[e.h.length-1][0] >= 0.5)) e.h.push([t, raw]);
+            while (e.h.length && t - e.h[0][0] > 120) e.h.shift();
+            return e.h; };
+          const trend = (h, thr) => { const t = Date.now()/1000, m = (a, b) => { const z = h.filter(x => t - x[0] <= a && t - x[0] > b).map(x => x[1]); return z.length ? z.reduce((p, c) => p + c, 0)/z.length : null; };
+            const now = m(20, 0), old = m(60, 40); if (now === null || old === null) return '';
+            const d = now - old; return Math.abs(d) < Math.max(thr, Math.abs(old)*0.1) ? '' : d > 0 ? '↗' : '↘'; };
+          const spark = (h, col, ms = 4) => { if (h.length < 3) return '<div style="height:34px;font-size:10px;opacity:.4;display:flex;align-items:center">…</div>';
+            const t = Date.now()/1000, W = 240, H = 34, vs = h.map(x => x[1]); let lo = Math.min(...vs), hi = Math.max(...vs); if (hi - lo < ms) { const c = (hi + lo)/2; hi = c + ms/2; lo = c - ms/2; } const pd = (hi - lo)*0.12; hi += pd; lo -= pd;
+            const X = x => ((x - (t - 120))/120*W).toFixed(1), Y = y => (H - 2 - (y - lo)/(hi - lo)*(H - 4)).toFixed(1);
+            const pts = h.map(x => X(x[0]) + ',' + Y(x[1])).join(' '), z0 = lo < 0 && hi > 0, z = z0 ? Y(0) : H;
+            return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block">
+              ${z0 ? '' : '<!--'}<line x1="0" x2="${W}" y1="${z}" y2="${z}" style="stroke:var(--primary-text-color);stroke-width:.6;opacity:.25;stroke-dasharray:3 3" vector-effect="non-scaling-stroke"/>${z0 ? '' : '-->'}
+              <polygon points="${X(h[0][0])},${z} ${pts} ${X(h[h.length-1][0])},${z}" style="fill:${col};opacity:.15"/>
+              <polyline points="${pts}" style="fill:none;stroke:${col};stroke-width:1.6;stroke-linejoin:round" vector-effect="non-scaling-stroke"/></svg>`; };
           const num = id => { const x = parseFloat(states[id]?.state); return isNaN(x) ? null : x; };
-          const v = num('sensor.jk_bms_2_battery_soc'), ok = v !== null, r = num('sensor.jk_bms_2_battery_capacity_remaining'), c = num('number.jk_bms_2_battery_capacity_total_setting'), P = num('sensor.jk_bms_2_battery_power'), A = num('sensor.jk_bms_2_battery_current');
+          const Araw = num('sensor.jk_bms_2_battery_current'), H = hist('sensor.jk_bms_2_battery_current', Araw);
+          const v = num('sensor.jk_bms_2_battery_soc'), ok = v !== null, r = num('sensor.jk_bms_2_battery_capacity_remaining'), c = num('number.jk_bms_2_battery_capacity_total_setting'), P = sm('sensor.jk_bms_2_battery_power', num('sensor.jk_bms_2_battery_power')), A = sm('sensor.jk_bms_2_battery_current', Araw);
           const m = num('sensor.jk_bms_2_capacity_measured'), measured = m !== null, capx = measured ? m : c, apx = measured ? '' : '≈';
           const meas_on = states['sensor.jk_bms_2_capacity_measurement']?.state === 'Measuring';
           const gB = num('sensor.gx_battery_power'), gS = num('sensor.gx_pv_power');
-          const dir = A === null ? 0 : A > 0.5 ? 1 : A < -0.5 ? -1 : 0;
+          const dir = Araw === null ? 0 : Araw > 0.5 ? 1 : Araw < -0.5 ? -1 : 0;
           const chc = (gB !== null && gS !== null && gB > 0 && gS >= 0.5 * gB) ? '#f5a623' : '#3b8eea';
           const col = !ok ? 'var(--disabled-color)' : v < 20 ? '#e5534b' : dir > 0 ? chc : dir < 0 ? '#3fb950' : '#2bb3a3';
-          const fx = (x, d = 1) => x === null ? '—' : x.toFixed(d).replace('.', ',');
+          const fx = (x, d = 1) => x === null ? '—' : x.toFixed(d);
           const pw = P === null ? '' : `<span style="font-weight:700;color:${col}">${dir > 0 ? '▲' : dir < 0 ? '▼' : '•'} ${Math.abs(P) >= 1000 ? fx(Math.abs(P)/1000, 2) + ' kW' : Math.round(Math.abs(P)) + ' W'}</span>`;
           const dot = meas_on ? `<span title="Measuring capacity" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:8px;background:${col};animation:jkpulse 1.6s ease-out infinite;vertical-align:middle"></span>` : '';
           const w = ok ? Math.max(0, Math.min(100, v)) : 0;
@@ -1343,14 +1430,16 @@ views:
             <div style="width:6px;height:22px;border-radius:0 4px 4px 0;background:color-mix(in srgb, ${col} 55%, transparent)"></div></div>`;
           const stat = (k, val, sub) => `<div style="flex:1;min-width:0;text-align:left"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;opacity:.55">${k}</div><div style="font-size:15px;font-weight:700;white-space:nowrap">${val}</div>${sub ? `<div style="font-size:10px;opacity:.5">${sub}</div>` : ''}</div>`;
           const gN = num('sensor.jk_bms_2_discharged_since_full_gross'), nN = num('sensor.jk_bms_2_discharged_since_full');
+          const tr = `<span style="font-size:13px;opacity:.75">${trend(H, 3)}</span>`;
           const stats = meas_on
             ? stat('Remaining', (r === null ? '—' : apx + Math.round(r)) + ' Ah', 'of ' + (capx === null ? '—' : apx + Math.round(capx)) + (measured ? ' (measured)' : ' (estimated)'))
               + stat('Discharged', fx(gN) + ' Ah', 'net ' + fx(nN) + ' Ah')
-              + stat('Current', fx(A) + ' A', '')
+              + stat('Current', fx(A) + ' A ' + tr, '')
             : stat('Remaining', (r === null ? '—' : Math.round(r)) + ' Ah', 'of ' + (c === null ? '—' : Math.round(c)) + ' Ah' + (measured ? '' : ' · not measured'))
-              + stat('Current', fx(A) + ' A', '');
+              + stat('Current', fx(A) + ' A ' + tr, '');
+          const sp = `<div style="margin:0 0 10px"><div style="display:flex;justify-content:space-between;font-size:10px;opacity:.55;text-transform:uppercase;letter-spacing:.06em"><span>Current · 2 min</span><span>${H.length ? fx(Math.min(...H.map(x => x[1])), 0) + ' / ' + fx(Math.max(...H.map(x => x[1])), 0) + ' A' : ''}</span></div>${spark(H, col)}</div>`;
           return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;text-align:left"><span style="font-weight:700">JK-BMS 2${dot}</span>${pw}</div>
-            ${batt}<div style="display:flex;gap:10px">${stats}</div>`;
+            ${batt}${sp}<div style="display:flex;gap:10px">${stats}</div>`;
           ]]]
       extra_styles: '@keyframes jkflow{from{background-position:0 0}to{background-position:48px 0}} @keyframes jkscan{0%{left:-30%}100%{left:100%}} @keyframes jkpulse{0%{box-shadow:0 0 0 0 currentColor;opacity:1}70%{box-shadow:0 0 0 7px transparent;opacity:.6}100%{opacity:1}}'
       styles:

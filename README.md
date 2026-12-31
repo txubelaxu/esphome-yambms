@@ -1,11 +1,101 @@
 # YamBMS ( Yet another multi-BMS Merging Solution )
 
 [![Badge License: GPLv3](https://img.shields.io/badge/License-GPLv3-brightgreen.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Badge Version](https://img.shields.io/github/v/release/Sleeper85/esphome-yambms?include_prereleases&color=yellow&logo=DocuSign&logoColor=white)](https://github.com/Sleeper85/esphome-yambms/releases/latest)
+[![Badge Version](https://img.shields.io/github/v/release/txubelaxu/esphome-yambms?include_prereleases&color=yellow&logo=DocuSign&logoColor=white)](https://github.com/txubelaxu/esphome-yambms/releases/latest)
 ![GitHub stars](https://img.shields.io/github/stars/Sleeper85/esphome-yambms)
 ![GitHub forks](https://img.shields.io/github/forks/Sleeper85/esphome-yambms)
 ![GitHub watchers](https://img.shields.io/github/watchers/Sleeper85/esphome-yambms)
 [![Badge Support](https://img.shields.io/badge/Support-YamBMS-FFDD00?logo=buymeacoffee&logoColor=black)](#support)
+
+> [!NOTE]
+> This is the fork of [txubelaxu](https://github.com/txubelaxu). The original project is [Sleeper85/esphome-yambms](https://github.com/Sleeper85/esphome-yambms).
+> It is YamBMS 1.8.2 with more functions, most of them for **JK-PB** BMSs over RS485. With other BMSs, use the original.
+
+![Panel of the JK-PB, with simulated data](https://raw.githubusercontent.com/txubelaxu/esphome-jk-bms/v2.6/components/jk_rs485_web/panel.png)
+
+## What this fork adds
+
+**Find problems before they stop you**
+- [Badly connected cells](packages/bms/bms_connection_check_JK_RS485.yaml): the extra resistance of each connection, measured in normal use.
+- [Recorder of incidents](documents/README/JK_watch.md#recorder-of-incidents): the last minute of each BMS, saved in the ESP32 when something happens.
+- [Changed settings](documents/README/JK_watch.md#settings): a warning if someone changes a BMS from outside, or if two BMSs are not the same.
+- [Countdown](documents/README/JK_watch.md#countdown-to-the-overcurrent-cut-off) to the overcurrent cut-off.
+
+**Charge every battery to the end**
+- [Absorption](documents/README/Full_charge_of_every_BMS.md#absorption): the charge waits until every BMS is at 100%, so that their SoC does not drift apart.
+- [Top Balance](documents/README/Full_charge_of_every_BMS.md#top-balance): a switch to balance the cells, only when you need it.
+- [Cell voltage limits](documents/README/Full_charge_of_every_BMS.md#cell-voltage-limits) in any charge.
+
+**Know what your battery really holds**
+- [Real capacity](documents/README/Virtual_capacity.md#real-capacity-measured) of each BMS, measured with a full charge and a deep discharge. Nothing is written to the BMS, so it keeps its cycle counters.
+
+**See it live**
+- [Panel in the ESP32](documents/README/JK_watch.md): a page at `http://<address of the ESP32>/jk`, without Home Assistant.
+- [Short reads](documents/README/JK_watch.md#short-reads): the current every 0.4 s with two JK-PB, instead of 1.1 s.
+- [Dashboards](#dashboards-of-this-fork) for Home Assistant.
+
+### Start
+
+> [!IMPORTANT]
+> The `YamBMS_RP_*.yaml` files and the examples download the packages of the original project. To use this fork, change `url` and `ref`:
+
+```yaml
+packages:
+  remote_packages:
+    url: https://github.com/txubelaxu/esphome-yambms
+    ref: v1.8.2-jk.2
+```
+
+Start from [YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml](YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml) and add to `files` what you want:
+
+```yaml
+      # Once per BMS, after the BMS
+      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'
+        vars:
+          bms_id: '1'
+      - path: 'packages/bms/bms_watch_JK_RS485.yaml'
+        vars:
+          bms_id: '1'
+      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'
+        vars:
+          bms_id: '1'
+      # Only once, after yambms.yaml
+      - path: 'packages/yambms/yambms_panel_JK_RS485.yaml'
+```
+
+The real capacity needs `bms_combine_JK_RS485_Modbus_bms_full.yaml`. A complete example, with comments in Spanish: [YamBMS_Etxea_v1.8.2.yaml](YamBMS_Etxea_v1.8.2.yaml). Its values are the ones of one installation, not defaults.
+
+### Tested
+
+| | |
+|---|---|
+| Every day | two JK-PB2A16S20P (HW 14A, SW 14.26), an ESP32-S3 and Victron MultiPlus-II over CAN |
+| Only in simulation | the discharge reduction before an overcurrent cut-off |
+| Not tested here | JK-B, other BMSs and other inverters |
+
+> [!WARNING]
+> - The panel has no password, unless `yambms_web_server.yaml` is loaded too: whoever is in your network can see it.
+> - The password and the setup passcode of the BMS are not sent to Home Assistant. In `v1.8.2-jk.2` only the `full` package hides them; in `main`, all of them do.
+
+### Dashboards of this fork
+
+All the captures have sample data. The files are in [HomeAssistant_Dashboards](HomeAssistant_Dashboards/).
+
+**[The energy of a whole house](HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/)**: grid, solar, Victron, YamBMS and the two JK, with prices by the hour.
+
+<img src="HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/live.png" width="620" alt="Energy dashboard, with sample data">
+
+**[Cells, from the worst connection to the best](HomeAssistant_Dashboards/JK_cells_ranking.yaml)**: which nut or busbar to check first.
+
+![Ranking of the cells by extra resistance, with sample data](HomeAssistant_Dashboards/JK_cells_ranking.png)
+
+**[Your JK side by side](HomeAssistant_Dashboards/JK_bms_summary.yaml)**: every cell, with Vmax, Vmin, Rmax and Rmin marked. Rmax and Rmin come from the BMS and belong to the thin balance wires, not to the busbars.
+
+![Summary of two JK-PB, with sample data](HomeAssistant_Dashboards/JK_bms_summary.png)
+
+---
+
+# The original YamBMS
 
 > [!TIP]
 > This page contains many links to other README.
