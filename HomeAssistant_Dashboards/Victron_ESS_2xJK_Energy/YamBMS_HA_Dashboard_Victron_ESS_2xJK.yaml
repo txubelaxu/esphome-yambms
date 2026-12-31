@@ -3992,23 +3992,23 @@ views:
       cards:
       - type: custom:button-card
         template: bec_tile
-        entity: sensor.jk_1_internal_resistance
+        entity: sensor.jk_bms_1_battery_resistance
         name: JK 1
         icon: mdi:omega
         styles:
           card:
           - --tile-color: '#3b8eea'
-        label: '[[[ const a = entity.attributes; const k = (a.samples || []).length; return k ? (k + " samples · last " + (a.last_sample ?? "—") + " mΩ (ΔI " + (a.last_step_a ?? "—") + " A)") : "waiting for a step ≥ 8 A" ]]]'
+        label: '[[[ return isNaN(parseFloat(entity.state)) ? "waiting for jumps of the current" : "median of the last jumps" ]]]'
         state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " mΩ" ]]]'
       - type: custom:button-card
         template: bec_tile
-        entity: sensor.jk_2_internal_resistance
+        entity: sensor.jk_bms_2_battery_resistance
         name: JK 2
         icon: mdi:omega
         styles:
           card:
           - --tile-color: '#9b8afb'
-        label: '[[[ const a = entity.attributes; const k = (a.samples || []).length; return k ? (k + " samples · last " + (a.last_sample ?? "—") + " mΩ (ΔI " + (a.last_step_a ?? "—") + " A)") : "waiting for a step ≥ 8 A" ]]]'
+        label: '[[[ return isNaN(parseFloat(entity.state)) ? "waiting for jumps of the current" : "median of the last jumps" ]]]'
         state_display: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " mΩ" ]]]'
       grid_options:
         columns: full
@@ -4047,7 +4047,7 @@ views:
         yaxis:
           decimalsInFloat: 1
       series:
-      - entity: sensor.jk_1_internal_resistance
+      - entity: sensor.jk_bms_1_battery_resistance
         name: JK 1
         type: line
         color: '#3b8eea'
@@ -4058,7 +4058,7 @@ views:
           type: mean
           period: day
           align: start
-      - entity: sensor.jk_2_internal_resistance
+      - entity: sensor.jk_bms_2_battery_resistance
         name: JK 2
         type: line
         color: '#9b8afb'
@@ -4074,7 +4074,7 @@ views:
       grid_options:
         columns: full
     - type: markdown
-      content: '<small>How much the voltage changes per ampere on each current step (≥ 8 A in one second): ΔV / ΔI. Median of the last 40 samples. If it rises over the months: ageing or a bad connection.</small>'
+      content: '<small>Measured by the ESP32: how much the voltage changes per ampere when the current jumps by 8 A or more, median of the last 40 jumps. If it rises over the months at the same temperature: ageing or a bad connection.</small>'
       grid_options:
         columns: full
   - type: grid

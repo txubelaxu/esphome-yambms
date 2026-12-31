@@ -1,0 +1,105 @@
+# Home Assistant package for the Analytics view of the YamBMS + Victron ESS dashboard.
+#
+# Copy it to the folder `packages` of Home Assistant, with this in configuration.yaml:
+#   homeassistant:
+#     packages: !include_dir_named packages
+#
+# It takes a sample every 10 or 30 s and adds it to a few counters. It never goes through the
+# history: 64 `history_stats` doing that for sensors that change every second overloaded
+# Home Assistant. Keep it so if you add your own.
+
+input_select:
+  scope_span:
+    name: Oscilloscope span
+    options: ["2 min", "15 min"]
+    icon: mdi:timer-outline
+
+template:
+  # How the two packs share the current, with 20 A or more in the same direction
+  - trigger:
+      - trigger: time_pattern
+        seconds: "/10"
+    variables:
+      a: "{{ states('sensor.jk_bms_1_battery_current') | float(0) }}"
+      b: "{{ states('sensor.jk_bms_2_battery_current') | float(0) }}"
+      r1: "{{ states('sensor.jk_bms_1_battery_resistance') | float(0) }}"
+      r2: "{{ states('sensor.jk_bms_2_battery_resistance') | float(0) }}"
+      c1: "{{ states('sensor.jk_bms_1_capacity_measured') | float(0) }}"
+      c2: "{{ states('sensor.jk_bms_2_capacity_measured') | float(0) }}"
+      # The one with less resistance takes more
+      expected: "{{ r2 / (r1 + r2) * 100 if r1 > 0 and r2 > 0 else c1 / (c1 + c2) * 100 if c1 > 0 and c2 > 0 else 50 }}"
+      enough: "{{ a * b > 0 and (a + b) | abs >= 20 }}"
+    sensor:
+      - name: "JK 1 current share"
+        unique_id: jk_1_current_share
+        icon: mdi:call-split
+        unit_of_measurement: "%"
+        state_class: measurement
+        availability: "{{ enough }}"
+        state: "{{ (a / (a + b) * 100) | round(1) if enough else none }}"
+        attributes:
+          expected: "{{ expected | round(1) }}"
+          direction: "{{ 'charge' if a > 0 else 'discharge' }}"
+      - name: "JK current share deviation"
+        unique_id: jk_current_share_deviation
+        icon: mdi:scale-unbalanced
+        unit_of_measurement: "pp"
+        state_class: measurement
+        availability: "{{ enough }}"
+        state: "{{ (a / (a + b) * 100 - expected) | round(1) if enough else none }}"
+
+  # Which cell is the lowest while discharging and the highest while charging, above 10 A
+  - trigger:
+      - trigger: time_pattern
+        seconds: "/30"
+    sensor:
+      - name: "JK 1 weakest cell"
+        unique_id: jk_1_weakest_cell
+        icon: mdi:battery-alert-variant-outline
+        state: >-
+          {% set i = states('sensor.jk_bms_1_battery_current') | float(0) %}
+          {% set k = states('sensor.jk_bms_1_cell_voltage_min_cell_number') | int(0) %}
+          {% set c = this.attributes.get('min_today') if this.attributes.get('day') == now().date() | string and this.attributes.get('min_today') else [0] * 16 %}
+          {% set c = (c[:k-1] + [c[k-1] + 1] + c[k:]) if (i < -10 and 1 <= k <= 16) else c %}
+          {% set m = c | max %}{{ (c.index(m) + 1) if m > 0 else none }}
+        attributes:
+          day: "{{ now().date() | string }}"
+          min_today: >-
+            {% set i = states('sensor.jk_bms_1_battery_current') | float(0) %}
+            {% set k = states('sensor.jk_bms_1_cell_voltage_min_cell_number') | int(0) %}
+            {% set c = this.attributes.get('min_today') if this.attributes.get('day') == now().date() | string and this.attributes.get('min_today') else [0] * 16 %}
+            {% set c = (c[:k-1] + [c[k-1] + 1] + c[k:]) if (i < -10 and 1 <= k <= 16) else c %}
+            {{ c }}
+          max_today: >-
+            {% set i = states('sensor.jk_bms_1_battery_current') | float(0) %}
+            {% set k = states('sensor.jk_bms_1_cell_voltage_max_cell_number') | int(0) %}
+            {% set c = this.attributes.get('max_today') if this.attributes.get('day') == now().date() | string and this.attributes.get('max_today') else [0] * 16 %}
+            {% set c = (c[:k-1] + [c[k-1] + 1] + c[k:]) if (i > 10 and 1 <= k <= 16) else c %}
+            {{ c }}
+          min_yesterday: "{{ this.attributes.get('min_today') if this.attributes.get('day') and this.attributes.get('day') != now().date() | string else this.attributes.get('min_yesterday') }}"
+          max_yesterday: "{{ this.attributes.get('max_today') if this.attributes.get('day') and this.attributes.get('day') != now().date() | string else this.attributes.get('max_yesterday') }}"
+      - name: "JK 2 weakest cell"
+        unique_id: jk_2_weakest_cell
+        icon: mdi:battery-alert-variant-outline
+        state: >-
+          {% set i = states('sensor.jk_bms_2_battery_current') | float(0) %}
+          {% set k = states('sensor.jk_bms_2_cell_voltage_min_cell_number') | int(0) %}
+          {% set c = this.attributes.get('min_today') if this.attributes.get('day') == now().date() | string and this.attributes.get('min_today') else [0] * 16 %}
+          {% set c = (c[:k-1] + [c[k-1] + 1] + c[k:]) if (i < -10 and 1 <= k <= 16) else c %}
+          {% set m = c | max %}{{ (c.index(m) + 1) if m > 0 else none }}
+        attributes:
+          day: "{{ now().date() | string }}"
+          min_today: >-
+            {% set i = states('sensor.jk_bms_2_battery_current') | float(0) %}
+            {% set k = states('sensor.jk_bms_2_cell_voltage_min_cell_number') | int(0) %}
+            {% set c = this.attributes.get('min_today') if this.attributes.get('day') == now().date() | string and this.attributes.get('min_today') else [0] * 16 %}
+            {% set c = (c[:k-1] + [c[k-1] + 1] + c[k:]) if (i < -10 and 1 <= k <= 16) else c %}
+            {{ c }}
+          max_today: >-
+            {% set i = states('sensor.jk_bms_2_battery_current') | float(0) %}
+            {% set k = states('sensor.jk_bms_2_cell_voltage_max_cell_number') | int(0) %}
+            {% set c = this.attributes.get('max_today') if this.attributes.get('day') == now().date() | string and this.attributes.get('max_today') else [0] * 16 %}
+            {% set c = (c[:k-1] + [c[k-1] + 1] + c[k:]) if (i > 10 and 1 <= k <= 16) else c %}
+            {{ c }}
+          min_yesterday: "{{ this.attributes.get('min_today') if this.attributes.get('day') and this.attributes.get('day') != now().date() | string else this.attributes.get('min_yesterday') }}"
+          max_yesterday: "{{ this.attributes.get('max_today') if this.attributes.get('day') and this.attributes.get('day') != now().date() | string else this.attributes.get('max_yesterday') }}"

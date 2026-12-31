@@ -16,7 +16,7 @@
 ## What this fork adds
 
 **Find problems before they stop you**
-- [Badly connected cells](packages/bms/bms_connection_check_JK_RS485.yaml): the extra resistance of each connection, measured in normal use.
+- [Badly connected cells](packages/bms/bms_connection_check_JK_RS485.yaml): the extra resistance of each connection, measured in normal use, and the resistance of the whole bank.
 - [Recorder of incidents](documents/README/JK_watch.md#recorder-of-incidents): the last minute of each BMS, saved in the ESP32 when something happens.
 - [Changed settings](documents/README/JK_watch.md#settings): a warning if someone changes a BMS from outside, or if two BMSs are not the same.
 - [Countdown](documents/README/JK_watch.md#countdown-to-the-overcurrent-cut-off) to the overcurrent cut-off.

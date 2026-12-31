@@ -63,13 +63,14 @@ Your own helpers and template sensors (create them, or point the dashboard to yo
 | `sensor.contracted_power_current_period` | contracted power for the current tariff period |
 | `sensor.solar_forecast_deviation_today` | solar forecast deviation today |
 
-For the *Analytics* view:
+The *Analytics* view uses the `battery resistance` of each JK, from
+[`bms_connection_check_JK_RS485.yaml`](../../packages/bms/bms_connection_check_JK_RS485.yaml), and these.
+[`yambms_analytics.yaml`](yambms_analytics.yaml) creates them: copy it to the `packages` folder of Home Assistant.
 
 | Entity | Meaning |
 |---|---|
 | `input_select.scope_span` | span of the oscilloscope, with the options `2 min` and `15 min` |
-| `sensor.jk_1_internal_resistance`, `sensor.jk_2_internal_resistance` | mΩ: median of ΔV / ΔI over the last 40 current steps of 8 A or more. Attributes: `samples` (list), `last_sample`, `last_step_a` |
-| `sensor.jk_1_current_share` | % of the total current that goes through JK 1. Attribute `expected`: its part of the total capacity, in % |
+| `sensor.jk_1_current_share` | % of the total current that goes through JK 1. Attribute `expected`: what it should be given the resistance of each bank, or their capacity while that is unknown |
 | `sensor.jk_current_share_deviation` | share of JK 1 minus the expected one, in percentage points |
 | `sensor.jk_1_weakest_cell`, `sensor.jk_2_weakest_cell` | attributes `min_today`, `max_today`, `min_yesterday`, `max_yesterday`: lists of 16 counters, one per cell, of how often it was the lowest while discharging or the highest while charging |
 
