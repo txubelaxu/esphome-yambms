@@ -233,7 +233,7 @@ to the **battery capacity (Ah)**, not to the maximum charge/discharge current :
 
 The resulting limit is one of the values used to calculate the final CCL/DCL : the current
 requested by YamBMS is always the **lowest** of all active limits (see
-[Max Requested Current](Max_Requested_Current.md)). When this function is the one limiting
+[Max Requested Current](#max-requested-current)). When this function is the one limiting
 the current, it is displayed by the **CCL/DCL derating reason** sensor.
 
 ### Configuration

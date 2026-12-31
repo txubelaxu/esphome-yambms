@@ -10,7 +10,7 @@
 > Please read the documentation regarding the [charging settings](YamBMS_functions.md#charging-settings).
 
 > [!NOTE]
-> Please read the [YamBMS 1.7.1 Cut-Off charging logic release note](Release_note_YamBMS_1.7.1_Cut-Off_charging_logic.md).
+> Please read the [YamBMS 1.8.0 Cut-Off charging logic changelog](changelog/Changelog_YamBMS_1.8.0_Cut-Off_charging_logic.md).
 
 > [!NOTE]
 > Fork: with BMS in parallel, see [Full charge of every BMS](Full_charge_of_every_BMS.md) (absorption, Top Balance and cell voltage limits).

@@ -1,0 +1,36 @@
+# What has changed in this fork
+
+Newest first. The changes of YamBMS itself are in [its changelog](documents/README/changelog/Changelog.md).
+
+## v1.8.2-jk.3
+
+**New**
+- **[Internal resistance of each bank](documents/README/JK_watch.md#internal-resistance-of-each-bank)**, in mΩ, measured by the ESP32 in normal use.
+- **[Optional functions](README.md#optional-functions)** with one line each in `substitutions`, for all the BMSs at once. Without the line, they are off. The packages that did it one by one still work.
+- **[YamBMS_JK-PB_x2_Victron.yaml](YamBMS_JK-PB_x2_Victron.yaml)**: a short configuration for two JK-PB and a Victron, with `<--` in the lines to look at.
+- **[Energy dashboard](HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/)** for Home Assistant, with new views: *Analytics* (oscilloscope, internal resistance, current share and weakest cell) and *Savings*. It also has the taxes of the electricity bill.
+- Two more dashboards: the [cells from the worst connection to the best](HomeAssistant_Dashboards/JK_cells_ranking.yaml), and [the BMSs side by side](HomeAssistant_Dashboards/JK_bms_summary.yaml).
+
+**Fixed**
+- **Modbus server nodes did not compile in `v1.8.2-jk.1` and `v1.8.2-jk.2`.** If you use one, update.
+- When it is too cold or too hot to charge, the charge voltage goes down too. Venus OS does not always obey a charge limit of 0 A alone.
+- The contactor and short circuit alarms reach the inverters that only read `0x359` or PYLON RS485, and there are no false alarms from a BMS without data. Both come from YamBMS.
+- No package for JK over RS485 sends the password or the setup passcode of the BMS to Home Assistant. If you had those two sensors, they stay as unavailable: delete them.
+
+**Different from before, without changing your configuration**
+- Home Assistant gets fewer values from each JK-PB: current, voltage and power once per second at most, except big jumps, and the numbers of the cells every 5 s. YamBMS and the inverter still use every reading. [How to change it](documents/README/JK_watch.md#short-reads).
+- A BMS that is on the bus but not in the YAML is asked every 30 s, not all the time.
+- All the examples load the packages of this fork.
+
+**Tested or not**
+- In one installation: two JK-PB2A16S20P (HW 14A, SW 14.26), an ESP32-S3 and a Victron over CAN.
+- Every board, example and server node is validated with ESPHome 2026.12. Not valid: the CrowPanel P4 board, which was not before either.
+- Only in simulation: the lower voltage when it is too cold or too hot, and the discharge reduction before a cut-off.
+
+## v1.8.2-jk.2
+
+- A live [panel](documents/README/JK_watch.md#panel-in-the-esp32) in the ESP32, and a [recorder of incidents](documents/README/JK_watch.md#recorder-of-incidents). [Release](https://github.com/txubelaxu/esphome-yambms/releases/tag/v1.8.2-jk.2)
+
+## v1.8.2-jk.1
+
+- The first version of this fork. [Release](https://github.com/txubelaxu/esphome-yambms/releases/tag/v1.8.2-jk.1)

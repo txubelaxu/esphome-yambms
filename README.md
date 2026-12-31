@@ -54,8 +54,10 @@ All the examples load the packages of this fork, and the ones for JK over RS485 
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: v1.8.2-jk.2
+    ref: v1.8.2-jk.3
 ```
+
+What each version brings: [CHANGELOG_fork.md](CHANGELOG_fork.md).
 
 **Two JK-PB and a Victron?** Take [YamBMS_JK-PB_x2_Victron.yaml](YamBMS_JK-PB_x2_Victron.yaml): it is short, has the functions of this fork, and marks with `<--` the lines to look at. For the rest, start from [YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml](YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml).
 
@@ -90,7 +92,7 @@ The real capacity needs `bms_combine_JK_RS485_Modbus_bms_full.yaml`. A complete 
 
 > [!WARNING]
 > - The panel has no password, unless `yambms_web_server.yaml` is loaded too: whoever is in your network can see it.
-> - The password and the setup passcode of the BMS are not sent to Home Assistant. In `v1.8.2-jk.2` only the `full` package hides them; in `main`, all of them do.
+> - The password and the setup passcode of the BMS are not sent to Home Assistant. Before `v1.8.2-jk.3` only the `full` package hid them.
 
 ### Dashboards of this fork
 
