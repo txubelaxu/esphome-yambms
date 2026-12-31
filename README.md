@@ -45,7 +45,9 @@ packages:
     ref: v1.8.2-jk.2
 ```
 
-Start from [YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml](YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml) and add to `files` what you want:
+**Two JK-PB and a Victron?** Take [YamBMS_JK-PB_x2_Victron.yaml](YamBMS_JK-PB_x2_Victron.yaml): it is short, has the functions of this fork, and marks with `<--` the lines to look at.
+
+For the rest, start from [YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml](YamBMS_RP_BMS_JK-PB_RS485_Modbus.yaml) and add to `files` what you want:
 
 ```yaml
       # Once per BMS, after the BMS

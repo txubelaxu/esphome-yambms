@@ -1,0 +1,146 @@
+# YamBMS: two JK-PB in parallel and a Victron system (Cerbo GX) over CAN
+#
+# The shortest configuration that works, with the functions of this fork. License: GPLv3.
+# https://github.com/txubelaxu/esphome-yambms
+#
+# 1. Copy this file and `secrets_example.yaml` (as `secrets.yaml`, with your WiFi) to your ESPHome.
+# 2. Look at every line with  <--
+# 3. Wire it:
+#      JK-PB  : DIP switches of the first one to address 1, of the second one to address 2.
+#               Join both through their RS485-2 ports (the two on the right) and take A and B to an RS485 board.
+#               The ESP32 asks and the BMSs answer: no BMS with address 0.
+#      Victron: CAN board to the BMS-Can port of the Cerbo GX, with a 120 ohm terminator at each end of the cable.
+#               In the Cerbo, choose the profile "CAN-bus BMS (500 kbit/s)" for that port, and turn DVCC on.
+# 4. Before connecting the inverter, compare the voltages and the current in Home Assistant with the JK app.
+#
+# This is for LFP (LiFePO4) batteries of 16 cells. The protections of the JK stay as they are:
+# YamBMS asks the inverter to stop before, it does not replace them.
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+logger:
+  level: INFO
+
+ota:
+  - platform: esphome
+
+api:
+  reboot_timeout: 0s   # without Home Assistant it goes on working
+
+substitutions:
+  hostname: 'yambms'
+  friendly_name: 'YamBMS'
+  yambms_id: '1'
+  yambms_name: 'YamBMS 1'
+  yambms_update_interval: '1s'
+  yambms_input_number_mode: 'box'
+
+  # Battery
+  yambms_battery_chemistry: '1'      # 1: LFP
+  yambms_cell_count: '16'
+  yambms_max_requested_charge_current: '200'     # <-- A, for the two together. What your cables, fuses and cells allow
+  yambms_max_requested_discharge_current: '200'  # <-- A, the same. Each JK also has its own limit
+
+  # Charge. The voltages are for 16 LFP cells
+  yambms_bulk_v: '55.2'              # 3.45 V per cell
+  yambms_float_v: '53.6'             # 3.35 V per cell
+  yambms_rebulk_v: '52.8'            # 3.30 V per cell: a new charge starts
+  yambms_max_charge_cell_v: '3.50'   # nobody can ask for more than this, by mistake or not
+  yambms_stop_charge_cell_v: '3.55'  # <-- a cell at this voltage ends the charge. It must be lower than the cell OVP of your JK
+  yambms_absorption_time: '30'       # min that both must be full before the end, so that their SoC does not drift apart
+  yambms_cutoff_timer: '180'         # s
+  yambms_eoc_timer: '60'             # min, the charge ends anyway
+
+  # Temperature (°C) -> current, as a part of the capacity (0.50: 140 A with 280 Ah). Zero before the JK cuts.
+  yambms_charging_rate_table: |
+    {
+      {  3.0, 0.00 },
+      {  5.0, 0.12 },
+      { 10.0, 0.30 },
+      { 20.0, 0.50 },
+      { 45.0, 0.50 },
+      { 49.0, 0.00 }
+    }
+  yambms_discharging_rate_table: |
+    {
+      {-19.0, 0.00 },
+      {-10.0, 0.50 },
+      { 45.0, 0.50 },
+      { 49.0, 0.00 }
+    }
+
+  yambms_update_service: 'true'      # tells you when there is a new YamBMS
+  yambms_telemetry_service: 'false'  # 'true' sends anonymous data to the author of YamBMS: stats.yambms.org
+
+  bms_update_interval: '3s'
+  shunt_update_interval: '3s'
+  enable_led_logging: 'false'
+  enable_health_logging: 'false'
+  loop_task_stack_size: '8192'
+
+packages:
+  remote_packages:
+    url: https://github.com/txubelaxu/esphome-yambms
+    ref: main
+    refresh: 1d
+    files:
+      # <-- Your board: the list is in https://github.com/txubelaxu/esphome-yambms/tree/main/packages/board
+      #     The pins are at the beginning of its file. In this one: RS485 (uart_esp_1) TX 17, RX 18
+      - path: 'packages/board/board_ESP32-S3_Freenove.yaml'
+
+      # RS485 bus of the BMSs
+      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_sniffer.yaml'
+        vars:
+          sniffer_uart_id: 'uart_esp_1'
+          # uart_flow_control_pin: ${talk_pin}   # <-- only for boards with this pin, like the Waveshare RS485-CAN
+
+      # BMS 1
+      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
+        vars:
+          bms_id: '1'
+          bms_name: 'JK-BMS 1'
+          bms_address: '0x01'
+      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'   # badly connected cells
+        vars:
+          bms_id: '1'
+      - path: 'packages/bms/bms_watch_JK_RS485.yaml'              # countdown to the cut-off and changed settings
+        vars:
+          bms_id: '1'
+      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'          # the last minute, saved when something happens
+        vars:
+          bms_id: '1'
+
+      # BMS 2. For a third one, copy this part and change the 2 to 3
+      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_full.yaml'
+        vars:
+          bms_id: '2'
+          bms_name: 'JK-BMS 2'
+          bms_address: '0x02'
+      - path: 'packages/bms/bms_connection_check_JK_RS485.yaml'
+        vars:
+          bms_id: '2'
+      - path: 'packages/bms/bms_watch_JK_RS485.yaml'
+        vars:
+          bms_id: '2'
+      - path: 'packages/bms/bms_incidents_JK_RS485.yaml'
+        vars:
+          bms_id: '2'
+
+      # YamBMS, and the page http://<address of the ESP32>/jk
+      - path: 'packages/yambms/yambms.yaml'
+      - path: 'packages/yambms/yambms_panel_JK_RS485.yaml'
+
+      # CAN bus to the Cerbo GX
+      - path: 'packages/yambms/yambms_canbus.yaml'
+        vars:
+          canbus_id: '1'
+          canbus_name: 'CANBUS 1'
+          canbus_node_id: 'canbus_inverter_1'
+          canbus_bitrate: '500kbps'
+          canbus_inverter_brand: 'Victron'
+          canbus_link_timer_enabled: 'true'
+          canbus_link_timer: '10s'
+          canbus_platform: 'esp32_can'   # <-- esp32_can: a transceiver such as SN65HVD230. mcp2515: a board with that chip
+          # mcp2515_clock: '16MHz'       # <-- only for mcp2515: the number on its crystal. With a wrong one nothing is sent
