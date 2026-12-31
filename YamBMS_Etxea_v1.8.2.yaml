@@ -37,6 +37,7 @@
 #
 # rc48: lectura corta de los JK, cuenta atrás de su corte por exceso de corriente (con bajada de la
 # descarga), vigilancia de sus ajustes y medida de conexiones guardada (documents/README/JK_watch.md).
+# rc56: resistencia de cada banco medida por el ESP32, y baja la tensión de carga si hace demasiado frío o calor para cargar.
 # rc55: menos cambios enviados a Home Assistant (corriente, tensión y potencia de cada JK, y números de celda).
 # rc54: los 7 últimos cambios de Sleeper (alarmas de los interruptores del JK como «contactor»).
 # rc53: caja negra de los JK y su panel en el propio ESP32, en /jk (mismo documento).
@@ -67,7 +68,7 @@ substitutions:
   hostname: 'yambms'
   name: ''
   yambms_id: '1'
-  yambms_build: '-rc55'   # versión de prueba que se ve en Home Assistant (igual que el tag)
+  yambms_build: '-rc56'   # versión de prueba que se ve en Home Assistant (igual que el tag)
   yambms_name: 'YamBMS 1'
   yambms_update_interval: '1s'
   yambms_input_number_mode: 'slider'
@@ -121,7 +122,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc55
+    ref: etxea-1.8.2-rc56
     refresh: 0min
     files:
 
