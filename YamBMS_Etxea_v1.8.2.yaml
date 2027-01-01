@@ -1,10 +1,10 @@
-# YamBMS 1.8.2 de casa (en producción desde el 2026-12-23)
+# YamBMS de casa (1.8.2 en producción desde el 2026-12-23; 1.8.3 desde la rc60, 2027-01-01)
+# El archivo conserva su nombre para no cambiar nada más.
 # Sustituye a YamBMS_Etxea_CANDIDATE_v1.7.1.yaml (en producción desde 2026-08-18 en el ESP32-S3 Freenove),
 # que ya no está en `main`: sigue en el tag `update-candidate-2026-08-17-soc-na-fix-v8`.
 #
-# Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
-# EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).
-# Rama del fork: txubelaxu/esphome-yambms `charge-rotation`, tag `etxea-1.8.2-rc59`.
+# Base: Sleeper85/esphome-yambms main @ 3aed5ee (31-dic-2026) = 1.8.3.
+# Rama del fork: txubelaxu/esphome-yambms `main`, tag `etxea-1.8.3-rc60`.
 #
 # Parches propios (soc-na-fix v1..v8) - qué pasó con cada uno:
 #   - SoC/CVL/DVL/potencias/celdas/OVP/UVP/capacidad a N/A sin BMS combinado:
@@ -38,6 +38,7 @@
 # rc48: lectura corta de los JK, cuenta atrás de su corte por exceso de corriente (con bajada de la
 # descarga), vigilancia de sus ajustes y medida de conexiones guardada (documents/README/JK_watch.md).
 # rc56: resistencia de cada banco medida por el ESP32, y baja la tensión de carga si hace demasiado frío o calor para cargar.
+# rc60: YamBMS 1.8.3, y aviso cuando un banco cambia frente al otro en su resistencia («Bank Resistances»).
 # rc59: la resistencia de cada banco acepta saltos de corriente que tardan hasta 2 s (antes casi ninguno valía),
 #       y el panel /jk enseña cuántos lleva («R 3/5»).
 # rc58: revisión completa. El tope de 60 min de la absorción también cuenta en una carga «por días», una parada por celda no la
@@ -82,7 +83,7 @@ substitutions:
   hostname: 'yambms'
   name: ''
   yambms_id: '1'
-  yambms_build: '-rc59'   # versión de prueba que se ve en Home Assistant (igual que el tag)
+  yambms_build: '-rc60'   # versión de prueba que se ve en Home Assistant (igual que el tag)
   yambms_name: 'YamBMS 1'
   yambms_update_interval: '1s'
   yambms_input_number_mode: 'slider'
@@ -136,7 +137,7 @@ substitutions:
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: etxea-1.8.2-rc59
+    ref: etxea-1.8.3-rc60
     refresh: 0min
     files:
 
