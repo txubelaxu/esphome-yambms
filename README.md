@@ -9,7 +9,8 @@
 
 > [!NOTE]
 > This is the fork of [txubelaxu](https://github.com/txubelaxu). The original project is [Sleeper85/esphome-yambms](https://github.com/Sleeper85/esphome-yambms).
-> It is YamBMS 1.8.2 with more functions, most of them for **JK-PB** BMSs over RS485. With other BMSs, use the original.
+> It is YamBMS 1.8.3 with more functions, most of them for **JK-PB** BMSs over RS485. With other BMSs, use the original.
+> A problem with a function of this fork? [Open an issue here](https://github.com/txubelaxu/esphome-yambms/issues). With YamBMS itself, in the original.
 
 ![Panel of the JK-PB, with simulated data](https://raw.githubusercontent.com/txubelaxu/esphome-jk-bms/v2.6/components/jk_rs485_web/panel.png)
 

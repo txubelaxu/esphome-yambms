@@ -44,6 +44,9 @@ limits = cpp(frame[frame.index("uint8_t can_mesg[8];"): frame.index("ESP_LOGD")]
 bms = (pkg.parent / "bms/bms_errors_bitmask_JK_RS485_Modbus.yaml").read_text()
 alarms = bms[bms.index("    lambda: |-", bms.index("sensor:\n")) + len("    lambda: |-"):].split("\n  #")[0]
 alarms = alarms.replace("id(bms${bms_id}_errors_bitmask).state", "jk_errors").replace("id(jk_rs485_bms${bms_id}).errors_bitmask()", "jk_bits")
+# The source of the bits is chosen when the YAML is loaded: here, the component
+alarms = re.sub(r"\n *\$\{ \('const std::string &hex.*?\n", "\n", alarms)
+alarms = re.sub(r"\$\{ 'hex_bits' if .*? \};", "jk_bits;", alarms)
 code = (here / "harness.cpp").read_text()
 for name, text in (("LOGIC", logic), ("INSTRUCTION", instruction), ("DISCHARGE", discharge), ("CVL", cvl), ("LIMITS", limits), ("ALARMS", alarms), ("ROTATION", rotation), ("FULL NOW", full_now), ("SOC LIMIT", soc_limit)):
     code = code.replace(f"/*{name}*/", text)

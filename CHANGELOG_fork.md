@@ -2,6 +2,17 @@
 
 Newest first. The changes of YamBMS itself are in [its changelog](documents/README/changelog/Changelog.md).
 
+## Not released yet
+
+**From YamBMS**
+- Up to date with [YamBMS 1.8.3](documents/README/changelog/Changelog.md), as it is in its `main` branch since 31 December 2026: the EG4 protocol on CAN, Pylontech over RS232, the LilyGo T-2CAN board and Ethernet with a W5500, a JK-PB read with `modbus_controller`, and a [simulator](documents/README/dev/Simulator.md) that runs YamBMS on a computer.
+- A JK-B is now the same package as a JK-PB with `bms_jk_model: 'B'`, in the `minimal` and `standard` levels. **If you have a JK-B:** `bms_combine_JK_RS485_Modbus_JK-B_standard.yaml` no longer exists; use `bms_combine_JK_RS485_Modbus_bms_standard.yaml` with that line. The entities keep their names.
+- Different from YamBMS: the `full` level is for JK-PB only here, as it has the functions of this fork. And the error bits of a JK over RS485 are still read from the component, with its 32 bits, not from a text.
+
+**Tested or not**
+- The home configuration compiles, and every board, example and server node is validated with ESPHome 2026.12. Not installed in a real ESP32 yet.
+- Nothing of what comes from YamBMS 1.8.3 has been tested here on hardware.
+
 ## v1.8.2-jk.3
 
 With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphome-jk-bms/releases/tag/v2.7).

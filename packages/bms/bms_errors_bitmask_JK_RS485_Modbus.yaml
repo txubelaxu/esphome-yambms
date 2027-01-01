@@ -89,8 +89,10 @@ sensor:
       // gives all the bits (0x0DBE), a false alarm sent up to the inverter.
       const float raw_errors_bitmask = id(bms${bms_id}_errors_bitmask).state;
       if (std::isnan(raw_errors_bitmask)) return NAN;
-      // Exact 32 bits from the component : a float only holds 24 of them
-      uint32_t bms_errors_bitmask = id(jk_rs485_bms${bms_id}).errors_bitmask();
+      // Exact 32 bits : a float only holds 24 of them. From the component, or with
+      // `bms_errors_bitmask_hex: true` from the hex text of a package that has no component
+      ${ ('const std::string &hex = id(bms' ~ bms_id ~ '_errors_bitmask_hex).state; char *hex_end = nullptr; if (hex.size() != 10 || hex.compare(0, 2, "0x") != 0) return NAN; const uint32_t hex_bits = (uint32_t) strtoul(hex.c_str() + 2, &hex_end, 16); if (hex_end != hex.c_str() + hex.size()) return NAN;') if (bms_errors_bitmask_hex | default(false)) else '' }
+      uint32_t bms_errors_bitmask = ${ 'hex_bits' if (bms_errors_bitmask_hex | default(false)) else ('id(jk_rs485_bms' ~ bms_id ~ ').errors_bitmask()') };
       uint16_t yambms_errors_bitmask = 0;
 
       if (bms_errors_bitmask > 0)
