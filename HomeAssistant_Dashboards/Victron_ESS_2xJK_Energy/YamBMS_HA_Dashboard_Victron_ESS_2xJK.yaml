@@ -4064,6 +4064,24 @@ views:
         state_display: '[[[ const v = parseFloat(entity?.state); return isNaN(v) ? "N/A" : v.toFixed(2) + " mΩ" ]]]'
       grid_options:
         columns: full
+    - type: custom:button-card
+      template: bec_tile
+      entity: sensor.yambms_1_bank_resistances
+      name: One bank against the other
+      icon: '[[[ const s = entity?.state || ""; return s.startsWith("Check") ? "mdi:alert-outline" : s === "OK" ? "mdi:check-circle-outline" : "mdi:timer-sand" ]]]'
+      triggers_update:
+      - sensor.yambms_1_bank_resistance_change
+      styles:
+        card:
+        - --tile-color: '[[[ const s = entity?.state || ""; return s.startsWith("Check") ? "#f5a623" : s === "OK" ? "#3fb950" : "#a0a7b1" ]]]'
+        state:
+        - font-size: 18px
+        - white-space: normal
+        - text-align: left
+      state_display: '[[[ const s = entity?.state; return !s || s === "unknown" || s === "unavailable" ? "N/A" : s ]]]'
+      label: '[[[ const v = parseFloat(states["sensor.yambms_1_bank_resistance_change"]?.state); return isNaN(v) ? "no reference yet: each bank needs 40 jumps" : "largest change since the reference: " + (v > 0 ? "+" : "") + v.toFixed(0) + " %" ]]]'
+      grid_options:
+        columns: full
     - type: custom:apexcharts-card
       graph_span: 90d
       header:

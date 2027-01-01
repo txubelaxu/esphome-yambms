@@ -22,6 +22,7 @@
 
 - **[Oscilloscope](HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/#analytics)** in Home Assistant: current, voltage and cells of the last 2 or 15 minutes, with [fast readings](documents/README/JK_watch.md#short-reads). Every 0.4 s in the ESP32, and up to once per second in Home Assistant. You see what the battery does when the oven or the heat pump starts.
 - **[Internal resistance of each bank](documents/README/JK_watch.md#internal-resistance-of-each-bank)**, in mΩ, measured in normal use each time that the current jumps. If it rises over the months at the same temperature, the bank is ageing or a connection is getting loose.
+- **[One bank against the others](documents/README/JK_watch.md#a-bank-that-changes-against-the-others)**: a warning when the resistance of one bank moves 15% against the rest. Cold cells do not trigger it.
 - **Weakest cell and current share**: which cell is always the first to go down or up, and whether each bank gives its part.
 
 The BMS does not give this resistance. The ESP32 calculates it, and nothing is written to the BMS.

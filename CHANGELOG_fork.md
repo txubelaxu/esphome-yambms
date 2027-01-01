@@ -2,6 +2,10 @@
 
 Newest first. The changes of YamBMS itself are in [its changelog](documents/README/changelog/Changelog.md).
 
+## Not released yet
+
+- [Energy dashboard](HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/#analytics): the *Analytics* view says whether one bank has changed against the other, under the resistance of each one. With a [picture of the warning](documents/README/JK_watch.md#a-bank-that-changes-against-the-others), made with sample data.
+
 ## v1.8.3-jk.1
 
 With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphome-jk-bms/releases/tag/v2.7), the same as before.

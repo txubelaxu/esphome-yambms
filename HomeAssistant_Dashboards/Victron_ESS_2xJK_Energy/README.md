@@ -14,7 +14,7 @@ It is shared as an example: it was built for one specific system, so you will ne
 |---|---|
 | **Live** | Battery ring (colour follows the battery: blue = charging from grid, orange = charging from solar, green = discharging), current operating mode headline, KPIs, an animated **power-flow diagram** (grid → MultiPlus units → DC bus ← solar, Lynx, YamBMS, both JK packs; solar share is mixed into the DC-bus dots), AC/DC load-sharing bars, animated JK pack cards with the current of the last 2 minutes, PVPC price chart with plan bands and icons |
 | **History** | Power, SOC and price charts, daily/monthly energy, solar and consumption forecasts |
-| **Analytics** | Oscilloscope of the last 2 or 15 minutes (current, voltage, cell min/max, cell delta), internal resistance of each pack, how the current is shared between the packs, hourly peaks of the last 7 days, and which cell is the weakest |
+| **Analytics** | Oscilloscope of the last 2 or 15 minutes (current, voltage, cell min/max, cell delta), internal resistance of each pack and whether one of them has changed against the other, how the current is shared between the packs, hourly peaks of the last 7 days, and which cell is the weakest |
 | **Savings** | What the battery saves, by energy and in money: now, today, 24 hours, 30 days, per month and in total |
 | **Settings** | [Charge rotation](../../documents/README/Charge_rotation.md) of YamBMS (its mode is also in the power flow; both need `function_charge_rotation: 'yes'` in the YamBMS YAML), and optimizer settings (cheap/expensive price ratio, reserve, SOC targets, battery round-trip efficiency, export, resilience mode, taxes) with − / + controls |
 | **Devices** | MultiPlus cluster, MPPT, YamBMS, Lynx Shunt, alerts |
@@ -23,6 +23,10 @@ It is shared as an example: it was built for one specific system, so you will ne
 ### Analytics
 
 ![Analytics view, with sample data](analytics.png)
+
+When the resistance of one pack moves against the other, [YamBMS says which](../../documents/README/JK_watch.md#a-bank-that-changes-against-the-others):
+
+<img src="bank_warning.png" width="420" alt="Health, with the warning Check BMS 2: +18% against the other, with sample data">
 
 ### Savings
 
@@ -71,7 +75,7 @@ Your own helpers and template sensors (create them, or point the dashboard to yo
 | `sensor.contracted_power_current_period` | contracted power for the current tariff period |
 | `sensor.solar_forecast_deviation_today` | solar forecast deviation today |
 
-The *Analytics* view uses the `battery resistance` of each JK, which needs `function_connections: 'yes'` and
+The *Analytics* view uses the `battery resistance` of each JK and the `Bank Resistances` of YamBMS, which need `function_connections: 'yes'` and
 `sniffer_live_interval: '500ms'` ([optional functions](../../README.md#optional-functions)), and these.
 [`yambms_analytics.yaml`](yambms_analytics.yaml) creates them: copy it to the `packages` folder of Home Assistant.
 

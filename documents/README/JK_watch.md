@@ -44,7 +44,11 @@ With two banks or more, the same line also gives `Bank Resistances` and `Bank Re
 - From then on it says `OK`, or `Check BMS 2: +18% against the others` when a bank has moved 15% or more (`yambms_bank_resistance_change`). `Bank Resistance Change` has that number, to follow it in Home Assistant. The number after `BMS` is its RS485 address.
 - With two banks it cannot be known which of them has changed: the one named is the one that is now higher. With three or more, the one that changed stands out.
 - After repairing a connection or changing a cell, press `Bank Resistances: New Reference`.
-- Only tested in simulation.
+- Running in one installation since 1 January 2027, where it is still learning. The warning itself is only tested in simulation.
+
+The [Analytics view](../../HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/#analytics) of the Energy dashboard shows it under the resistance of each bank. This is how a warning looks, with sample data:
+
+<img src="../../HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/bank_warning.png" width="420" alt="Health in Home Assistant: the resistance of two banks, the warning Check BMS 2: +18% against the other, and 90 days of both resistances, with sample data">
 
 ## Countdown to the overcurrent cut-off
 
