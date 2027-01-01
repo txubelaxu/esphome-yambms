@@ -37,7 +37,7 @@ Two lines of `tools/simulator_check.py` are different here, and `run.sh` accepts
 
 ## How it was checked
 
-- The same program, in real time and with the fast clock: in the part compared, all the lines had the same scenario, status and mode, and the changes came at the same second.
+- The same program, in real time and with the fast clock. The charge rotation, 22 minutes: the same status and mode in all the lines, and every change at the same second. The scenarios of the simulator, its two hours: `tools/simulator_check.py` gives the same result line by line, and 1450 of the 1464 lines of the trace have the same scenario and status. The other 14 are one line each, at a change of status: the two runs did not have the same random start.
 - `rotation_check.py` fails when the rotation is broken on purpose.
 
 ## Limits
