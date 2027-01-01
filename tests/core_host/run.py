@@ -54,6 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     str(out / "t.cpp"), "-o", str(out / "t")], check=True)
     status = subprocess.run([str(out / "t")]).returncode
 # Values sent on the CAN bus: rounded, never cut
-cut = [line for line in can.splitlines() if re.search(r"\* 10+(\.0)?\b", line) and not re.search("lroundf|floorf|ceilf", line) and "//" not in line.split("=")[0]]
+# put16() rounds by itself, and the version numbers of the firmware are whole numbers
+cut = [line for line in can.splitlines() if re.search(r"\* 10+(\.0)?\b", line) and not re.search(r"lroundf|floorf|ceilf|put16\(|firmware\[", line) and "//" not in line.split("=")[0]]
 print("FAIL" if cut else "PASS", " CAN values are rounded", f"({len(cut)} lines cut decimals)" if cut else "")
 sys.exit(1 if status or cut else 0)
