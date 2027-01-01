@@ -1,0 +1,9 @@
+# [Etxea] YamBMS_LP_Simulator.yaml as it is, without its API: it opens no port on the computer that runs it.
+# For tests/simulator/run.sh
+
+packages:
+  simulator: !include ../../YamBMS_LP_Simulator.yaml
+
+api: !remove
+mdns:
+  disabled: true

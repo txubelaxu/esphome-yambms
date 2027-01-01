@@ -1,0 +1,64 @@
+# [Etxea] The charge rotation of this fork in the DEMO simulator of YamBMS
+#
+# YamBMS_LP_Simulator.yaml with packages/yambms/yambms_charge_rotation.yaml, through 14 days of 24 hours with
+# sun (12 kW at noon) and 1.5 kW of load. Nothing is shortened: the days, the absorption and every timer of YamBMS last
+# what they last in a real installation. tests/simulator/fast_clock.c makes those 14 days take some minutes.
+#   day 1      : first start, no full charge is known : full charge, every BMS to 100%
+#   days 2-10  : normal charges, they have to stop near 95%
+#   day 11     : 10 days after the first one, a full charge by itself
+#   day 13     : "Full Charge Now" is pressed : a full charge, and back to normal
+# From the root of the repository:
+#   sh tests/simulator/run.sh
+# It opens no port: the API of the simulator is removed here.
+
+packages:
+  simulator: !include ../../YamBMS_LP_Simulator.yaml
+  rotation: !include ../../packages/yambms/yambms_charge_rotation.yaml
+
+substitutions:
+  # No scenario : the settings of the DEMO Simulator, set below. A scenario would put its own load
+  simulator_scenarios: '{{"None", 20160}}'   # 14 days
+
+# Real days : 24 hours, and the battery at its real speed
+esphome:
+  on_boot:
+    - priority: -100   # a list, as in the packages : it is added to theirs
+      then:
+        - lambda: |-
+            // Nothing here needs more than a pass of the loop every 200 ms, and it is five times less work
+            App.set_loop_interval(200);
+            id(demo_inverter_day_duration).traits.set_max_value(1440);
+            id(demo_inverter_day_duration).make_call().set_value(1440).perform();
+            id(demo_inverter_time_scale).make_call().set_value(1).perform();
+            id(demo_inverter_load_power).make_call().set_value(1500).perform();
+
+# The trace of the simulator every 5 s is not needed here : 14 days of it are 120 MB
+logger:
+  logs:
+    sim_trace: WARN
+
+api: !remove
+mdns:
+  disabled: true
+
+interval:
+  # Read by rotation_check.py
+  - interval: 60s
+    then:
+      - lambda: |-
+          static const uint32_t t0 = millis();
+          ESP_LOGI("rot_trace", "t=%7u | %-9s | %-4s | %-20s | soc=%5.1f target=%3.0f days=%4.1f | b1=%3.0f b2=%3.0f b3=%3.0f | V=%5.2f CVL=%5.2f",
+                   (unsigned) ((millis() - t0) / 1000), id(yambms1_charging_status).state.c_str(), id(yambms1_charge_mode).state.c_str(),
+                   id(yambms1_rotation_status).state.c_str(), id(yambms1_battery_soc).state, id(yambms1_charge_target_soc).state,
+                   id(yambms1_days_to_full_charge).state, id(bms1_state_of_charge).state, id(bms2_state_of_charge).state,
+                   id(bms3_state_of_charge).state, id(yambms1_total_voltage).state, id(yambms1_requested_charge_voltage).state);
+  - interval: 1s
+    then:
+      - lambda: |-
+          static const uint32_t t0 = millis();
+          static bool pressed = false;
+          if (!pressed && millis() - t0 >= (12 * 24 + 1) * 3600000UL) {   // day 13, one hour after sunrise
+            pressed = true;
+            ESP_LOGI("rot", "Full Charge Now pressed");
+            id(yambms1_button_full_charge).press();
+          }

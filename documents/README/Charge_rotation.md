@@ -46,4 +46,6 @@ The [energy dashboard](../../HomeAssistant_Dashboards/Victron_ESS_2xJK_Energy/) 
 
 ## Tested
 
-In simulation only: 110 days with the real code, `python3 tests/core_host/run.py`.
+In simulation only:
+- 110 days with the real code, `python3 tests/core_host/run.py`.
+- 14 days of 24 hours in the simulator of YamBMS, with simulated batteries and every timer at its real length: `sh tests/simulator/run.sh`. See [tests/simulator](../../tests/simulator/README.md).

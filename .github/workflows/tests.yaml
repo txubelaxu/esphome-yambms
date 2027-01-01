@@ -10,6 +10,7 @@ on:  # yamllint disable-line rule:truthy
       - "tests/**"
       - "examples/**"
       - "YamBMS_*.yaml"
+      - "tools/simulator_check.py"
       - ".github/workflows/tests.yaml"
   pull_request:
     paths:
@@ -17,6 +18,7 @@ on:  # yamllint disable-line rule:truthy
       - "tests/**"
       - "examples/**"
       - "YamBMS_*.yaml"
+      - "tools/simulator_check.py"
       - ".github/workflows/tests.yaml"
   workflow_dispatch:
 
@@ -44,6 +46,21 @@ jobs:
         run: pip install "esphome>=2026.12.0"
       - name: Validate the configurations and build the JK-PB one
         run: sh tests/check_configs.sh --build
+
+  simulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: pip install "esphome>=2026.12.0"
+      - name: The charge rotation through 14 simulated days
+        run: sh tests/simulator/run.sh rotation
+      - name: The scenarios of the YamBMS simulator, three possible runs
+        run: sh tests/simulator/run.sh simulator 1 2 3
 
   all:
     runs-on: ubuntu-latest

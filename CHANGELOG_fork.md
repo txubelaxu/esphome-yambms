@@ -6,6 +6,7 @@ Newest first. The changes of YamBMS itself are in [its changelog](documents/READ
 
 **New**
 - **[A bank that changes against the others](documents/README/JK_watch.md#a-bank-that-changes-against-the-others)**: with the internal resistance of two banks or more (`function_connections`), YamBMS says when one of them moves 15% against the rest since the reference. Cold cells do not trigger it. Only tested in simulation.
+- **[The simulator, without the wait](tests/simulator/README.md)**: the simulator of YamBMS takes two hours because it runs in real time. With a clock that does not wait, the same two hours take two seconds, and the charge rotation is now tested through 14 days of 24 hours in two minutes. A run can be repeated exactly, or repeated with another seed. It runs in the tests of GitHub on every change. Only Linux.
 
 **From YamBMS**
 - Up to date with [YamBMS 1.8.3](documents/README/changelog/Changelog.md), as it is in its `main` branch since 31 December 2026: the EG4 protocol on CAN, Pylontech over RS232, the LilyGo T-2CAN board and Ethernet with a W5500, a JK-PB read with `modbus_controller`, and a [simulator](documents/README/dev/Simulator.md) that runs YamBMS on a computer.
