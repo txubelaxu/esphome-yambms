@@ -1,5 +1,5 @@
-# Updated : 2026.12.31
-# Version : 1.2.3
+# Updated : 2026.12.29
+# Version : 1.5.0
 # GitHub  : https://github.com/txubelaxu/esphome-jk-bms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -17,10 +17,15 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
 
+# JK RS485 Modbus (JK-PB, or JK-B with the "JK BMS RS485 Modbus V1.0" protocol on its UART1 port), minimal entities.
+# Entities common to both models. Those of one model only are in the fragment named after this file and
+# `bms_jk_model` ('PB' or 'B'), passed by the combine file. A wrong value fails here, the fragment is not found.
+# `cell_count_real` (sensor) and `cell_count_settings` (number) are required by the jk_rs485_bms component.
+
 packages:
   bms_base: !include bms_base.yaml
-  bms_temperature_sensor: !include bms_temperature_sensor_2.yaml
   bms_errors_bitmask: !include bms_errors_bitmask_JK_RS485_Modbus.yaml
+  bms_sensors_model: !include bms_sensors_JK_RS485_Modbus_bms_minimal_${bms_jk_model}.yaml
 
 # +--------------------------------------+
 # | Component settings                   |
@@ -216,150 +221,6 @@ sensor:
       id: bms${bms_id}_battery_soh
       device_id: bms_${bms_id}
       name: "battery soh valuation"
-    cell_voltage_01:
-      device_id: bms_${bms_id}
-      name: "cell voltage 01"
-    cell_voltage_02:
-      device_id: bms_${bms_id}
-      name: "cell voltage 02"
-    cell_voltage_03:
-      device_id: bms_${bms_id}
-      name: "cell voltage 03"
-    cell_voltage_04:
-      device_id: bms_${bms_id}
-      name: "cell voltage 04"
-    cell_voltage_05:
-      device_id: bms_${bms_id}
-      name: "cell voltage 05"
-    cell_voltage_06:
-      device_id: bms_${bms_id}
-      name: "cell voltage 06"
-    cell_voltage_07:
-      device_id: bms_${bms_id}
-      name: "cell voltage 07"
-    cell_voltage_08:
-      device_id: bms_${bms_id}
-      name: "cell voltage 08"
-    cell_voltage_09:
-      device_id: bms_${bms_id}
-      name: "cell voltage 09"
-    cell_voltage_10:
-      device_id: bms_${bms_id}
-      name: "cell voltage 10"
-    cell_voltage_11:
-      device_id: bms_${bms_id}
-      name: "cell voltage 11"
-    cell_voltage_12:
-      device_id: bms_${bms_id}
-      name: "cell voltage 12"
-    cell_voltage_13:
-      device_id: bms_${bms_id}
-      name: "cell voltage 13"
-    cell_voltage_14:
-      device_id: bms_${bms_id}
-      name: "cell voltage 14"
-    cell_voltage_15:
-      device_id: bms_${bms_id}
-      name: "cell voltage 15"
-    cell_voltage_16:
-      device_id: bms_${bms_id}
-      name: "cell voltage 16"
-    # cell_voltage_17:
-    #   device_id: bms_${bms_id}
-    #   name: "cell voltage 17"
-    # cell_voltage_18:
-    #   device_id: bms_${bms_id}
-    #   name: "cell voltage 18"
-    # cell_voltage_19:
-    #   device_id: bms_${bms_id}
-    #   name: "cell voltage 19"
-    # cell_voltage_20:
-    #   device_id: bms_${bms_id}
-    #   name: "cell voltage 20"
-    # cell_voltage_21:
-    #   device_id: bms_${bms_id}
-    #   name: "cell voltage 21"
-    # cell_voltage_22:
-    #   device_id: bms_${bms_id}
-    #   name: "cell voltage 22"
-    # cell_voltage_23:
-    #   device_id: bms_${bms_id}
-    #   name: "cell voltage 23"
-    # cell_voltage_24:
-    #   device_id: bms_${bms_id}
-    #   name: "cell voltage 24"
-    cell_resistance_01:
-      device_id: bms_${bms_id}
-      name: "cell resistance 01"
-    cell_resistance_02:
-      device_id: bms_${bms_id}
-      name: "cell resistance 02"
-    cell_resistance_03:
-      device_id: bms_${bms_id}
-      name: "cell resistance 03"
-    cell_resistance_04:
-      device_id: bms_${bms_id}
-      name: "cell resistance 04"
-    cell_resistance_05:
-      device_id: bms_${bms_id}
-      name: "cell resistance 05"
-    cell_resistance_06:
-      device_id: bms_${bms_id}
-      name: "cell resistance 06"
-    cell_resistance_07:
-      device_id: bms_${bms_id}
-      name: "cell resistance 07"
-    cell_resistance_08:
-      device_id: bms_${bms_id}
-      name: "cell resistance 08"
-    cell_resistance_09:
-      device_id: bms_${bms_id}
-      name: "cell resistance 09"
-    cell_resistance_10:
-      device_id: bms_${bms_id}
-      name: "cell resistance 10"
-    cell_resistance_11:
-      device_id: bms_${bms_id}
-      name: "cell resistance 11"
-    cell_resistance_12:
-      device_id: bms_${bms_id}
-      name: "cell resistance 12"
-    cell_resistance_13:
-      device_id: bms_${bms_id}
-      name: "cell resistance 13"
-    cell_resistance_14:
-      device_id: bms_${bms_id}
-      name: "cell resistance 14"
-    cell_resistance_15:
-      device_id: bms_${bms_id}
-      name: "cell resistance 15"
-    cell_resistance_16:
-      device_id: bms_${bms_id}
-      name: "cell resistance 16"
-    # cell_resistance_17:
-    #   device_id: bms_${bms_id}
-    #   name: "cell resistance 17"
-    # cell_resistance_18:
-    #   device_id: bms_${bms_id}
-    #   name: "cell resistance 18"
-    # cell_resistance_19:
-    #   device_id: bms_${bms_id}
-    #   name: "cell resistance 19"
-    # cell_resistance_20:
-    #   device_id: bms_${bms_id}
-    #   name: "cell resistance 20"
-    # cell_resistance_21:
-    #   device_id: bms_${bms_id}
-    #   name: "cell resistance 21"
-    # cell_resistance_22:
-    #   device_id: bms_${bms_id}
-    #   name: "cell resistance 22"
-    # cell_resistance_23:
-    #   device_id: bms_${bms_id}
-    #   name: "cell resistance 23"
-    # cell_resistance_24:
-    #   device_id: bms_${bms_id}
-    #   name: "cell resistance 24"
 
 text_sensor:
   - platform: jk_rs485_bms
@@ -377,6 +238,7 @@ text_sensor:
       device_id: bms_${bms_id}
       name: "info hardware version"
     info_software_version:
+      id: bms${bms_id}_info_software_version
       device_id: bms_${bms_id}
       name: "info software version"
     info_device_name:
@@ -387,6 +249,7 @@ text_sensor:
       device_id: bms_${bms_id}
       name: "network nodes available"
     info_device_serial_number:
+      id: bms${bms_id}_info_device_serial_number
       device_id: bms_${bms_id}
       name: "info device serial number"
     # [Etxea] info_device_setup_passcode is not published : access code of the BMS app
@@ -448,9 +311,3 @@ number:
     cell_power_off_voltage:
       device_id: bms_${bms_id}
       name: "cell power off voltage"
-    charging_lowtemperature_protection:
-      device_id: bms_${bms_id}
-      name: "charging lowtemperature protection"
-    charging_lowtemperature_protection_recovery:
-      device_id: bms_${bms_id}
-      name: "charging lowtemperature protection recovery"

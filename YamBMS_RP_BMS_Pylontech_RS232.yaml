@@ -1,5 +1,5 @@
-# Updated : 2026.11.20
-# Version : 1.8.2
+# Updated : 2026.12.31
+# Version : 1.8.3
 # GitHub  : https://github.com/Sleeper85/esphome-yambms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -149,16 +149,6 @@ substitutions:
   # | BMS Settings                         |
   # +--------------------------------------+
   bms_update_interval: '3s'    # frequency at which BMS data is refreshed, going below '3s' can cause problems
-  # ---------- OPTIONAL functions of this fork, only for JK-PB. 'yes' to have it ----------
-  # With 'no', or without the line, it is not compiled and it takes nothing from the ESP32
-  function_connections: 'no'         # internal resistance of each bank, and badly connected cells
-  function_watch: 'no'               # countdown to the overcurrent cut-off, and settings changed elsewhere
-  function_incidents: 'no'           # the last minute, saved when something happens
-  function_panel: 'no'               # page at http://<address of the ESP32>/jk, without password
-  function_overcurrent_relief: 'no'  # less discharge before a JK cuts off. The grid has to be able to give the rest
-  function_charge_rotation: 'no'     # 95% every day, 100% every 10 days and a Top Balance if the cells need it. See documents/README/Charge_rotation.md
-  sniffer_live_interval: '0s'        # '500ms': fast readings, for the oscilloscope and the internal resistance. '0s': none
-  # ----------------------------------------------------------------------------------------
   # +--------------------------------------+
   # | Health & LED Assignment Logs         |
   # +--------------------------------------+
@@ -208,6 +198,8 @@ packages:
       # - path: 'packages/board/board_ESP32-S3_DevKitC-1_LED-48.yaml'
       # - path: 'packages/board/board_ESP32-S3_LilyGo-T-Connect.yaml'
       # - path: 'packages/board/board_ESP32-S3_LilyGo-T-Connect-Pro.yaml'
+      # - path: 'packages/board/board_ESP32-S3_LilyGo-T-Connect-Pro-Lite.yaml'
+      # - path: 'packages/board/board_ESP32-S3_LilyGo-T-2CAN.yaml'
       # - path: 'packages/board/board_ESP32-S3_WS-ETH.yaml'
       # - path: 'packages/board/board_ESP32-S3_WS-RS485-CAN.yaml'
       # - path: 'packages/board/board_ESP32-S3_WS-Touch-LCD-4.3.yaml'
@@ -216,6 +208,10 @@ packages:
       # - path: 'packages/board/board_ESP32-S3_YBoard.yaml'
 
       #   vars:
+      #     # Boards with WiFi and Ethernet start on WiFi : set 'W5500' for Ethernet
+      #     # Supported board : T-Connect Pro, Pro Lite and T-2CAN
+      #     board_network: 'wifi' # 'wifi' (default) or 'W5500'
+      #     # Status LED
       #     server_status_led_id: 'virtual_status_light' # led used to show status. Default = esp_light, set specific led or set to 'virtual_status_light' to disable
       #     network_status_led_id: 'virtual_status_light' # led used to show status. Default = esp_light, set specific led or set to 'virtual_status_light' to disable
 
@@ -267,66 +263,25 @@ packages:
 
 
 
-      # RS485 Sniffer
-      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_sniffer.yaml'
+      # Pylontech console of the master battery (required)
+      - path: 'packages/bms/bms_sensors_Pylontech_RS232_top.yaml'
         vars:
-          sniffer_uart_id: 'uart_esp_1'
-          # uart_flow_control_pin: ${talk_pin} # WS-RS485-CAN and other RS485 boards with a flow_control_pin
-      # BMS 1
-      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_standard.yaml'
+          pylontech_id: '1' # Default : 1. Several racks : one top per rack ('1', '2'...), and the same pylontech_id on each of its modules
+          pylontech_name: 'Pylontech 1'
+          pylontech_uart_id: 'uart_esp_1' # UART connected to the console port, through an RS232 to TTL adapter
+      # Pylontech module 1
+      - path: 'packages/bms/bms_combine_Pylontech_RS232_module.yaml'
         vars:
           bms_id: '1' # must be a number
-          bms_name: 'JK-BMS 1'
-          bms_address: '0x01' # BMS 1 DIP switch
+          bms_name: 'Pylontech-BMS 1'
+          pylontech_module_id: '1' # Module address in the rack, starting at 1
           bms_status_led_id: 'esp_light' # LED used to show status; default = esp_light, comment out to disable
-      # BMS 2
-      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_standard.yaml'
+      # Pylontech module 2
+      - path: 'packages/bms/bms_combine_Pylontech_RS232_module.yaml'
         vars:
           bms_id: '2' # must be a number
-          bms_name: 'JK-BMS 2'
-          bms_address: '0x02' # BMS 2 DIP switch
-          bms_status_led_id: 'esp_light' # LED used to show status; default = esp_light, comment out to disable
-      # BMS 3
-      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_standard.yaml'
-        vars:
-          bms_id: '3' # must be a number
-          bms_name: 'JK-BMS 3'
-          bms_address: '0x03' # BMS 3 DIP switch
-          bms_status_led_id: 'esp_light' # LED used to show status; default = esp_light, comment out to disable
-      # BMS 4
-      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_standard.yaml'
-        vars:
-          bms_id: '4' # must be a number
-          bms_name: 'JK-BMS 4'
-          bms_address: '0x04' # BMS 4 DIP switch
-          bms_status_led_id: 'esp_light' # LED used to show status; default = esp_light, comment out to disable
-      # BMS 5
-      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_standard.yaml'
-        vars:
-          bms_id: '5' # must be a number
-          bms_name: 'JK-BMS 5'
-          bms_address: '0x05' # BMS 5 DIP switch
-          bms_status_led_id: 'esp_light' # LED used to show status; default = esp_light, comment out to disable
-      # BMS 6
-      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_standard.yaml'
-        vars:
-          bms_id: '6' # must be a number
-          bms_name: 'JK-BMS 6'
-          bms_address: '0x06' # BMS 6 DIP switch
-          bms_status_led_id: 'esp_light' # LED used to show status; default = esp_light, comment out to disable
-      # BMS 7
-      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_standard.yaml'
-        vars:
-          bms_id: '7' # must be a number
-          bms_name: 'JK-BMS 7'
-          bms_address: '0x07' # BMS 7 DIP switch
-          bms_status_led_id: 'esp_light' # LED used to show status; default = esp_light, comment out to disable
-      # BMS 8
-      - path: 'packages/bms/bms_combine_JK_RS485_Modbus_bms_standard.yaml'
-        vars:
-          bms_id: '8' # must be a number
-          bms_name: 'JK-BMS 8'
-          bms_address: '0x08' # BMS 8 DIP switch
+          bms_name: 'Pylontech-BMS 2'
+          pylontech_module_id: '2' # Module address in the rack, starting at 1
           bms_status_led_id: 'esp_light' # LED used to show status; default = esp_light, comment out to disable
 
 

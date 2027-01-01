@@ -1,0 +1,51 @@
+# Updated : 2026.12.26
+# Version : 1.0.1
+# GitHub  : https://github.com/Sleeper85/esphome-yambms
+
+# YamBMS ( Yet another multi-BMS Merging Solution )
+
+# This YAML is free software: you can redistribute it and/or
+# modify it under the terms of the GNU General Public License
+# as published by the Free Software Foundation, either version 3
+# of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
+
+# Network of a board : W5500 Ethernet module on SPI.
+# Imported by the board file, from its `board_network` var. The board passes the `w5500_*` vars
+# in the `vars:` of that import, never as substitutions : the conditions below only read vars.
+#
+# SPI bus, one of :
+#   - the SPI bus pre-wired on the board, `board_spi_bus`, shared with other devices such as a
+#     display : no var, or `w5500_spi_id` to name another bus
+#   - a bus of its own : `w5500_spi_clk_pin`, `w5500_spi_mosi_pin`, `w5500_spi_miso_pin`
+#     (LilyGo T-2CAN, on its QWIIC connectors). They are not the board's `spi_*` pins.
+# Required : `w5500_cs_pin`, `w5500_clock_speed`. No default, they depend on the board.
+# Optional : `w5500_interrupt_pin`, `w5500_reset_pin`, when the board wires them.
+
+packages:
+  device_base_ethernet: !include ../base/device_base_ethernet.yaml
+  w5500_spi_pins: !include
+    file: board_options_network_W5500_spi_pins.yaml
+    condition: ${w5500_spi_clk_pin is defined}
+  w5500_spi_id: !include
+    file: board_options_network_W5500_spi_id.yaml
+    condition: ${w5500_spi_clk_pin is not defined}
+  w5500_interrupt_pin: !include
+    file: board_options_network_W5500_interrupt_pin.yaml
+    condition: ${w5500_interrupt_pin is defined}
+  w5500_reset_pin: !include
+    file: board_options_network_W5500_reset_pin.yaml
+    condition: ${w5500_reset_pin is defined}
+
+ethernet:
+  id: my_network
+  type: W5500
+  cs_pin: ${w5500_cs_pin}
+  clock_speed: ${w5500_clock_speed}

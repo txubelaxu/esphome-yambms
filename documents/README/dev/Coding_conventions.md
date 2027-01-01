@@ -20,6 +20,12 @@ For example: `bms_combine_JK_RS485_Modbus_bms_full.yaml`.
 The `_full` / `_standard` / `_minimal` / `_secondary` variants control **how many entities are
 exposed**, not the logic itself.
 
+When one package covers several models of a brand, the model is a var, not a file. A fragment
+holding the entities of one model is named after the file that imports it, followed by the model:
+`bms_sensors_JK_RS485_Modbus_bms_minimal_PB.yaml` is imported by
+`bms_sensors_JK_RS485_Modbus_bms_minimal.yaml` when `bms_jk_model` is `PB`. See
+[Design_decisions.md](Design_decisions.md) for the reasons.
+
 ## File header
 
 Every package YAML starts with the same header block:
@@ -85,6 +91,24 @@ packages:
 `canbus_platform` has no default, and the id of the node stays free in `canbus_node_id`. See
 [Design_decisions.md](Design_decisions.md) for the reasons.
 
+## SPI bus
+
+| Id or pins | Bus | Declared by |
+|---|---|---|
+| `board_spi_bus` | pre-wired on the board, with its soldered devices | the board file |
+| `spi_bus`, from `spi_clk_pin`, `spi_mosi_pin`, `spi_miso_pin` | the general bus, for an external MCP2515 or other devices | `board_options_itf_bus_spi.yaml` |
+| `<device>_spi_clk_pin`... | a bus of one external module | the module's package |
+
+A device on `board_spi_bus` joins it by id and only brings its own pins, such as its CS:
+
+```yaml
+    vars:
+      w5500_cs_pin: '10'          # on board_spi_bus, the default of w5500_spi_id
+```
+
+A bus of one module is prefixed with that module: `w5500_spi_clk_pin`, `wk2168_spi_clk`. See
+[Design_decisions.md](Design_decisions.md) for the reasons.
+
 ## Entity IDs
 
 Entity IDs follow `<domain>${xxx_id}_<name>`:
@@ -126,7 +150,7 @@ picking an arbitrary priority.
 
 ## Validating a change
 
-There is no test suite. Validate a YAML with:
+Validate a YAML with:
 
 ```bash
 esphome config <file>.yaml    # validation only
@@ -134,3 +158,15 @@ esphome compile <file>.yaml   # full compilation
 ```
 
 See [Installation_procedure.md](../Installation_procedure.md).
+
+A change to a function or to the behaviour of YamBMS is then checked with the DEMO simulator,
+before it is tested on hardware:
+
+```bash
+esphome compile YamBMS_LP_Simulator.yaml
+.esphome/build/yambms-simulator/.pioenvs/yambms-simulator/program > run.log
+python3 tools/simulator_check.py run.log
+```
+
+See [Simulator.md](Simulator.md): what it covers, how to pick the scenarios, how to read the
+result.

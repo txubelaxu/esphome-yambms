@@ -1,5 +1,5 @@
-# Updated : 2026.11.17
-# Version : 1.8.2
+# Updated : 2026.12.31
+# Version : 1.8.3
 # GitHub  : https://github.com/Sleeper85/esphome-yambms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -18,7 +18,7 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/gpl.html>.
 
 substitutions:
-  yambms_version: "1.8.2"
+  yambms_version: "1.8.3"
   yambms_build: ''                        # [Etxea] added to `Running version`, for example -rc1. Not used to check updates.
   # YamBMS services
   yambms_update_service: 'true'           # Set to false to disable update checks
@@ -48,6 +48,23 @@ substitutions:
   # Custom CCL/DCL Derating Reason
   yambms_custom_ccl_derating_reason: 'Custom CCL Derating'
   yambms_custom_dcl_derating_reason: 'Custom DCL Derating'
+  # Per-BMS snapshot (yambms${yambms_id}_var_bms_snapshot): index of each value in the array
+  YB_SNAP_VOLTAGE:          "0"   # (V) total voltage
+  YB_SNAP_CURRENT:          "1"   # (A) + = charge
+  YB_SNAP_SOC:              "2"   # (%)
+  YB_SNAP_SOH:              "3"   # (%)
+  YB_SNAP_CYCLES:           "4"   # charging cycles
+  YB_SNAP_CAPACITY:         "5"   # (Ah) battery capacity
+  YB_SNAP_MAX_TEMP:         "6"   # (°C)
+  YB_SNAP_MIN_TEMP:         "7"   # (°C)
+  YB_SNAP_MAX_TEMP_SENSOR:  "8"   # number of the sensor with the max temperature
+  YB_SNAP_MIN_TEMP_SENSOR:  "9"   # number of the sensor with the min temperature
+  YB_SNAP_MAX_CELL_V:       "10"  # (V) max cell voltage
+  YB_SNAP_MIN_CELL_V:       "11"  # (V) min cell voltage
+  YB_SNAP_MAX_CELL:         "12"  # number of the cell with the max voltage
+  YB_SNAP_MIN_CELL:         "13"  # number of the cell with the min voltage
+  YB_SNAP_ERRORS:           "14"  # yambms_errors_bitmask
+  YB_SNAP_SIZE:             "15"
 
 globals:
   # [Etxea] Absorption, and last time that every BMS was at 100% SoC
@@ -137,6 +154,17 @@ globals:
     type: int
     restore_value: no
     initial_value: '0'
+  # Per-BMS snapshot, for inverter protocols that report each pack (e.g. EG4 on CAN):
+  # bms_id -> function filling the values at the YB_SNAP_* indexes, false when that BMS
+  # cannot be combined. Registered by bms_combine.yaml, read by the protocol packages.
+  - id: yambms${yambms_id}_var_bms_snapshot
+    type: std::map<int, std::function<bool(std::array<float, ${YB_SNAP_SIZE}> &)>>
+  # Per-BMS identity, for the same protocols: bms_id -> function filling the serial number and
+  # the firmware version (text, empty when unknown) and returning true when the BMS reads a serial
+  # number. Registered by bms_identity.yaml, only for the BMS packages that read them; a BMS that
+  # is not in the map has no identity.
+  - id: yambms${yambms_id}_var_bms_identity
+    type: std::map<int, std::function<bool(std::string &, std::string &)>>
   - id: yambms${yambms_id}_var_to_combine_bms_number
     type: int
     restore_value: no

@@ -1,5 +1,5 @@
-# Updated : 2026.11.20
-# Version : 1.8.2
+# Updated : 2026.12.31
+# Version : 1.8.3
 # GitHub  : https://github.com/Sleeper85/esphome-yambms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -196,6 +196,8 @@ packages:
     # file: 'packages/board/board_ESP32-S3_DevKitC-1_LED-48.yaml'
     # file: 'packages/board/board_ESP32-S3_LilyGo-T-Connect.yaml'
     # file: 'packages/board/board_ESP32-S3_LilyGo-T-Connect-Pro.yaml'
+    # file: 'packages/board/board_ESP32-S3_LilyGo-T-Connect-Pro-Lite.yaml'
+    # file: 'packages/board/board_ESP32-S3_LilyGo-T-2CAN.yaml'
     # file: 'packages/board/board_ESP32-S3_WS-ETH.yaml'
     # file: 'packages/board/board_ESP32-S3_WS-RS485-CAN.yaml'
     # file: 'packages/board/board_ESP32-S3_WS-Touch-LCD-4.3.yaml'
@@ -204,6 +206,10 @@ packages:
     # file: 'packages/board/board_ESP32-S3_YBoard.yaml'
 
     # vars:
+    #   # Boards with WiFi and Ethernet start on WiFi : set 'W5500' for Ethernet
+    #   # Supported board : T-Connect Pro, Pro Lite and T-2CAN
+    #   board_network: 'wifi' # 'wifi' (default) or 'W5500'
+    #   # Status LED
     #   server_status_led_id: 'virtual_status_light' # led used to show status. Default = esp_light, set specific led or set to 'virtual_status_light' to disable
     #   network_status_led_id: 'virtual_status_light' # led used to show status. Default = esp_light, set specific led or set to 'virtual_status_light' to disable
 
@@ -282,6 +288,8 @@ packages:
       canbus_platform: 'esp32_can'        # esp32_can / mcp2515
       canbus_node_id: 'canbus_inverter_1' # CAN bus node to which your inverter is connected
       canbus_bitrate: '500kbps'           # Default : 500kbps
+      # Per-pack data (EG4 protocol only for now): BMS (bms_id) reported on this bus, '{0}' = all or e.g. '{1,2,5}'
+      canbus_reported_packs: '{0}'
 
 
 

@@ -168,11 +168,43 @@ This board has an `Ethernet` port and can be powered from `POE` (optional).
 
 ### ESP32-S3 LilyGo T-Connect Pro
 
+WiFi by default, or wired Ethernet with its W5500 :
+
 ```YAML
-  board: !include packages/board/board_ESP32-S3_LilyGo-T-Connect-Pro.yaml
+  board: !include
+    file: packages/board/board_ESP32-S3_LilyGo-T-Connect-Pro.yaml
+    vars:
+      board_network: 'W5500' # 'wifi' (default) or 'W5500'
 ```
 > [!NOTE]
 > The device has an integrated 120 Ohm termination resistor. If used as a node in the middle, this resistor must be removed.
+
+### ESP32-S3 LilyGo T-Connect Pro Lite
+
+The T-Connect Pro without its screen, with four RGB LEDs. WiFi by default, or wired Ethernet with its W5500 :
+
+```YAML
+  board: !include
+    file: packages/board/board_ESP32-S3_LilyGo-T-Connect-Pro-Lite.yaml
+    vars:
+      board_network: 'W5500' # 'wifi' (default) or 'W5500'
+```
+> [!IMPORTANT]
+> This board used to run on Ethernet only. It now starts on WiFi, like every board with WiFi and Ethernet : set `board_network: 'W5500'` to stay on Ethernet.
+
+> [!NOTE]
+> The device has an integrated 120 Ohm termination resistor. If used as a node in the middle, this resistor must be removed.
+
+### ESP32-S3 LilyGo T-2CAN
+
+Two CAN ports (native TWAI and an MCP2515) and no RS485 port : the BMS are read through an RS485-to-Ethernet gateway, see [Board_LilyGo_T-2CAN.md](Board_LilyGo_T-2CAN.md). WiFi by default, or wired Ethernet with a W5500 module on the QWIIC connectors :
+
+```YAML
+  board: !include
+    file: packages/board/board_ESP32-S3_LilyGo-T-2CAN.yaml
+    vars:
+      board_network: 'W5500' # 'wifi' (default) or 'W5500'
+```
 
 ## Board options
 

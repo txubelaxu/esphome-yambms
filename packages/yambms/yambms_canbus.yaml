@@ -1,5 +1,5 @@
-# Updated : 2026.11.14
-# Version : 2.7.5
+# Updated : 2026.12.30
+# Version : 2.8.2
 # GitHub  : https://github.com/Sleeper85/esphome-yambms
 
 # YamBMS ( Yet another multi-BMS Merging Solution )
@@ -100,6 +100,24 @@ globals:
     type: uint32_t
     restore_value: no
     initial_value: "0"
+  # EG4 0x405 answer queued for sending: (can_id, data)
+  - id: canbus${canbus_id}_eg4_burst
+    type: std::vector<std::pair<uint32_t, std::array<uint8_t, 8>>>
+  # EG4 0x405: when the first answer was held for a serial number not read yet (0 = not held),
+  # and whether an answer has gone out since boot
+  - id: canbus${canbus_id}_eg4_hold_since_ms
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
+  - id: canbus${canbus_id}_eg4_answered
+    type: bool
+    restore_value: no
+    initial_value: "false"
+  # BMS (bms_id) reported pack by pack on this bus, for the protocols that do it (EG4 for now),
+  # e.g. '{1,2,5}'; '{0}' = all
+  - id: canbus${canbus_id}_reported_packs
+    type: std::vector<uint8_t>
+    initial_value: "${canbus_reported_packs | default('{0}')}"
 
 select:
   # Inverter brand. On its own it drives nothing: it selects the default
@@ -162,6 +180,7 @@ select:
       - "SMA"
       - "Victron"
       - "LuxPower"
+      - "EG4"
       # - "Deye PCS (beta)"
     restore_value: true
     initial_option: "Automatic"
@@ -274,6 +293,7 @@ script:
             else if (choice == "Victron")         proto = ${YB_PROTO_CAN_VICTRON};
             else if (choice == "LuxPower")        proto = ${YB_PROTO_CAN_LUXPOWER};
             else if (choice == "Deye PCS (beta)") proto = ${YB_PROTO_CAN_DEYE_PCS};
+            else if (choice == "EG4")             proto = ${YB_PROTO_CAN_EG4};
             else                                  proto = ${YB_PROTO_NONE};
           }
 
@@ -367,6 +387,23 @@ script:
             id(canbus${canbus_id}_status).publish_state(false);               // Set CANBUS status to OFF
             id(inverter_com_status).publish_state(false);                     // Set Inverter com. status to OFF
           }
+  - id: canbus${canbus_id}_script_eg4_burst
+    mode: single
+    then:
+      - while:
+          condition:
+            lambda: return !id(canbus${canbus_id}_eg4_burst).empty();
+          then:
+            - lambda: |-
+                auto &burst = id(canbus${canbus_id}_eg4_burst);
+                if (id(canbus${canbus_id}_active_protocol) != ${YB_PROTO_CAN_EG4}) {
+                  burst.clear();                               // protocol changed mid-burst: drop the rest
+                } else {
+                  const auto &frame = burst.front();
+                  id(${canbus_node_id}).send_data(frame.first, false, std::vector<uint8_t>(frame.second.begin(), frame.second.end()));
+                  burst.erase(burst.begin());
+                }
+            - delay: 11ms
 
 # +--------------------------------------+
 # | Start CAN Handling                   |
@@ -388,6 +425,141 @@ canbus:
         use_extended_id: true
         then:
           - script.execute: canbus${canbus_id}_script_inverter_ack
+
+      # 0x405 - EG4 inverter asks for per-pack data
+      - can_id: 0x405
+        then:
+          - lambda: |-
+              if (id(canbus${canbus_id}_active_protocol) != ${YB_PROTO_CAN_EG4}) return;
+              if (id(yambms${yambms_id}_var_initialized) == false) return;
+              auto &burst = id(canbus${canbus_id}_eg4_burst);
+              if (!burst.empty()) return;                    // still sending the last answer
+              const auto &wanted = id(canbus${canbus_id}_reported_packs);
+              const bool all = std::find(wanted.begin(), wanted.end(), 0) != wanted.end();
+
+              using Frames = std::array<std::array<uint8_t, 8>, 7>;
+              using Snapshot = std::array<float, ${YB_SNAP_SIZE}>;
+              // Little-endian fields; see the EG4 protocol section in YamBMS_functions.md
+              auto put16 = [](uint8_t *m, int at, float value, float lo, float hi) {
+                if (std::isnan(value)) value = 0;
+                const int32_t raw = (int32_t) lroundf(std::min(std::max(value, lo), hi));
+                m[at] = raw & 0xFF;
+                m[at + 1] = (raw >> 8) & 0xFF;
+              };
+              auto put8 = [](uint8_t *m, int at, float value, float hi) {
+                if (std::isnan(value)) value = 0;
+                m[at] = (uint8_t) lroundf(std::min(std::max(value, 0.0f), hi));
+              };
+              bool missing_serial = false;                    // a BMS that reads one has not yet
+              auto encode = [&](int bms, const Snapshot &s, Frames &f) {
+                for (auto &frame : f) frame.fill(0);
+                // Group 0: bytes 0-3 alarms, byte 4 pack count (set below), capacity 1 Ah,
+                // byte 7 0xC0 as a real EG4 master sends (meaning not decoded).
+                // TODO: per-pack alarms. The bit mapping of bytes 0-3 is not decoded yet, so they stay 0
+                // even when s[YB_SNAP_ERRORS] is set; bank alarms still go out in 0x359.
+                put16(f[0].data(), 5, s[${YB_SNAP_CAPACITY}], 0, 65535);
+                f[0][7] = 0xC0;
+                // Group 1: bank limits, same as 0x351 (0.1 V / 0.1 A)
+                put16(f[1].data(), 0, id(yambms${yambms_id}_requested_charge_voltage).state * 10, 0, 65535);
+                put16(f[1].data(), 2, id(yambms${yambms_id}_requested_charge_current).state * 10, 0, 65535);
+                put16(f[1].data(), 4, id(yambms${yambms_id}_requested_discharge_current).state * 10, 0, 65535);
+                put16(f[1].data(), 6, id(yambms${yambms_id}_requested_discharge_voltage).state * 10, 0, 65535);
+                // Group 2: voltage 0.01 V, current 0.1 A signed (+ = charge), SOC %, SOH %, cycles
+                put16(f[2].data(), 0, s[${YB_SNAP_VOLTAGE}] * 100, 0, 65535);
+                put16(f[2].data(), 2, s[${YB_SNAP_CURRENT}] * 10, -32768, 32767);
+                put8(f[2].data(), 4, s[${YB_SNAP_SOC}], 100);
+                put8(f[2].data(), 5, s[${YB_SNAP_SOH}], 100);
+                put16(f[2].data(), 6, s[${YB_SNAP_CYCLES}], 0, 65535);
+                // Group 3: max / min temperature 0.1 °C signed, max / min cell mV
+                put16(f[3].data(), 0, s[${YB_SNAP_MAX_TEMP}] * 10, -32768, 32767);
+                put16(f[3].data(), 2, s[${YB_SNAP_MIN_TEMP}] * 10, -32768, 32767);
+                put16(f[3].data(), 4, s[${YB_SNAP_MAX_CELL_V}] * 1000, 0, 65535);
+                put16(f[3].data(), 6, s[${YB_SNAP_MIN_CELL_V}] * 1000, 0, 65535);
+                // Group 4: sensor / cell numbers; firmware minor, major; then FF 00.
+                // YamBMS numbers temperature sensors bms_id x 100 + sensor: send the sensor only.
+                put8(f[4].data(), 0, std::fmod(s[${YB_SNAP_MAX_TEMP_SENSOR}], 100.0f), 255);
+                put8(f[4].data(), 1, std::fmod(s[${YB_SNAP_MIN_TEMP_SENSOR}], 100.0f), 255);
+                put8(f[4].data(), 2, s[${YB_SNAP_MAX_CELL}], 255);
+                put8(f[4].data(), 3, s[${YB_SNAP_MIN_CELL}], 255);
+                // Serial number and firmware of the BMS, when its package registers them
+                std::string serial, firmware;
+                auto identity = id(yambms${yambms_id}_var_bms_identity).find(bms);
+                bool has_serial = false;
+                if (identity != id(yambms${yambms_id}_var_bms_identity).end()) has_serial = identity->second(serial, firmware);
+                // Firmware: the last two numbers of the version string as major.minor
+                // ("Z02T13" -> 2.13, "15.41" -> 15.41, JK-B "10.XW_S10.07" -> 10.07, the
+                // software part after the hardware one); else 2.13, as an EG4-LL on Z02T13
+                // reports, because the inverter may ignore a pack reporting 0.0
+                int fw[2] = {2, 13}, found[2] = {0, 0}, n = 0;
+                for (size_t i = 0; i < firmware.size();) {
+                  if (!isdigit((unsigned char) firmware[i])) { i++; continue; }
+                  int v = 0;
+                  while (i < firmware.size() && isdigit((unsigned char) firmware[i])) v = std::min(v * 10 + (firmware[i++] - '0'), 256);
+                  found[0] = found[1];
+                  found[1] = v;
+                  n++;
+                }
+                if (n >= 2 && found[0] <= 255 && found[1] <= 255 && (found[0] || found[1])) {
+                  fw[0] = found[0];
+                  fw[1] = found[1];
+                }
+                f[4][4] = fw[1];
+                f[4][5] = fw[0];
+                f[4][6] = 0xFF;
+                // Groups 5 and 6: the serial number (printable ASCII, up to 16 characters),
+                // else "Battery_ID_NN"; NUL padded
+                std::string name;
+                for (char c : serial)
+                  if (c >= 0x20 && c < 0x7F) name += c;
+                while (!name.empty() && name.back() == ' ') name.pop_back();
+                while (!name.empty() && name.front() == ' ') name.erase(0, 1);
+                if (name.size() > 16) name.resize(16);
+                if (name.empty() && has_serial) missing_serial = true;
+                if (name.empty()) {
+                  char fallback[17];
+                  snprintf(fallback, sizeof(fallback), "Battery_ID_%02d", bms);
+                  name = fallback;
+                }
+                memcpy(f[5].data(), name.data(), std::min<size_t>(name.size(), 8));
+                if (name.size() > 8) memcpy(f[6].data(), name.data() + 8, name.size() - 8);
+              };
+
+              // Encode every pack first: a BMS that cannot be combined is left out entirely.
+              std::vector<std::pair<int, Frames>> packs;
+              for (auto &entry : id(yambms${yambms_id}_var_bms_snapshot)) {
+                const int bms = entry.first;
+                if (bms < 1 || bms > 32) continue;
+                if (!all && std::find(wanted.begin(), wanted.end(), bms) == wanted.end()) continue;
+                Snapshot s{};
+                if (!entry.second(s)) continue;
+                packs.emplace_back(bms, Frames{});
+                encode(bms, s, packs.back().second);
+              }
+              // At boot, hold the first answer until every BMS that reads a serial number has it
+              // (the JK info frame comes a few seconds after the cell data), so the inverter does
+              // not see a Battery_ID_NN pack renamed on the next answer. At most 60 s, then
+              // Battery_ID_NN is sent for the ones still missing.
+              if (missing_serial && !id(canbus${canbus_id}_eg4_answered)) {
+                auto &since = id(canbus${canbus_id}_eg4_hold_since_ms);
+                if (since == 0) since = millis();
+                if (millis() - since < 60000) {
+                  ESP_LOGI("canbus", "EG4: 0x405 held until the BMS serial numbers are read (%u s at most)",
+                           (unsigned) ((60000 - (millis() - since)) / 1000));
+                  return;
+                }
+              }
+              id(canbus${canbus_id}_eg4_answered) = true;
+              // Group 0 byte 4 is the number of packs in the answer
+              for (auto &pack : packs) pack.second[0][4] = (uint8_t) packs.size();
+              // Same order as a real EG4 master: group by group, packs in order within each group.
+              // Pack 6's group 0 frame has can_id 0x405, the id of the inverter's request: a real
+              // EG4 master sends it that way too, so this is not a bug.
+              burst.reserve(packs.size() * 7);
+              for (int group = 0; group < 7; group++)
+                for (auto &pack : packs)
+                  burst.push_back({0x400u + 0x20u * group + (uint32_t) (pack.first - 1), pack.second[group]});
+              ESP_LOGI("canbus", "EG4: answering 0x405 with %u frames", (unsigned) burst.size());
+              if (!burst.empty()) id(canbus${canbus_id}_script_eg4_burst).execute();
 
 interval:
   - interval: 30s
@@ -414,8 +586,9 @@ interval:
               {
                 int index = id(canbus${canbus_id}_can_frame_index);
 
-                // PYLON V1 / LuxPower CAN frames
-                if ((id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_PYLON_V1}) || (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER}))
+                // PYLON V1 / LuxPower / EG4 CAN frames
+                if ((id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_PYLON_V1}) || (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER}) ||
+                    (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_EG4}))
                 {
                     int can_frame[] = {1, 2, 3, 4, 5, 6};
                     int max_index = sizeof(can_frame) / sizeof(can_frame[0]) - 1;
@@ -498,6 +671,10 @@ interval:
                             // Deye BAT SE-G5.1 Pro-B (EVE 100Ah) reply :
                             return {0x44, 0x59, 0x30, 0x30, 0x31, 0x03, 0xE8, 0x03}; // Deye PCS
 
+                          case ${YB_PROTO_CAN_EG4}:
+                            ESP_LOGD("canbus_debug", "send can_id: 0x35E ASCII : EG4-LL");
+                            return {0x45, 0x47, 0x34, 0x2D, 0x4C, 0x4C, 0x00, 0x00}; // EG4-LL (as sent by an EG4-LL battery master)
+
                           // Victron and LuxPower : YamBMS
                           default:
                             ESP_LOGD("canbus_debug", "send can_id: 0x35E ASCII : YamBMS");
@@ -561,7 +738,7 @@ interval:
                         // Byte [04:05] : Max Cell Voltage         (1 mV)
                         // Byte [06:07] : Min Cell voltage         (1 mV)
 
-                        if (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER}) {
+                        if ((id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER}) || (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_EG4})) {
                           int min_cell_voltage_i = lroundf(id(yambms${yambms_id}_min_cell_voltage).state * 1000.0f);
                           int max_cell_voltage_i = lroundf(id(yambms${yambms_id}_max_cell_voltage).state * 1000.0f);
                           can_mesg[4] = max_cell_voltage_i & 0xff;
@@ -601,7 +778,7 @@ interval:
                         // Byte [04:05] : Max cell temperature     (0.1 °C)
                         // Byte [06:07] : Min cell temperature     (0.1 °C)
 
-                        if (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER})
+                        if ((id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER}) || (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_EG4}))
                         {
                           // Added 0.1 °C safeguard to max temperature so that max and min values are never equal
                           can_mesg[4] = int16_t(lroundf(id(yambms${yambms_id}_max_temperature).state * 10 + 1)) & 0xff;
@@ -680,7 +857,7 @@ interval:
                         // LuxPower
                         // Byte [05:06] : Battery Capacity     (1 Ah)
 
-                        if (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER}) {
+                        if ((id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER}) || (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_EG4})) {
                           can_mesg[5] = uint16_t(id(yambms${yambms_id}_battery_capacity).state) & 0xff;
                           can_mesg[6] = uint16_t(id(yambms${yambms_id}_battery_capacity).state) >> 8 & 0xff;
                         }
@@ -717,7 +894,7 @@ interval:
 
                         // LuxPower
                         // Byte [02:03] : Cycle count     (1 cycle)
-                        if (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER}) {
+                        if ((id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_LUXPOWER}) || (id(canbus${canbus_id}_active_protocol) == ${YB_PROTO_CAN_EG4})) {
                           can_mesg[2] = uint16_t(id(yambms${yambms_id}_charging_cycles).state) & 0xff;
                           can_mesg[3] = uint16_t(id(yambms${yambms_id}_charging_cycles).state) >> 8 & 0xff;
                         }

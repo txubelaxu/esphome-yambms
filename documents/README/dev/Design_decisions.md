@@ -171,6 +171,56 @@ the SoC reference has to be trusted before it is used again.
 and the loop skips id `0` (`if (!bms_id) continue;`). Do not "clean up" the zero — it is what
 makes an unmapped shunt valid.
 
+### Per-pack data is read through a snapshot
+
+**Files:** `packages/bms/bms_combine.yaml`, `packages/yambms/yambms_core.yaml`,
+`packages/yambms/yambms_canbus.yaml`
+
+Some inverter protocols report each pack, not only the bank: EG4 does it in its answer to `0x405`.
+The protocol package cannot read the BMS sensors itself. It does not know at compile time which
+`bms_id` exist, and only the BMS package can write `id(bms${bms_id}_...)`.
+
+So each BMS registers a function, at `on_boot` priority 600, in
+`yambms${yambms_id}_var_bms_snapshot`, a `std::map` keyed by `bms_id`. The function copies the
+values of that BMS into a `std::array<float, YB_SNAP_SIZE>` and returns `false` when
+`bms${bms_id}_can_be_combined` is false. The protocol package walks the map when it needs the data,
+and does all the encoding.
+
+- **The snapshot is neutral.** It holds values in physical units, never a byte layout. Do not move
+  an encoding back into `bms_combine.yaml`: every user compiles that file, with or without CAN, and
+  each protocol that reports packs would add its own encoder there.
+- **`can_be_combined` is the only guard.** It already checks every value the snapshot copies, so a
+  snapshot that returns `true` holds no `NaN`. A value added to the snapshot must also be added to
+  the `can_be_combined` condition.
+- **The values are read when the protocol asks**, not once per round. The guard is the state
+  `can_be_combined` was given in STEP 1 of the last round.
+- **An array with named indexes, not a struct.** A struct used as the type of a `globals:` entry
+  needs a C++ header, included through `esphome: includes:`. The `YB_SNAP_*` substitutions in
+  `yambms_core.yaml` name the indexes instead. Like `YB_PROTO_*` they are internal, never persisted
+  nor published, so they can be renumbered. Adding a value means adding a constant and raising
+  `YB_SNAP_SIZE`.
+
+The serial number and the firmware version are text, so they are not in the snapshot. A BMS
+package that reads them includes `packages/bms/bms_identity.yaml`, which registers a second
+function in `yambms${yambms_id}_var_bms_identity` (same key, same priority) filling two
+`std::string`. It names the text sensors as suffixes of `bms${bms_id}_`, and leaves out the var of one it
+does not have. A BMS that is not in that map has no identity, and the protocol keeps its defaults.
+
+- **Only a value that tells packs apart is a serial.** The EG4 LL-V2 `serial_number` (ZTR) is the
+  same on every pack, so the EG4 package registers its firmware only. Do not pass it as a serial.
+- **The identity is read under the snapshot's guard.** The protocol only asks for it for a BMS
+  whose snapshot returned `true`.
+
+`canbus_reported_packs` picks the BMS whose snapshot is reported on a CAN bus, for instance when two
+inverters each see their own packs. Its name is deliberately not tied to a protocol: which packs an
+inverter sees is a matter of wiring, and any protocol that reports each pack needs the same choice.
+Only `EG4` reads it for now.
+
+It is an initialiser list, like `shunt${shunt_id}_bms_map`, so a malformed value fails at compile
+time instead of being parsed at boot. Its sentinel is the opposite of the shunt one: `'{0}'` means
+**all** packs here, while in `bms_ids` it means no BMS. Do not align one on the other, the default
+of each is the safe one for its use.
+
 ## CAN frame catalogue
 
 **File:** `packages/yambms/yambms_canbus.yaml`
@@ -207,6 +257,46 @@ it".
 PYLON V2 uses byte 1 bit 4 of `0x359` for a communication timeout that stops charge and
 discharge, and byte 3 bit 4 is reserved. Cell imbalance used to be sent on both, so an imbalance
 alarm could stop the inverter. It is only sent on `0x35A` now. Do not put it back in `0x359`.
+
+### EG4 answers `0x405` with a burst, outside the sequence
+
+With the `EG4` protocol, the inverter sends `0x405` (8 × `00`) about once a minute, and YamBMS
+answers with seven frames per pack, on `0x400 + 0x20 × group + (bms_id − 1)`, so `0x400` to
+`0x4DF`. The layout and the timing were decoded from a real EG4-LL master (Z02T13) answering an
+EG4 FlexBOSS.
+
+- **The answer is not part of the frame sequence.** It is a request and a response, and its size
+  depends on the number of packs: 98 frames for 14 packs. `on_frame` only fills
+  `canbus${canbus_id}_eg4_burst`, and `canbus${canbus_id}_script_eg4_burst` sends it. Sending from
+  `on_frame` would block the loop task for over a second.
+- **11 ms between frames, group by group, packs in order within each group.** That is the order
+  and the spacing of the real master. Do not send pack by pack, and do not speed it up.
+- **A burst in progress is never restarted.** A `0x405` received before the queue is empty is
+  ignored, and a protocol change drops what is left in the queue.
+- **Pack 6, group 0 is sent on `0x405`**, the ID of the request. The real master does it too. Do
+  not skip or move that frame.
+- **The pack number is the `bms_id`**, not the position in the answer: BMS 3 is always pack 3
+  (CAN IDs `0x402`, `0x422`...), even when BMS 2 is absent. Group 0 byte 4 carries the number of
+  packs actually in the answer.
+- **Groups 5 and 6 are the pack name**, 16 bytes of ASCII, NUL padded: the serial number from the
+  BMS identity, else `Battery_ID_NN`. The inverter may take a name change for a new pack, so the
+  first `0x405` after a boot is not answered while a BMS whose identity reads a serial number
+  (the identity function returns `true`) has not read it yet; after 60 s it is answered anyway,
+  with `Battery_ID_NN` for those. Only the first answer waits: a BMS that comes online later is
+  not held.
+- **Group 4 sends the sensor number, not the YamBMS temperature sensor id.** YamBMS numbers
+  temperature sensors `bms_id × 100 + sensor`; the inverter shows the byte as is, so `104` would
+  read as sensor 104. The encoder sends the value modulo 100.
+- **Group 1 carries the bank limits**, the values of `0x351`, already divided by the number of
+  declared links. Do not replace them with per-pack limits.
+- **Two constants come from the captures**: `0xC0` in group 0 byte 7, whose meaning is not
+  decoded, and firmware `2.13` in group 4, because the inverter may ignore a pack reporting `0.0`.
+  Keep them. `2.13` is the fallback: a BMS identity with a version string replaces it with the
+  last two numbers of that string, never with `0.0`. The last two, not the first two: a JK-B
+  reports the hardware version before the software one (`10.XW_S10.07` is 10.07, not 10.10).
+- **The per-pack alarm bytes (group 0, bytes 0 to 3) are sent as `0`.** Their bit mapping is not
+  decoded yet. Bank alarms still go out on `0x359`, and `YB_SNAP_ERRORS` is already in the
+  snapshot for when the mapping is known.
 
 ## Frame sequencing
 
@@ -650,6 +740,120 @@ the bit rate is not a property of the controller but of the bus.
 select does change at runtime. So a protocol that does not run at 500 kbps cannot work from the
 select alone: the user must also set `canbus_bitrate`. Any such protocol needs a `Note` in
 `yambms_brand_registry.yaml` that says so.
+
+## The network is picked by the board, from `board_network`
+
+**Files:** `packages/board/board_options_network_*.yaml`,
+`packages/board/board_ESP32-S3_LilyGo-T-2CAN.yaml`,
+`packages/board/board_ESP32-S3_LilyGo-T-Connect-Pro.yaml`,
+`packages/board/board_ESP32-S3_LilyGo-T-Connect-Pro-Lite.yaml`
+
+A board that runs either on WiFi or on a W5500 module has one board file, not one per network. It
+imports `board_options_network_${board_network}.yaml`, and the user picks the network in the
+`vars:` of the board, above `server_status_led_id` and `network_status_led_id`. What belongs to the
+board, its pins and fixes such as the T-2CAN MCP2515 reset in `on_boot`, then exists once.
+
+Pass `board_network` in the `vars:` of the board include: the file name is resolved when the board
+file is loaded.
+
+### The board passes the W5500 wiring in the `vars:` of the import
+
+`board_options_network_W5500.yaml` reads the `w5500_*` vars, and the board file passes them in the
+`vars:` of its `network` import. The wiring belongs to the board, not to the user, and the package
+cannot know it, so `w5500_cs_pin` and `w5500_clock_speed` have no default. With `wifi` those vars
+are unused, which is harmless.
+
+They are vars, not substitutions of the board. The package picks its sub-files with `condition:`, and
+a condition only reads the vars of the include: a substitution declared in the board file is not
+known yet when the includes are resolved.
+
+### A shared bus, or a bus of its own
+
+- **Shared bus**: the W5500 joins the SPI bus pre-wired on the board, `board_spi_bus`, or the one
+  named by `w5500_spi_id`. On the T-Connect Pro the W5500, the screen and the LoRa module share one bus.
+  ESPHome supports a W5500 on a shared bus since 2026.9.0 (`ethernet: spi_id:`). Before that, the
+  T-Connect Pro could only run on WiFi.
+- **A bus of its own**: `w5500_spi_clk_pin`, `w5500_spi_mosi_pin` and `w5500_spi_miso_pin`. On the
+  T-2CAN the W5500 is wired to the QWIIC connectors. Those are not the board's `spi_*` pins, which
+  are its general bus, used by the MCP2515.
+
+The T-Connect Pro Lite declares `board_spi_bus` even on WiFi. Its pins are wired to the W5500 and the LoRa
+module, so nothing else can use them.
+
+`interrupt_pin` and `reset_pin` are included only when the board passes them: ESPHome can only add a
+key by including a whole file.
+
+### `board_network` defaults to `wifi`, on every board
+
+`canbus_platform` has no default because a wrong platform is valid configuration on the wrong pins,
+and it fails silently on the wire. A wrong network is not silent: the node never joins the network,
+which shows at the first flash over USB.
+
+The default is the same on every board, including the T-Connect Pro Lite, which ran on Ethernet
+only before it had the var. Its users add `board_network: 'W5500'`, and the changelog says so as a
+breaking change. Do not give a board a default of its own: the comment of the examples, the guides
+and the user's habits all assume `wifi`.
+
+### The bus pre-wired on a board is `board_spi_bus`
+
+A bus is named after who declares it, not after what is on it:
+
+- **`board_spi_bus`**: the bus pre-wired on the board, with its soldered devices, declared by the
+  board file. The screen, the W5500 and the LoRa module of the T-Connect Pro, the screen of the
+  AtomS3 and AtomS3R, the APA102 LEDs of the T-Connect. A device joins it by id, as the W5500 does
+  by default.
+- **`spi_bus`**: the general bus that `board_options_itf_bus_spi.yaml` builds from the `spi_*` pins,
+  for an external MCP2515 or other devices.
+
+The two ids never meet, so `board_options_itf_bus_spi.yaml` never conflicts with the bus of the
+board. It still needs the `spi_*` pins: the T-Connect Pro and Pro Lite have none, their SPI bus is
+entirely pre-wired, and including it there fails on the unresolved `${spi_mosi_pin}`. Do not rename
+`board_spi_bus` to `spi_bus`: on the AtomS3, AtomS3R and T-Connect the `spi_*` pins are a second,
+external bus, and including that file would fail with `ID spi_bus redefined`.
+
+A board with two pre-wired buses declared by its file would need a second name. None does so far.
+
+`board_options_itf_canbus_mcp2515.yaml` still declares its own bus from `spi_*`. Until it joins a
+bus by id, a board does not declare `spi_*` on the pins of `board_spi_bus`: the MCP2515 would declare
+a second bus on the same pins. The T-Connect Pro and Pro Lite have no `spi_*`, so including the
+MCP2515 there fails validation instead.
+
+## The JK-PB and the JK-B share the JK RS485 Modbus packages
+
+**Files:** `packages/bms/bms_combine_JK_RS485_Modbus_bms_*.yaml`,
+`packages/bms/bms_sensors_JK_RS485_Modbus_bms_*.yaml`,
+`packages/bms/bms_modbus_JK_RS485_Modbus_bms_standard.yaml`
+
+A JK-B with the `JK BMS RS485 Modbus V1.0` protocol on its UART1 port speaks the same frames as a
+JK-PB, through the same `jk_rs485_bms` component. It only has fewer entities: no PCL module, no
+precharge, no float mode, 2 temperature sensors instead of 5. So the level stays in the file name,
+like every other brand, and the model is the `bms_jk_model` var: `'PB'` or `'B'`.
+
+- **The levels are chained.** `standard` includes `minimal`, `full` includes `standard`, and each
+  adds its own entities. An entity therefore has one definition for every level: do not give it a
+  different value in one level, the fragment it lives in is shared.
+- **`minimal` picks its model fragment by file name**,
+  `bms_sensors_JK_RS485_Modbus_bms_minimal_${bms_jk_model}.yaml`. A value with no file, such as
+  `'pb'`, fails validation. The `B` fragment only selects the temperature package, and it exists
+  for that reason: `bms_temperature_sensor_2` and `bms_temperature_sensor_5` declare the same ids,
+  so one of them must be chosen.
+- **`full` uses `condition: ${bms_jk_model == 'PB'}`** for its PB fragment, because there is
+  nothing to add for a JK-B. The value has already been checked by `minimal`.
+- **The default lives in the `vars:` of each import**, `${bms_jk_model | default('PB')}`, in the
+  three combine files and the Modbus server file. Not in `substitutions:`: package substitutions
+  are merged into one global block, and a JK-B and a JK-PB on the same bus would get the same
+  model.
+
+### `bms_jk_model` defaults to `PB`
+
+Unlike `canbus_platform`, this var has a default, so that every JK-PB YAML written before the var
+existed stays valid. Most installations are JK-PB.
+
+A JK-B must set `'B'`. Read as a JK-PB, it gets the PB entities, and the component publishes
+temperature sensors 3 to 5 from bytes 222 to 226 of the frame whatever the model, so sensors 4 and
+5 enter the min/max temperature. What a JK-B sends in those bytes is not verified yet. The JK-B
+package had no default to keep, `bms_combine_JK_RS485_Modbus_JK-B_standard.yaml` was removed, so
+every JK-B YAML has to be edited anyway, and the examples set the var.
 
 ## Empirical constants
 
