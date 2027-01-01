@@ -1,0 +1,15 @@
+name: Idea
+description: A function you miss, or something that could be better
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you would like
+      description: And what you would use it for. A real case helps more than a general one
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware
+      description: Board, BMSs and inverter, if it depends on them

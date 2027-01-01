@@ -9,6 +9,9 @@ Newest first. The changes of YamBMS itself are in [its changelog](documents/READ
 - A JK-B is now the same package as a JK-PB with `bms_jk_model: 'B'`, in the `minimal` and `standard` levels. **If you have a JK-B:** `bms_combine_JK_RS485_Modbus_JK-B_standard.yaml` no longer exists; use `bms_combine_JK_RS485_Modbus_bms_standard.yaml` with that line. The entities keep their names.
 - Different from YamBMS: the `full` level is for JK-PB only here, as it has the functions of this fork. And the error bits of a JK over RS485 are still read from the component, with its 32 bits, not from a text.
 
+**Repository**
+- Issues are open, with a form. `ETXEA_UPGRADE_1.8.2.md` and `YamBMS_Etxea_CANDIDATE_v1.7.1.yaml`, of an installation with YamBMS 1.7, are no longer here: they loaded a branch of August 2026.
+
 **Tested or not**
 - The home configuration compiles, and every board, example and server node is validated with ESPHome 2026.12. Not installed in a real ESP32 yet.
 - Nothing of what comes from YamBMS 1.8.3 has been tested here on hardware.

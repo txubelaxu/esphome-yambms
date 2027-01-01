@@ -11,7 +11,7 @@ URL = "https://github.com/txubelaxu/esphome-yambms"
 WORKERS = min(8, os.cpu_count() or 2)
 
 # Old configuration, it needs the packages of its own version
-SKIP = {"YamBMS_Etxea_CANDIDATE_v1.7.1.yaml"}
+SKIP = set()
 # Only the common part of the LED-38 and LED-48 boards
 BASE_BOARDS = {"board_ESP32-S3_DevKitC-1_PVbrain2.yaml"}
 # Not valid yet: shown, but they are not a failure

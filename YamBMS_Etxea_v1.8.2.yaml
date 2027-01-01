@@ -1,6 +1,6 @@
 # YamBMS 1.8.2 de casa (en producción desde el 2026-12-23)
-# Sustituye a YamBMS_Etxea_CANDIDATE_v1.7.1.yaml (en producción desde 2026-08-18
-# en el ESP32-S3 Freenove). Rollback: flashear ese YAML de nuevo.
+# Sustituye a YamBMS_Etxea_CANDIDATE_v1.7.1.yaml (en producción desde 2026-08-18 en el ESP32-S3 Freenove),
+# que ya no está en `main`: sigue en el tag `update-candidate-2026-08-17-soc-na-fix-v8`.
 #
 # Base: Sleeper85/esphome-yambms main @ e13b8c0 (17-dic-2026) = 1.8.2 + fix Auto
 # EOC vs CCL derating (#357) + compatibilidad ESPHome 2026.12 (#362).

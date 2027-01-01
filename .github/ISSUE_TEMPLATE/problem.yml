@@ -1,0 +1,45 @@
+name: Problem with a function of this fork
+description: Something does not work, or does not do what its documentation says
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This fork adds functions to YamBMS, most of them for JK-PB BMSs over RS485. For a problem with YamBMS itself,
+        or with another BMS, the place is the [original project](https://github.com/Sleeper85/esphome-yambms/issues).
+
+        **Before you paste your YAML or a log: remove your WiFi password, API key and any other secret.**
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The `ref:` of your packages (for example `v1.8.2-jk.3` or `main`), and your ESPHome version
+      placeholder: v1.8.2-jk.3, ESPHome 2026.12.2
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware
+      description: Board, BMS model with its hardware and software version, how many BMSs, and the inverter
+      placeholder: ESP32-S3, 2 x JK-PB2A16S20P (HW 14A, SW 14.26), Victron over CAN
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you expected, and what you see instead. Since when, and whether it happens every time
+    validations:
+      required: true
+  - type: textarea
+    id: yaml
+    attributes:
+      label: Your YAML
+      description: The whole file if you can, without secrets
+      render: yaml
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "`esphome logs` around the moment it happens, or the error of the compilation"
+      render: text

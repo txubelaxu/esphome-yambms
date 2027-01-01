@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: YamBMS itself, or another BMS
+    url: https://github.com/Sleeper85/esphome-yambms/issues
+    about: The original project. This fork only adds functions, most of them for JK-PB over RS485.
+  - name: The JK RS485 components
+    url: https://github.com/txubelaxu/esphome-jk-bms/issues
+    about: A problem reading or writing a JK-PB, also without YamBMS.
