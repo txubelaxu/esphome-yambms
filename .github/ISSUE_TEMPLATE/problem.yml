@@ -12,8 +12,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: The `ref:` of your packages (for example `v1.8.2-jk.3` or `main`), and your ESPHome version
-      placeholder: v1.8.2-jk.3, ESPHome 2026.12.2
+      description: The `ref:` of your packages (for example `v1.8.3-jk.1` or `main`), and your ESPHome version
+      placeholder: v1.8.3-jk.1, ESPHome 2026.12.2
     validations:
       required: true
   - type: input

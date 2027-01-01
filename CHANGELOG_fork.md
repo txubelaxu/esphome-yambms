@@ -2,14 +2,16 @@
 
 Newest first. The changes of YamBMS itself are in [its changelog](documents/README/changelog/Changelog.md).
 
-## Not released yet
+## v1.8.3-jk.1
+
+With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphome-jk-bms/releases/tag/v2.7), the same as before.
 
 **New**
 - **[A bank that changes against the others](documents/README/JK_watch.md#a-bank-that-changes-against-the-others)**: with the internal resistance of two banks or more (`function_connections`), YamBMS says when one of them moves 15% against the rest since the reference. Cold cells do not trigger it. Only tested in simulation.
 - **[The simulator, without the wait](tests/simulator/README.md)**: the simulator of YamBMS takes two hours because it runs in real time. With a clock that does not wait, the same two hours take two seconds, and the charge rotation is now tested through 14 days of 24 hours in two minutes. A run can be repeated exactly, or repeated with another seed. It runs in the tests of GitHub on every change. Only Linux.
 
 **From YamBMS**
-- Up to date with [YamBMS 1.8.3](documents/README/changelog/Changelog.md), as it is in its `main` branch since 31 December 2026: the EG4 protocol on CAN, Pylontech over RS232, the LilyGo T-2CAN board and Ethernet with a W5500, a JK-PB read with `modbus_controller`, and a [simulator](documents/README/dev/Simulator.md) that runs YamBMS on a computer.
+- Up to date with [YamBMS 1.8.3](documents/README/changelog/Changelog.md), as it is in its `main` branch since 31 December 2026 (it has no release there yet): the EG4 protocol on CAN, Pylontech over RS232, the LilyGo T-2CAN board and Ethernet with a W5500, a JK-PB read with `modbus_controller`, and a [simulator](documents/README/dev/Simulator.md) that runs YamBMS on a computer.
 - A JK-B is now the same package as a JK-PB with `bms_jk_model: 'B'`, in the `minimal` and `standard` levels. **If you have a JK-B:** `bms_combine_JK_RS485_Modbus_JK-B_standard.yaml` no longer exists; use `bms_combine_JK_RS485_Modbus_bms_standard.yaml` with that line. The entities keep their names.
 - Different from YamBMS: the `full` level is for JK-PB only here, as it has the functions of this fork. And the error bits of a JK over RS485 are still read from the component, with its 32 bits, not from a text.
 
@@ -17,8 +19,12 @@ Newest first. The changes of YamBMS itself are in [its changelog](documents/READ
 - Issues are open, with a form. `ETXEA_UPGRADE_1.8.2.md` and `YamBMS_Etxea_CANDIDATE_v1.7.1.yaml`, of an installation with YamBMS 1.7, are no longer here: they loaded a branch of August 2026.
 
 **Tested or not**
-- The home configuration compiles, and every board, example and server node is validated with ESPHome 2026.12. Not installed in a real ESP32 yet.
-- Nothing of what comes from YamBMS 1.8.3 has been tested here on hardware.
+- In one installation since 1 January 2027: two JK-PB2A16S20P (HW 14A, SW 14.26), an ESP32-S3 and a Victron over CAN. It started as it was before, with the same entities and the internal resistances kept. It had been running for less than an hour when this was published.
+- Nothing else of what comes from YamBMS 1.8.3 has been tested here on hardware: EG4, Pylontech over RS232, the new board, Ethernet with a W5500, a JK-B, or a JK-PB with `modbus_controller`.
+- A bank that changes against the others: in that installation it says `Learning`, as each bank needs 40 jumps. Its warning is only tested in simulation.
+- The simulator tests run on Linux and in the tests of GitHub. The same program in real time and with the fast clock gives the same result in every check of the simulator.
+- Charge rotation: a charge stopped by it at 95% has still not been seen in that installation. In the simulator it is, through 14 days.
+- Every board, example and server node is validated with ESPHome 2026.12. Not valid: the CrowPanel P4 board, which was not before either.
 
 ## v1.8.2-jk.3
 

@@ -56,7 +56,7 @@ All the examples load the packages of this fork, and the ones for JK over RS485 
 packages:
   remote_packages:
     url: https://github.com/txubelaxu/esphome-yambms
-    ref: v1.8.2-jk.3
+    ref: v1.8.3-jk.1
 ```
 
 What each version brings: [CHANGELOG_fork.md](CHANGELOG_fork.md).
