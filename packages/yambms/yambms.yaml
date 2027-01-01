@@ -33,6 +33,8 @@ packages:
   yambms_auto_8: !include yambms_auto_ccl_current_taper.yaml
   # [Etxea] optional, off by default, only for JK-PB: less discharge when a BMS is about to cut off for overcurrent
   overcurrent_relief: !include "${ {'yes': 'yambms_overcurrent_relief_JK_RS485.yaml', 'true': 'yambms_overcurrent_relief_JK_RS485.yaml', 'no': '../base/nothing.yaml', 'false': '../base/nothing.yaml'}[function_overcurrent_relief | default('no') | string | lower] }"
+  # [Etxea] with the resistance of each JK-PB bank (function_connections): a bank that changes against the others
+  bank_resistance: !include "${ {'yes': 'yambms_bank_resistance_JK_RS485.yaml', 'true': 'yambms_bank_resistance_JK_RS485.yaml', 'no': '../base/nothing.yaml', 'false': '../base/nothing.yaml'}[function_connections | default('no') | string | lower] }"
   # [Etxea] optional, off by default: partial, full and Top Balance charges in turn
   charge_rotation: !include "${ {'yes': 'yambms_charge_rotation.yaml', 'true': 'yambms_charge_rotation.yaml', 'no': '../base/nothing.yaml', 'false': '../base/nothing.yaml'}[function_charge_rotation | default('no') | string | lower] }"
   # Update service

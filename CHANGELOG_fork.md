@@ -4,6 +4,9 @@ Newest first. The changes of YamBMS itself are in [its changelog](documents/READ
 
 ## Not released yet
 
+**New**
+- **[A bank that changes against the others](documents/README/JK_watch.md#a-bank-that-changes-against-the-others)**: with the internal resistance of two banks or more (`function_connections`), YamBMS says when one of them moves 15% against the rest since the reference. Cold cells do not trigger it. Only tested in simulation.
+
 **From YamBMS**
 - Up to date with [YamBMS 1.8.3](documents/README/changelog/Changelog.md), as it is in its `main` branch since 31 December 2026: the EG4 protocol on CAN, Pylontech over RS232, the LilyGo T-2CAN board and Ethernet with a W5500, a JK-PB read with `modbus_controller`, and a [simulator](documents/README/dev/Simulator.md) that runs YamBMS on a computer.
 - A JK-B is now the same package as a JK-PB with `bms_jk_model: 'B'`, in the `minimal` and `standard` levels. **If you have a JK-B:** `bms_combine_JK_RS485_Modbus_JK-B_standard.yaml` no longer exists; use `bms_combine_JK_RS485_Modbus_bms_standard.yaml` with that line. The entities keep their names.

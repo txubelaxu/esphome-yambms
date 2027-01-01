@@ -21,7 +21,8 @@
 #
 # The packages bms_combine_JK_RS485_Modbus_bms_{full,standard,minimal}.yaml load this one.
 # In `substitutions` of your configuration, 'yes' or 'no'. Without the line it is 'no':
-#   function_connections : badly connected cells, and internal resistance of the bank
+#   function_connections : badly connected cells, and internal resistance of the bank. With two banks or more,
+#                          yambms.yaml also watches one against the others (yambms_bank_resistance_JK_RS485.yaml)
 #   function_watch       : countdown to the overcurrent cut-off, and settings changed elsewhere
 #   function_incidents   : the last minute, saved when something happens
 # With 'no' its entities are not created and nothing is compiled for it. Any other word is an error.

@@ -1,0 +1,133 @@
+# Updated : 2027.01.01
+# Version : 1.0.0
+# GitHub  : https://github.com/txubelaxu/esphome-yambms
+
+# YamBMS ( Yet another multi-BMS Merging Solution )
+
+# This YAML is free software: you can redistribute it and/or
+# modify it under the terms of the GNU General Public License
+# as published by the Free Software Foundation, either version 3
+# of the License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+
+# [Etxea] Has a bank changed against the others?
+# See documents/README/JK_watch.md
+#
+# `function_connections: 'yes'` in `substitutions` loads it, with the resistance of each bank. It needs
+# bms_combine_JK_RS485_Modbus_sniffer.yaml and two banks or more.
+#
+# The resistance of a bank goes up with cold cells and with a low SoC, so its own value says little. The
+# banks of a battery are at the same temperature and SoC: what one has against the others stays the same,
+# until a connection or a cell of one of them gets worse. That is what is watched here.
+# The reference is taken once, when every bank has all its jumps (about a day), and it is saved.
+
+substitutions:
+  yambms_bank_resistance_change: '15'  # (%) change of a bank against the others that is reported
+  yambms_bank_resistance_jumps: '40'   # jumps of every bank before the reference is taken
+
+globals:
+  # What each bank had against the others when the reference was taken, by RS485 address. 0 : none yet
+  - id: yambms${yambms_id}_var_bank_resistance_ref
+    type: std::array<float, 16>
+    restore_value: true
+
+button:
+  # After repairing a connection or changing a cell : what there is now is the new normal
+  - platform: template
+    name: "Bank Resistances: New Reference"
+    device_id: yambms_yambms${yambms_id}
+    icon: mdi:scale-balance
+    entity_category: config
+    on_press:
+      - lambda: |-
+          id(yambms${yambms_id}_var_bank_resistance_ref).fill(0.0f);
+      - component.update: yambms${yambms_id}_bank_resistances
+
+sensor:
+  # The bank that has changed most against the others, since the reference. Unknown without reference
+  - platform: template
+    id: yambms${yambms_id}_bank_resistance_change
+    device_id: yambms_yambms${yambms_id}
+    name: "Bank Resistance Change"
+    unit_of_measurement: "%"
+    icon: mdi:scale-unbalanced
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: never
+
+text_sensor:
+  # One of : "OK", "Check BMS n: +18% against the others", "Measuring", "Learning", "Only one bank"
+  - platform: template
+    id: yambms${yambms_id}_bank_resistances
+    device_id: yambms_yambms${yambms_id}
+    name: "Bank Resistances"
+    icon: mdi:scale-balance
+    update_interval: 60s
+    lambda: |-
+      // BANK RESISTANCE
+      int address[16], jumps[16], banks = 0;
+      float resistance[16];
+      for (auto *device : id(${sniffer_id}).get_devices()) {
+        jk_rs485_sniffer::BmsSnapshot bms;
+        // Not measured in this BMS : it is not one of the banks that are compared
+        if (banks >= 16 || !device->get_snapshot(&bms) || bms.resistance_jumps < 0 || bms.address > 15) continue;
+        address[banks] = bms.address; jumps[banks] = bms.resistance_jumps; resistance[banks++] = bms.resistance;
+      }
+      // BANK RESISTANCE LOGIC
+      const float limit = ${yambms_bank_resistance_change} / 100.0f;
+      auto &reference = id(yambms${yambms_id}_var_bank_resistance_ref);
+      static bool flagged = false;
+      float change = NAN;
+      std::string text;
+      bool measured = banks > 0, settled = true, known = true;
+      for (int i = 0; i < banks; i++) {
+        if (!(resistance[i] > 0.0f)) measured = false;
+        if (jumps[i] < ${yambms_bank_resistance_jumps}) settled = false;
+        if (!(reference[address[i]] > 0.0f)) known = false;
+      }
+      if (banks < 2) text = "Only one bank";
+      else if (!measured) text = "Measuring";
+      else {
+        // Each bank against the median of the others : with three or more, one that changes stands out
+        float against[16];
+        for (int i = 0; i < banks; i++) {
+          float others[16]; int n = 0;
+          for (int j = 0; j < banks; j++) if (j != i) others[n++] = resistance[j];
+          std::sort(others, others + n);
+          against[i] = resistance[i] / ((n % 2) ? others[n / 2] : (others[n / 2 - 1] + others[n / 2]) / 2.0f);
+        }
+        if (!known && settled) {
+          for (int i = 0; i < banks; i++) reference[address[i]] = against[i];
+          known = true;
+          ESP_LOGI("yambms_bank_resistance", "Reference taken with %d banks", banks);
+        }
+        if (!known) text = "Learning";
+        else {
+          int worst = 0;
+          for (int i = 0; i < banks; i++) {
+            const float moved = against[i] / reference[address[i]] - 1.0f;
+            if (std::isnan(change) || fabsf(moved) > fabsf(change)) { change = moved; worst = i; }
+          }
+          // Not to come and go : it has to go down by a quarter
+          if (fabsf(change) >= limit) flagged = true;
+          else if (fabsf(change) < limit * 0.75f) flagged = false;
+          if (flagged) {
+            char line[64];
+            snprintf(line, sizeof(line), "Check BMS %d: %+.0f%% against the other%s", address[worst], change * 100.0f, banks > 2 ? "s" : "");
+            text = line;
+          } else text = "OK";
+        }
+      }
+      if (text != "OK" && text.rfind("Check", 0) != 0) flagged = false;
+      const float shown = std::isnan(change) ? NAN : roundf(change * 100.0f);
+      const float before = id(yambms${yambms_id}_bank_resistance_change).state;
+      if (!id(yambms${yambms_id}_bank_resistance_change).has_state() || std::isnan(before) != std::isnan(shown) || (!std::isnan(shown) && before != shown))
+        id(yambms${yambms_id}_bank_resistance_change).publish_state(shown);
+      if (id(yambms${yambms_id}_bank_resistances).state == text) return {};
+      return text;

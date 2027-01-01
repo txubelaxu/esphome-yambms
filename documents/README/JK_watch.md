@@ -36,6 +36,16 @@ To change it, add these vars to that package, in ms. With `'0'` every new value 
 - With parallel banks, the one with less resistance gives more current.
 - Without the fast readings it stays unknown: with one reading every few seconds, the jump and the slower change of the voltage cannot be told apart.
 
+### A bank that changes against the others
+
+With two banks or more, the same line also gives `Bank Resistances` and `Bank Resistance Change`, in the YamBMS device. The banks of a battery are at the same temperature and SoC, so what one has against the others stays the same through the year. When it moves, a connection or a cell of one of them has changed.
+
+- `Bank Resistances` says `Measuring` until every bank has a value, and `Learning` until every bank has its 40 jumps, about a day. Then the reference is taken once, and saved.
+- From then on it says `OK`, or `Check BMS 2: +18% against the others` when a bank has moved 15% or more (`yambms_bank_resistance_change`). `Bank Resistance Change` has that number, to follow it in Home Assistant. The number after `BMS` is its RS485 address.
+- With two banks it cannot be known which of them has changed: the one named is the one that is now higher. With three or more, the one that changed stands out.
+- After repairing a connection or changing a cell, press `Bank Resistances: New Reference`.
+- Only tested in simulation.
+
 ## Countdown to the overcurrent cut-off
 
 A JK cuts off when its current stays over the limit for a time, for example 90 A for 30 s. With `function_watch: 'yes'` each BMS has:

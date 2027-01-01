@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test the charging logic, the alarms and the CAN values
-        run: python3 -I tests/core_host/run.py && python3 -I tests/core_host/run.py --no-limits && python3 -I tests/core_host/capacity.py
+        run: python3 -I tests/core_host/run.py && python3 -I tests/core_host/run.py --no-limits && python3 -I tests/core_host/capacity.py && python3 -I tests/core_host/bank_resistance.py
 
   build:
     runs-on: ubuntu-latest
