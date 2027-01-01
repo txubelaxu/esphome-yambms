@@ -27,7 +27,7 @@ With the components of [esphome-jk-bms v2.7](https://github.com/txubelaxu/esphom
 - Nothing else of what comes from YamBMS 1.8.3 has been tested here on hardware: EG4, Pylontech over RS232, the new board, Ethernet with a W5500, a JK-B, or a JK-PB with `modbus_controller`.
 - A bank that changes against the others: in that installation it says `Learning`, as each bank needs 40 jumps. Its warning is only tested in simulation.
 - The simulator tests run on Linux and in the tests of GitHub. The same program in real time and with the fast clock gives the same result in every check of the simulator.
-- Charge rotation: a charge stopped by it at 95% has still not been seen in that installation. In the simulator it is, through 14 days.
+- Charge rotation: on 1 January 2027, after this was published, a charge from the grid reached 95% in that installation. YamBMS went to Float, lowered the charge voltage to the Float one in 16 minutes, and the SoC stayed at 95% for the hour and a half that it was followed. There was little sun (under 350 W): a stop with the solar chargers pushing has not been seen there. In the simulator it is, through 14 days.
 - Every board, example and server node is validated with ESPHome 2026.12. Not valid: the CrowPanel P4 board, which was not before either.
 
 ## v1.8.2-jk.3
