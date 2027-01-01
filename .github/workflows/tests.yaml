@@ -61,6 +61,8 @@ jobs:
         run: sh tests/simulator/run.sh rotation
       - name: The scenarios of the YamBMS simulator, three possible runs
         run: sh tests/simulator/run.sh simulator 1 2 3
+      - name: The same scenarios with BMSs that have a voltage of an empty cell, as a JK has
+        run: sh tests/simulator/run.sh empty_voltage 1 2 3
 
   all:
     runs-on: ubuntu-latest

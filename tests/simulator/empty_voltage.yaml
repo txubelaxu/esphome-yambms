@@ -1,0 +1,21 @@
+# [Etxea] YamBMS_LP_Simulator.yaml with BMSs that have a setting for the voltage of an empty cell, as a JK has
+# (SOC-0% Volt.). With that setting this fork does not correct the SoC of a low cell by itself, and it stops
+# the discharge by the lowest cell. The simulated BMS has no such setting: here it is given at the start, at
+# 3.00 V, the voltage that YamBMS would use by itself (UVP + 0.20 V).
+# The simulated BMS does not put its own SoC at 0% at that voltage, as a JK does.
+# For tests/simulator/run.sh
+
+packages:
+  simulator: !include ../../YamBMS_LP_Simulator.yaml
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            id(bms1_var_has_empty_v) = id(bms2_var_has_empty_v) = id(bms3_var_has_empty_v) = true;
+            for (int bms = 1; bms <= 3; bms++) id(yambms1_var_cell_empty_v)[bms] = 3.00f;
+
+api: !remove
+mdns:
+  disabled: true

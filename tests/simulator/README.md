@@ -17,6 +17,7 @@ On Linux, with `esphome` and `cc`, from the root of the repository:
 sh tests/simulator/run.sh                   # the charge rotation through 14 days
 sh tests/simulator/run.sh simulator         # the scenarios of the simulator
 sh tests/simulator/run.sh simulator 1 2 3   # the same three times, each seed is another possible run
+sh tests/simulator/run.sh empty_voltage     # the same scenarios, with BMSs that have a voltage of an empty cell
 ```
 
 Logs and results stay in `tests/simulator/out/`. No port is opened: the API of the simulator is left out.
@@ -29,6 +30,8 @@ ESPHome starts each `interval` at a random moment of its period, so two runs of 
 
 - **The charge rotation** (`rotation.yaml`, `rotation_check.py`): 14 days of 24 hours with nothing shortened. A full charge at the first start, with its 30 minutes of absorption; normal charges that stop at 95%; a full charge by itself 10 days later; and one asked with `Full Charge Now`.
 - **The scenarios of YamBMS** (`simulator.yaml`, `tools/simulator_check.py`) with the code of this fork.
+
+- **The same scenarios with a voltage of an empty cell in each BMS** (`empty_voltage.yaml`), as a JK has with its `SOC-0% Volt.`. With it this fork does not correct the SoC of a low cell by itself, and stops the discharge by the lowest cell: in 30 runs the SoC of the weak pack never came and went between 0% and its value (5 times in each run without that setting, YamBMS issue 365), with no undervoltage cut-off. The simulated BMS does not put its own SoC at 0% there, as a JK does.
 
 Two lines of `tools/simulator_check.py` are different here, and `run.sh` accepts them: this fork keeps the discharge off until the voltage is `yambms_dvl_hysteresis_v` above the discharge voltage. So the DCL does not come and go there (`F1`, a defect that the script expects to find), and `Discharge voltage reached` can fail, as the inverter is at that voltage for less than the 5 s between two lines of the trace.
 
